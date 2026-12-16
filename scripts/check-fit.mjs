@@ -111,7 +111,7 @@ const SLACK = 1
 const ANCHORED = 'main > section:first-child'
 
 // src/lib/auth.ts の SESSION_COOKIE と sessionKey（SHA-256 の16進）と同じ
-const SESSION_COOKIE = 'astlog_session'
+const SESSION_COOKIE = 'opushall_session'
 
 /*
   ログインした姿のためのセッション。使い捨ての D1 に owner を1人と、その

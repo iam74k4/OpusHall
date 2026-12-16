@@ -1336,87 +1336,22 @@ describe('一覧の行', () => {
   画像の無い作品は文の列だけ。規則と値の段を残すと、使われない図の決まりが残り続ける。
 */
 /*
-  天体の飾り（app.css の同名の節）。サイトの名の天体を添える。
-
-  前に置いた天体の絵・星空・軌道図は、最初の画面の6割を占めて動き続け、持ち主の
-  「シンプル・モダンに」で外した。左に置いた夜明けの窓（夜から明ける空とすばる）も、持ち主が
-  外した。いまの飾りは線と点だけ（経歴の星座と、個人ページの顔の軌道の輪）。試作のレビューで
-  落ちた2つ——地の色を塗って線を切ると強制色で黒い円が浮く／強制色で外せない——をここで止める。
-  効いているか（字と重ならないか）は npm run check:fit。
+  天体の飾りは持たない。前は名前（AstLog = astro ＋ log）に合わせて、経歴の星座と四芒星・
+  個人ページの顔の軌道の輪と衛星・読み込みの幕で回るロゴの O を CSS で描いていたが、
+  名前を OpusHall に替えたときに持ち主が外した。規則や段が残ると、使われない飾りの決まりが
+  残り続ける。
 */
-describe('天体の飾り', () => {
-  // 節の見出しの行の直後から次の節の見出しまで（コメントの途中で切らない）
-  const from = css.indexOf('= 天体の飾り */') + '= 天体の飾り */'.length
-  const section = bare(css.slice(from, css.lastIndexOf('/*', css.indexOf('= 600px 以上 */'))))
-
-  it('節を読めている（読めていないと、以下の検査が素通りする）', () => {
-    expect(section).toContain('.career__now')
-    expect(section).toContain('.nameplate .avatar::before {')
-  })
-
-  it('線と点だけ。面・光・影・色相・動きを持たない。色は字の墨と罫線の段だけ', () => {
-    expect(section).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|url\(/)
-    const text = rulesOf(section).map((rule) => rule.decls.map(([n, v]) => `${n}: ${v}`).join('; '))
-    expect(text.join('\n')).not.toMatch(
-      /box-shadow|filter|text-shadow|animation|transition|opacity|gradient/,
+describe('天体の飾りを持たない', () => {
+  it('星座・四芒星・軌道の輪・衛星・回る O の規則と値の段をどこにも残さない', () => {
+    expect(sheets).not.toMatch(
+      /--hang|--spark|--sparkle|--satellite|--orbit|--twinkle|--opening-turn|--ease-loader/,
     )
-    const colors = new Set(
-      text
-        .flatMap((one) => [...one.matchAll(/var\((--[\w-]+)\)/g)].map(([, name = '']) => name))
-        .filter((name) => /^--(ink|line|accent|mono|bg|surface|dawn)/.test(name)),
-    )
-    expect([...colors].sort()).toEqual(['--ink', '--ink-weak', '--line-strong'])
-  })
-
-  it('夜明けの窓は持たない。窓の規則・空の色の段・星の素材をどこにも残さない', () => {
-    /*
-      左の夜明けの窓（夜から明ける空・すばる・読み進めると明ける動き）は持ち主が外した。
-      規則や段が残ると、使われない飾りの決まりが残り続ける
-    */
+    expect(sheets).not.toMatch(/career__now|opening__o|twinkle-star|opening-turn|draw-y/)
     expect(sheets).not.toMatch(/\.window\b|--dawn-|--window-|sky\.svg|dawn-rise|star-fade/)
-    expect(sheets).not.toMatch(/--panel-pad|--orbit:|var\(--orbit\)/)
-  })
-
-  it('線を切るのに地の色を塗らない。切れ目は形（mask）で作る', () => {
-    expect(section).not.toContain('var(--bg)')
-    expect(bodyOf(sheet, '.nameplate .avatar::before {')).toContain(
-      'mask-image: var(--orbit-mask);',
-    )
-  })
-
-  it('強制色では飾りの疑似要素を全部外す', () => {
-    const forced = blockAt(sheet, '@media (forced-colors: active)')
-    const owners = rulesOf(section)
-      .filter((rule) => rule.decls.some(([name, value]) => name === 'content' && value === "''"))
-      .flatMap((rule) => rule.selectors)
-    expect(owners.length).toBeGreaterThan(3)
-    for (const part of ['.career li', '.career .period', '.nameplate .avatar']) {
-      expect(forced, part).toContain(part)
-    }
-    const hidden = rulesOf(forced).find((rule) =>
-      rule.selectors.some((selector) => selector.endsWith('::after')),
-    )
-    expect(hidden?.selectors.join(', ')).toMatch(/::after[\s\S]*::before/)
-    expect(hidden?.decls).toContainEqual(['display', 'none'])
-  })
-
-  it('四芒星は経歴のいまの行だけ', () => {
-    const stars = rulesOf(section).filter((rule) =>
-      rule.decls.some(([name, value]) => name === 'clip-path' && value === 'var(--sparkle)'),
-    )
-    expect(stars.flatMap((rule) => rule.selectors)).toEqual(['.career__now .period::before'])
-  })
-
-  it('経歴の星座は左の余白へ吊るし、中身を左の軸から動かさない', () => {
-    // 行は右へずらさない（About の段落と頭がそろわなくなる）
-    expect(bodyOf(section, '.career li {')).toBe('position: relative;')
-    expect(bodyOf(section, '.career .period::before {')).toContain('left: calc(var(--hang) * -1);')
-    expect(bodyOf(section, '.career li::after {')).toContain('left: calc(var(--hang) * -1);')
-    // 四芒星ごと、いちばん狭い余白（--gutter の下限）に収まる
-    const root = bodyOf(sheet, ':root {')
-    const px = (name: string) => Number(root.match(new RegExp(`${name}:\\s*([\\d.]+)px;`))?.[1])
-    const gutter = Number(root.match(/--gutter:\s*clamp\((\d+)px/)?.[1])
-    expect(px('--hang') + px('--spark') / 2).toBeLessThanOrEqual(gutter)
+    expect(css).not.toContain('天体の飾り')
+    // 顔の箱は素の丸い切り抜きのまま（輪と衛星を箱の外へ出すための上書きを持たない）
+    expect(sheet).not.toContain('.nameplate .avatar::before')
+    expect(sheet).not.toContain('.nameplate .avatar::after')
   })
 })
 
@@ -1628,8 +1563,8 @@ describe('文字の段', () => {
   入口の読み込みの幕だけで、開けば消える。紙にも画面と同じ白い地で刷る。
 */
 describe('配色（白い地と墨）', () => {
-  // 帯の右端のぼかしと、軌道の輪の切れ目は不透明度の坂で、色の段ではない。
-  const MASKS = new Set(['--fade-right', '--orbit-mask'])
+  // 帯の右端のぼかしは不透明度の坂で、色の段ではない。
+  const MASKS = new Set(['--fade-right'])
   const colorTokens = (body: string) =>
     [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)]
       .filter(
@@ -1699,9 +1634,8 @@ describe('配色（白い地と墨）', () => {
     expect(value('--accent-ink')).toBe(LOGO_COLORS.ink)
     expect(value('--mono')).toBe(LOGO_COLORS.ground)
     /*
-      アイコン（favicon・iPhone のホーム画面）の地は、Projects の AstLog のアイコンと同じ墨の
-      グラデーション（ICON）。窓の外は色相を持たない（「天体の飾り」）ので灰の並びで、青だけ
-      --mono と同じくわずか（4 まで）に寄せてよい。上が明るく下が暗い
+      アイコン（favicon・iPhone のホーム画面）の地は墨のグラデーション（ICON）。色相を持たない
+      灰の並びで、青だけ --mono と同じくわずか（4 まで）に寄せてよい。上が明るく下が暗い
     */
     const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
     for (const { color } of ICON.ground) {
@@ -1743,7 +1677,7 @@ describe('動き', () => {
     expect(motion).toContain('@supports (animation-timeline: view())')
   })
 
-  it('終わらない動きは、経歴のいまの行の星と、入口の打ち替える言葉と、音楽の札の入れ替わりだけ', () => {
+  it('終わらない動きは、入口の打ち替える言葉と、音楽の札の入れ替わりだけ', () => {
     /*
       打ち替える言葉（言葉を打っては消す巡りと、カーソルの点滅）は、持ち主が動画で見て選んだ
       Cavani の入口。数ごとの巡り（typed-2〜4）は animation-name だけを差し替える。音楽の札の
@@ -1757,7 +1691,6 @@ describe('動き', () => {
       .flatMap((rule) => rule.selectors)
     expect([...new Set(forever)].sort()).toEqual(
       [
-        '.career__now .period::before',
         ':is(.typed__words--2, .typed__words--3, .typed__words--4) > .typed__word',
         ':is(.typed__words--2, .typed__words--3, .typed__words--4)::after',
         '.music__song',
@@ -1876,14 +1809,8 @@ describe('動き', () => {
     const curtain = bodyOf(sheet, '.opening {')
     expect(curtain).toContain('position: fixed')
     expect(curtain).toContain('pointer-events: none')
-    // 毎コマ動かすのは倍率・回転・透明度だけ（幅や高さを動かすと毎コマ描き直しになる）
-    for (const name of [
-      'opening-part',
-      'opening-turn',
-      'opening-fill',
-      'opening-out',
-      'opening-land',
-    ]) {
+    // 毎コマ動かすのは位置・倍率・透明度だけ（幅や高さを動かすと毎コマ描き直しになる）
+    for (const name of ['opening-part', 'opening-fill', 'opening-out', 'opening-land']) {
       expect(keyframesOf(name), name).not.toMatch(
         /\b(width|height|top|left|bottom|right|inset)\s*:/,
       )

@@ -86,7 +86,7 @@ describe('応答のヘッダ', () => {
       expectPageHeaders(response, path)
       // 訪問者に返す公開ページは共有のキャッシュに置いてよい（no-store は管理画面だけ）。
       // ここはどれも写しの無い1度目で、写しから返すときの no-cache は test/page-cache.test.ts
-      expect(response.headers.get('x-astlog-cache'), path).toBe(
+      expect(response.headers.get('x-opushall-cache'), path).toBe(
         path === '/robots.txt' ? null : 'miss',
       )
       expect(response.headers.get('cache-control'), path).toBeNull()
@@ -98,7 +98,7 @@ describe('応答のヘッダ', () => {
     // D1 を持たない env で動かし、公開ページの読み出しを落とす（写しがあると
     // stale-if-error でそれが 200 で出るので、写しを持たない env で）
     const response = await app.fetch(
-      new Request('https://astlog.test/'),
+      new Request('https://opushall.test/'),
       uncachedEnv({ DB: undefined as unknown as D1Database }),
       ctx,
     )
@@ -313,7 +313,7 @@ describe('応答のヘッダ', () => {
     expect(response.headers.get('content-type')?.toLowerCase()).toBe('text/plain; charset=utf-8')
     expectPageHeaders(response, 'security.txt')
     expect(fields.Contact).toBe(`mailto:${TEST_SITE.email}`)
-    expect(fields.Canonical).toBe('https://astlog.dev/.well-known/security.txt')
+    expect(fields.Canonical).toBe('https://opushall.dev/.well-known/security.txt')
     const expires = Date.parse(fields.Expires ?? '')
     const day = 86_400_000
     expect(expires - Date.now()).toBeGreaterThan(30 * day)
@@ -437,6 +437,48 @@ describe('応答のヘッダ', () => {
 })
 
 /*
+  前の名前（AstLog）のドメイン。貼られたリンクを殺さないよう、同じ Worker で受けて、同じパスと
+  query のまま公開先へ 301 で送る（src/index.tsx。CLAUDE.md「前の URL は殺さない」）。
+  D1 にも写しにも聞かずに送るので、D1 の無い env でも 301 になる
+*/
+describe('前の名前のドメイン', () => {
+  const legacy = async (path: string, init?: RequestInit) => {
+    const ctx = createExecutionContext()
+    const response = await app.fetch(
+      new Request(`https://astlog.dev${path}`, { redirect: 'manual', ...init }),
+      uncachedEnv({ DB: undefined as unknown as D1Database }),
+      ctx,
+    )
+    await waitOnExecutionContext(ctx)
+    return response
+  }
+
+  it('同じパスと query のまま、公開先へ素の 301 で送る', async () => {
+    for (const path of ['/', '/projects?kind=app', '/apps/item/appmixer', '/sitemap.xml']) {
+      const response = await legacy(path)
+      expect(response.status, path).toBe(301)
+      expect(response.headers.get('location'), path).toBe(`${TEST_SITE.origin}${path}`)
+      expect(response.headers.get('cache-control'), path).toBeNull()
+      expect(response.headers.get('x-content-type-options'), path).toBe('nosniff')
+    }
+  })
+
+  it('管理画面も送る（前のドメインのクッキーでは入らせない）', async () => {
+    for (const init of [undefined, { method: 'POST', body: form({ name: 'x' }) }]) {
+      const response = await legacy('/admin/members', init)
+      expect(response.status).toBe(301)
+      expect(response.headers.get('location')).toBe(`${TEST_SITE.origin}/admin/members`)
+      expect(response.headers.get('set-cookie')).toBeNull()
+    }
+  })
+
+  it('公開先のドメインは送らない', async () => {
+    const response = await get('/robots.txt')
+    expect(response.status).toBe(200)
+  })
+})
+
+/*
   500 のログ（Workers Logs）。Drizzle の失敗したクエリの例外は、文に「params:」として束縛した
   値を持つ。例外をそのまま console.error に渡していたころは、メンバーの新規作成（1文の
   INSERT）が落ちると、書こうとした名前・所在地・メールが平文でログに残った
@@ -490,7 +532,7 @@ describe('500 のログ', () => {
     try {
       const ctx = createExecutionContext()
       const response = await app.fetch(
-        new Request(`https://astlog.test${path}?from=log-test`, {
+        new Request(`https://opushall.test${path}?from=log-test`, {
           method: 'POST',
           headers: { cookie: `${HOST_SESSION_COOKIE}=${token}` },
           body,
@@ -559,7 +601,7 @@ describe('500 のログ', () => {
       const ctx = createExecutionContext()
       // D1 を持たない env——読み出しの手前で TypeError になる
       const response = await app.fetch(
-        new Request('https://astlog.test/projects'),
+        new Request('https://opushall.test/projects'),
         uncachedEnv({ DB: undefined as unknown as D1Database }),
         ctx,
       )

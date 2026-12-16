@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { blockType, MAX_CHARS } from '../src/blocks'
 import * as schema from '../src/db/schema'
 import { ITEM_STATUSES, STORY_SECTIONS } from '../src/domain'
-import { isOngoing, ONGOING_HINT, yearFrom } from '../src/lib/format'
+import { ONGOING_HINT, yearFrom } from '../src/lib/format'
 import { SITE_VERSION_KEY } from '../src/lib/page-cache'
 import { IMAGE_MAX_BYTES } from '../src/routes/admin/images'
 import { MAX_FORM_BYTES } from '../src/routes/admin/request'
@@ -90,12 +90,12 @@ describe('認証', () => {
     expect((await post({ 'sec-fetch-site': 'same-site' })).status).toBe(403)
     expect((await post({ referer: 'https://evil.example/page' })).status).toBe(403)
     // 同じ origin でも scheme が違えば別物（host だけを比べていたころは通っていた）
-    expect((await post({ origin: 'http://astlog.test' })).status).toBe(403)
+    expect((await post({ origin: 'http://opushall.test' })).status).toBe(403)
 
     // 同じサイトからのもの。保存まで進む（400 は中身の検査。送り元の検査は通っている）
-    expect((await post({ origin: 'https://astlog.test' })).status).not.toBe(403)
+    expect((await post({ origin: 'https://opushall.test' })).status).not.toBe(403)
     expect((await post({ 'sec-fetch-site': 'same-origin' })).status).not.toBe(403)
-    expect((await post({ referer: 'https://astlog.test/admin/items/new' })).status).not.toBe(403)
+    expect((await post({ referer: 'https://opushall.test/admin/items/new' })).status).not.toBe(403)
     // 3つとも無い（ブラウザ以外）。セッションのクッキーは Lax なので、別のサイトからは付かない
     expect((await post({})).status).not.toBe(403)
   })
@@ -3238,9 +3238,8 @@ describe('メンバーのフォーム', () => {
 
   it('経歴とできごとの欄は、いまの行の書き方（「現在」で終わる）を書く前に言う', async () => {
     /*
-      公開ページの星座は、期間が「現在」で終わる行だけをいまの星にする（isOngoing）。
-      書いた字で決まるので、欄の案内が書き方を言わないと「2024.03 —」の行に星は
-      黙って付かない
+      期間は「2024.03 — 現在」で、先を空けない（CLAUDE.md「文言」。「2024.03 —」は書きかけに
+      見える）。書いた字のまま出るので、欄の案内が書く前に言う
     */
     const signed = await signIn()
     const told = ONGOING_HINT
@@ -3251,9 +3250,6 @@ describe('メンバーのフォーム', () => {
     const timeline = await signed('/admin/blocks/new?type=timeline')
     expect(timeline.status).toBe(200)
     expect(await timeline.text()).toContain(told)
-    // 案内どおりに書いた期間が「いま」と読まれる（案内と規則がずれない）
-    expect(isOngoing('2024.03 — 現在')).toBe(true)
-    expect(isOngoing('2024.03 —')).toBe(false)
   })
 })
 

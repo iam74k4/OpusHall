@@ -1,13 +1,15 @@
-# AstLog
+# OpusHall
 
 つくったものを置いておく場所。Cloudflare Workers の上で、公開ページと管理画面を
 1つの Worker が返す。
 
-名前は AstLog（astro ＋ log）。リポジトリ・Worker・D1・クッキーとヘッダの名前も
-astlog にそろえてある。公開先は取得済みの独自ドメイン `astlog.dev`。
+名前は OpusHall（opus ＋ hall。作品を並べる広間）。前の名前は AstLog で、リポジトリ・
+Worker・D1・クッキーとヘッダの名前も opushall にそろえた。公開先は独自ドメイン
+`opushall.dev`。前の名前のドメイン `astlog.dev` は同じパスへ 301 で送るためだけに残す
+（`src/site.ts` の `LEGACY_HOSTS`。移り方は「本番に出す」の「名前を替えたときの移り方」）。
 
-- 公開先: `https://astlog.dev`
-- 管理画面: `https://astlog.dev/admin`
+- 公開先: `https://opushall.dev`
+- 管理画面: `https://opushall.dev/admin`
 
 `wrangler.toml` の Custom Domain と `src/site.ts` の origin を合わせてある。
 workers.dev とプレビュー URL は無効。公開はデプロイ後で、購入したドメインだけでは
@@ -36,8 +38,8 @@ workers.dev とプレビュー URL は無効。公開はデプロイ後で、購
 `package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**内容と導線は JavaScript なしで成立する**。
 作品ページだけ固定ハッシュのショーケース補助を持つ（JS無効時は全画像を表示）。動き（入口の読み込みの幕と
 幕開け・画面に入るときの現れ方・ページの切り替え）は CSS だけで付け、HTML は字だけで組む（外から入口へ
-来たときだけ、読み込みの幕のロゴを足す）。天体の飾り（経歴の星座・顔の軌道）は CSS の
-疑似要素が描く（`CLAUDE.md` の「動き」「天体の飾り」）。
+来たときだけ、読み込みの幕のロゴを足す）。飾りの形は持たず、字と罫線だけで組む
+（`CLAUDE.md` の「動き」「飾り」）。
 絞り込みとページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
 全部の応答に CSP（作品ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
 `X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`
@@ -104,8 +106,8 @@ OAuth クライアントが要る。作り方と `.dev.vars` の書き方は下�
 GitHub（OAuth App。コールバック URL を1つしか持てないので、本番用と開発用の2つを作る）
 
 1. GitHub の Settings → Developer settings → OAuth Apps → New OAuth App
-2. 本番用: Homepage URL `https://astlog.dev`、Authorization callback URL
-   `https://astlog.dev/admin/auth/github/callback`
+2. 本番用: Homepage URL `https://opushall.dev`、Authorization callback URL
+   `https://opushall.dev/admin/auth/github/callback`
 3. 開発用: Homepage URL `http://localhost:8787`、Authorization callback URL
    `http://localhost:8787/admin/auth/github/callback`
 4. それぞれの Client ID と、Generate a new client secret で出るシークレットを控える。
@@ -113,8 +115,9 @@ GitHub（OAuth App。コールバック URL を1つしか持てないので、�
 
 Google（ウェブ アプリケーションの OAuth クライアントを1つ）
 
-現在は [AstLog プロジェクトのクライアント画面](https://console.cloud.google.com/auth/clients?project=gothic-concept-510617-g4)
-にある「AstLog Admin」を使う。Google の同意画面は「テスト中」で、テストユーザーには
+現在は [Google Cloud のクライアント画面](https://console.cloud.google.com/auth/clients?project=gothic-concept-510617-g4)
+にある「AstLog Admin」を使う（前の名前のころに作ったもの。表示名は Google の画面で替えてよく、
+クライアント ID とシークレットは変わらない）。Google の同意画面は「テスト中」で、テストユーザーには
 `iam74k4@gmail.com` を登録してある。本番 Worker の `GOOGLE_CLIENT_ID` と
 `GOOGLE_CLIENT_SECRET` は Cloudflare の Secrets に保存する。管理者として通すかの判定は、
 Google の設定とは別に、上の許可設定と登録済みの固有 ID で行う。
@@ -124,7 +127,7 @@ Google の設定とは別に、上の許可設定と登録済みの固有 ID で
 2. 「認証情報」→「認証情報を作成」→「OAuth クライアント ID」→ 種類は
    「ウェブ アプリケーション」
 3. 承認済みのリダイレクト URI に2つ足す:
-   `https://astlog.dev/admin/auth/google/callback` と
+   `https://opushall.dev/admin/auth/google/callback` と
    `http://localhost:8787/admin/auth/google/callback`
 
 開発では `.dev.vars`（コミットしない）に、開発用の値を書く。
@@ -137,10 +140,10 @@ GOOGLE_CLIENT_SECRET=…
 OAUTH_REDIRECT_ORIGIN=http://localhost:8787
 ```
 
-`OAUTH_REDIRECT_ORIGIN` は開発でだけ要る。`wrangler.toml` に `routes`（astlog.dev）が
-あると、`wrangler dev` は Worker に見せる URL を `http://astlog.dev/…` に書き換える
+`OAUTH_REDIRECT_ORIGIN` は開発でだけ要る。`wrangler.toml` に `routes`（opushall.dev）が
+あると、`wrangler dev` は Worker に見せる URL を `http://opushall.dev/…` に書き換える
 ので、リクエストから組んだコールバックが登録したもの（`http://localhost:8787/…`）と
-食い違う。本番では入れない（リクエストの origin＝`https://astlog.dev` を使う）。
+食い違う。本番では入れない（リクエストの origin＝`https://opushall.dev` を使う）。
 
 本番では同じ4つを secret で入れる（GitHub は本番用の OAuth App の値）。
 
@@ -160,15 +163,15 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET
 直ることは無い（その値はもう使ってある。`owner_claims`）。
 
 ```bash
-npx wrangler d1 execute astlog --remote --command "DELETE FROM user_identities WHERE provider = 'github'"
-npx wrangler d1 execute astlog --remote --command "DELETE FROM sessions"
+npx wrangler d1 execute opushall --remote --command "DELETE FROM user_identities WHERE provider = 'github'"
+npx wrangler d1 execute opushall --remote --command "DELETE FROM sessions"
 ```
 
 外したアカウントを**また使う**ときは、使った記録の行も消してから、そのアカウントで
 ログインする（`[vars]` の値がそのアカウントのものであること）。
 
 ```bash
-npx wrangler d1 execute astlog --remote --command "DELETE FROM owner_claims WHERE provider = 'github'"
+npx wrangler d1 execute opushall --remote --command "DELETE FROM owner_claims WHERE provider = 'github'"
 ```
 
 別のアカウントに替えるなら、`[vars]` をそのアカウントの値に書き換えてデプロイする
@@ -182,7 +185,7 @@ IPv6 は /64 ごと。多くの IP からの分はこれでは止まらない。
 （左ナビの足元の名前）→「すべての端末からログアウト」。管理画面に入れないときは、
 
 ```bash
-npx wrangler d1 execute astlog --remote --command "DELETE FROM sessions"
+npx wrangler d1 execute opushall --remote --command "DELETE FROM sessions"
 ```
 
 ## 公開する文言と連絡先を設定する
@@ -224,7 +227,7 @@ D1 の `settings` の `site.*` に入り、公開ページと説明文・構造�
 
 空の D1 には個人のプロフィール・作品・メール・GitHub を入れない。メンバーと作品はそれぞれの
 管理画面から追加する。ローカルの `seed.sql` は見本用で、本番の初期設定には使わない。
-サイトの名前と公開先（`https://astlog.dev`）は `src/site.ts` のブランド・デプロイ設定として固定する。
+サイトの名前と公開先（`https://opushall.dev`）は `src/site.ts` のブランド・デプロイ設定として固定する。
 ログインできるアカウントは公開する連絡先とは独立している。
 
 ## 確かめる
@@ -323,7 +326,7 @@ push すると GitHub Actions が同じものを走らせる（`check` と `fit`
 最初の一度だけ、器を作る。
 
 ```bash
-npx wrangler d1 create astlog          # 出力の database_id を wrangler.toml へ
+npx wrangler d1 create opushall          # 出力の database_id を wrangler.toml へ
 npx wrangler kv namespace create MEDIA   # 出力の id を wrangler.toml へ
 ```
 
@@ -342,8 +345,8 @@ OAuth のクライアントの secret も入れる（上の「管理画面に入
 
 ```bash
 brew install age
-age-keygen -o astlog-backup.key   # 秘密鍵。パスワードマネージャーへ移し、手元のファイルは消す
-age-keygen -y astlog-backup.key   # 公開鍵（age1…）。.github/backup-recipients.txt に書いてコミットする
+age-keygen -o opushall-backup.key   # 秘密鍵。パスワードマネージャーへ移し、手元のファイルは消す
+age-keygen -y opushall-backup.key   # 公開鍵（age1…）。.github/backup-recipients.txt に書いてコミットする
 ```
 
 公開鍵は秘密ではない。秘密鍵（`AGE-SECRET-KEY-1…`）はリポジトリにも GitHub の secret にも
@@ -425,6 +428,56 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
 を自分で通すこと。
 写しも自分で取る（下の「戻す」の2本の `d1 export`）。
 
+### 名前を替えたときの移り方
+
+前の名前（AstLog）の本番から移るときに1度だけ、この順でやる。コードの側は済んでいる
+（Worker の名前・Custom Domain・D1 の名前・クッキーの名前・`astlog.dev` からの 301）。
+
+1. `opushall.dev` を買い、本番と同じ Cloudflare のアカウントにゾーンとして置く
+   （Cloudflare Registrar で買えばそのまま置かれる）。DNS のレコードは足さない——
+   Custom Domain がデプロイのときに自分で作る
+2. OAuth のコールバックを新しいドメインへ向ける。GitHub の本番用 OAuth App は
+   コールバックを1つしか持てないので、Homepage URL を `https://opushall.dev`、
+   Authorization callback URL を `https://opushall.dev/admin/auth/github/callback` に
+   書き換える（この時点から前の Worker の GitHub ログインは通らない。公開ページは動く）。
+   Google のクライアントには `https://opushall.dev/admin/auth/google/callback` を足す
+   （`astlog.dev` のものは移り終えてから消す）
+3. 新しい Worker `opushall` に secret を入れる。secret は Worker ごとに持つので、前の
+   Worker `astlog` から引き継がれない。まだ無い Worker への `secret put` は、空の Worker を
+   作ってよいかを聞いてから入れる
+
+   ```bash
+   npx wrangler secret put GITHUB_CLIENT_ID
+   npx wrangler secret put GITHUB_CLIENT_SECRET
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+
+4. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
+   D1 は名前を替えられないのでダッシュボードでは `astlog` のままだが、`wrangler.toml` の
+   `database_id` が同じものを指す。`wrangler deploy` は新しい Worker `opushall` に2つの
+   Custom Domain を付け、前の Worker に付いていた `astlog.dev` はこのとき付け替わる
+   （Actions の中では確認なしで付け替える。手元の `npm run deploy` なら聞かれるので承ける）
+5. 確かめる。`https://opushall.dev` が開くこと、`https://astlog.dev/projects` が
+   `https://opushall.dev/projects` へ 301 で送られること、`/admin` に入り直せること
+   （クッキーの名前が替わったので、前のログインは切れている。紐づけは D1 の
+   `user_identities` にあるので、`[vars]` はそのままで入れる）
+6. 新しい Worker で一通り確かめたら、前の Worker を消す（ダッシュボードの Workers & Pages か
+   `npx wrangler delete --name astlog`）。`astlog.dev` はもう付け替えてあるので落ちない。
+   `wrangler rollback` は同じ名前の Worker の版にしか戻らないので、名前を替える前の姿へ
+   戻す手は、前の Worker が残っているあいだ（ダッシュボードで Custom Domain を前の Worker へ
+   付け直す）だけ
+7. 提供元のログイン画面に出る名前（Google の同意画面のアプリ名・GitHub の OAuth App の名前）が
+   前の名前なら、それぞれの画面で OpusHall に替える（ID もシークレットも変わらない）。
+   Search Console などには `opushall.dev` を足し、Google には「アドレス変更」で移ったことを
+   知らせる
+
+写しを暗号化する鍵は替えなくてよい（前に作った `astlog-backup.key` はそのまま開ける。
+ファイルの名前は手元だけのもの）。`astlog.dev` の登録は、前の URL が貼られている
+あいだは続ける（切らすと 301 ごと届かなくなる）。リポジトリは `iam74k4/OpusHall` に替えた。GitHub は前の
+URL からの転送を残すが、手元の clone は向け直しておく
+（`git remote set-url origin https://github.com/iam74k4/OpusHall.git`）。
+
 ### 公開ページの写し
 
 訪問者（管理画面にログインしていない人）の公開ページは、そのデータセンターの Cache API に
@@ -449,7 +502,7 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
   ```
 
   上げ忘れても、写しは1時間で引き直される。ローカルの `db:seed:local` は最後に自分で上げる
-- 写しを通ったかは応答の `x-astlog-cache`（`hit` / `miss` / `stale`）で分かる
+- 写しを通ったかは応答の `x-opushall-cache`（`hit` / `miss` / `stale`）で分かる
 
 ### 戻す
 
@@ -464,16 +517,16 @@ deploy が残した artifact は暗号化してある。落としてから、手
 ```bash
 gh run download <run id> -n site-backup-<run id>   # site-backup-<sha>.tar.age が落ちる
 mkdir backup
-age --decrypt -i astlog-backup.key site-backup-<sha>.tar.age | tar -xf - -C backup
+age --decrypt -i opushall-backup.key site-backup-<sha>.tar.age | tar -xf - -C backup
 # backup/ に bookmark.json・schema-<sha>.sql・data-<sha>.sql・media/ が出る
 ```
 
 Time Travel で戻すのがふつう。開いた `backup/bookmark.json` の `"bookmark"` を使う。
 
 ```bash
-npx wrangler d1 time-travel restore astlog --bookmark=<bookmark>
+npx wrangler d1 time-travel restore opushall --bookmark=<bookmark>
 # 栞が無ければ時刻で
-npx wrangler d1 time-travel restore astlog --timestamp=2026-09-27T09:00:00Z
+npx wrangler d1 time-travel restore opushall --timestamp=2026-09-27T09:00:00Z
 ```
 
 Time Travel は D1 に最初から入っていて、過去の任意の時点に戻せる（Workers の有料プランで
@@ -482,9 +535,9 @@ Time Travel は D1 に最初から入っていて、過去の任意の時点に�
 artifact の写し（90日残る）を**新しい空の D1 に、定義 → 中身の順で**流す。
 
 ```bash
-npx wrangler d1 create astlog-restore
-npx wrangler d1 execute astlog-restore --remote --file=backup/schema-<sha>.sql   # 表と索引・移行の記録の表
-npx wrangler d1 execute astlog-restore --remote --file=backup/data-<sha>.sql     # 行（d1_migrations の行も）
+npx wrangler d1 create opushall-restore
+npx wrangler d1 execute opushall-restore --remote --file=backup/schema-<sha>.sql   # 表と索引・移行の記録の表
+npx wrangler d1 execute opushall-restore --remote --file=backup/data-<sha>.sql     # 行（d1_migrations の行も）
 # 中身を確かめてから、wrangler.toml の database_id をこちらへ差し替えて出す
 ```
 
@@ -498,8 +551,8 @@ npx wrangler d1 execute astlog-restore --remote --file=backup/data-<sha>.sql    
 手元で写しを取るのも同じ2本。
 
 ```bash
-npx wrangler d1 export astlog --remote --no-data --output=schema.sql
-npx wrangler d1 export astlog --remote --no-schema --output=data.sql
+npx wrangler d1 export opushall --remote --no-data --output=schema.sql
+npx wrangler d1 export opushall --remote --no-schema --output=data.sql
 ```
 
 写しにはメンバーの連絡先とログインの紐づけ（セッションの id は D1 にもハッシュでしか
@@ -723,13 +776,12 @@ src/
     admin-behavior.ts 保存前プレビューとエラー導線の最小補助・CSPの固定ハッシュ
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
-    icons.tsx        インライン SVG（ロゴの Wordmark / Mark と、読み込みの幕の OpeningMark もここで描く）
-    logo.ts          ロゴの形と素材に焼く色の正（字で組む ΛSTLOG。印は Λ。JSX を持たない）
+    icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・読み込みの幕が同じ1つを描く）
+    logo.ts          ロゴの形と素材に焼く色の正（字で組む OPUSHΛLL。印は Λ。JSX を持たない）
 public/
   app.css            全画面のスタイル。値は :root のトークンだけで決める
                      末尾の「ページの外枠」が足元の位置と貼り付く上の帯、900 以上の左の柱
                      （名札・目次・行き先）と本文の並びを作る。
-                     「天体の飾り」の節が、線と点の飾りを疑似要素で描く。
                      「動き」の節（入口の読み込みの幕も）と、ページを移るときの切り替え（@view-transition）もここ
   admin.css          管理画面だけの規則。管理画面は app.css のあとにこれを読み、
                      公開ページは読まない（:root は持たず、app.css の段を読む）
@@ -742,8 +794,8 @@ public/
                      3枚の CSS は 1年・immutable（中身の版つきの URL
                      /app.css?v=… などで読むので、変えてデプロイすれば URL が変わる）
   assets/            ロゴの素材と、見出しの書体だけ。favicon（favicon.svg・favicon-32.png・
-                     検索結果の印の favicon-96.png・apple-touch-icon.png）・ページの外で使うワードマーク（astlog-wordmark.svg）・共有カード
-                     （astlog-card.png。1200×630）——ここまでは
+                     検索結果の印の favicon-96.png・apple-touch-icon.png）・ページの外で使うワードマーク（opushall-wordmark.svg）・共有カード
+                     （opushall-card.png。1200×630）——ここまでは
                      scripts/logo/export.mjs が src/ui/logo.ts から書く。
                      見出しの欧文の Poppins（poppins-400/500/600/700.<版>.woff2。欧文だけに
                      絞ったもの）とそのライセンス（poppins-OFL.txt）は手で置いたもの。

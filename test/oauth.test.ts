@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const ORIGIN = 'https://astlog.test'
+const ORIGIN = 'https://opushall.test'
 const GOOGLE_CLIENT = 'test-google-client.apps.googleusercontent.com'
 const GITHUB_TOKEN = 'gho_secret_token_do_not_leak'
 const GOOGLE_TOKEN = 'ya29.secret_token_do_not_leak'
@@ -120,7 +120,7 @@ async function start(provider: Provider, next?: string) {
   expect(response.status).toBe(302)
   const location = new URL(response.headers.get('location') ?? '')
   const stateCookie =
-    response.headers.getSetCookie().find((one) => one.startsWith('astlog_oauth_state=')) ?? ''
+    response.headers.getSetCookie().find((one) => one.startsWith('opushall_oauth_state=')) ?? ''
   return {
     location,
     stateCookie,
@@ -175,7 +175,7 @@ describe('GitHub でログイン', () => {
     for (const attribute of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/admin/auth']) {
       expect(flow.stateCookie).toContain(attribute)
     }
-    expect(flow.cookie).toBe(`astlog_oauth_state=${flow.state}`)
+    expect(flow.cookie).toBe(`opushall_oauth_state=${flow.state}`)
 
     const [row] = await states()
     expect(row?.state).toBe(flow.state)
@@ -200,7 +200,7 @@ describe('GitHub でログイン', () => {
     // __Host- の名前は Domain を持てない（持つとブラウザが捨てる）
     expect(cookie).not.toMatch(/Domain=/i)
     // state のクッキーは使い切ったので消す
-    expect(response.headers.getSetCookie().join('\n')).toMatch(/astlog_oauth_state=;.*Max-Age=0/)
+    expect(response.headers.getSetCookie().join('\n')).toMatch(/opushall_oauth_state=;.*Max-Age=0/)
 
     // トークンの交換: PKCE の verifier は、送った challenge の元になった値
     const verifier = mock.seen.body?.get('code_verifier') ?? ''
@@ -538,7 +538,7 @@ describe('セッション', () => {
   it('https のセッションは __Host- の名前で、前の素の名前では入れない', async () => {
     const owner = await ensureOwner()
     const { token } = await createSession(db(), owner.id)
-    expect((await withCookie(`astlog_session=${token}`)('/admin/members')).status).toBe(303)
+    expect((await withCookie(`opushall_session=${token}`)('/admin/members')).status).toBe(303)
     expect((await withCookie(`${HOST_SESSION_COOKIE}=${token}`)('/admin/members')).status).not.toBe(
       303,
     )
@@ -736,7 +736,7 @@ describe('セッション', () => {
     const response = await phone('/admin/account/logout-all', { method: 'POST' })
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe('/admin/login?out=all')
-    expect(response.headers.get('set-cookie')).toMatch(/astlog_session=;.*Max-Age=0/)
+    expect(response.headers.get('set-cookie')).toMatch(/opushall_session=;.*Max-Age=0/)
 
     expect((await phone('/admin/members')).status).toBe(303)
     expect((await laptop('/admin/members')).status).toBe(303)

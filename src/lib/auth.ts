@@ -282,7 +282,7 @@ export async function accountLabel(db: Db, userId: number): Promise<string | nul
   __Host- は使えず、素の名前のまま。名前を変えた日は、前の名前のクッキーが読まれなくなり
   1度ログインし直しになる
 */
-export const SESSION_COOKIE = 'astlog_session'
+export const SESSION_COOKIE = 'opushall_session'
 export const HOST_SESSION_COOKIE = `__Host-${SESSION_COOKIE}`
 export const sessionCookie = (url: string) =>
   new URL(url).protocol === 'https:' ? HOST_SESSION_COOKIE : SESSION_COOKIE

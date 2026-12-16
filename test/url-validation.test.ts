@@ -86,15 +86,15 @@ describe('描く側でも形を見る', () => {
   })
 
   it('slug は style 属性に入れる前に字の形を見る', () => {
-    expect(itemTransition({ slug: 'astlog-app' })).toBe('view-transition-name:item-astlog-app')
+    expect(itemTransition({ slug: 'opushall-app' })).toBe('view-transition-name:item-opushall-app')
     expect(itemTransition({ slug: 'x;background:red' })).toBeUndefined()
   })
 
   it('ショーケースのスクリプトを許すのは、作品のページの URL だけ', () => {
-    expect(isGalleryPage('/apps/item/astlog')).toBe(true)
-    expect(isGalleryPage('https://astlog.dev/works/item/astlog')).toBe(true)
-    expect(isGalleryPage('/members/apps/item/astlog')).toBe(false)
-    expect(isGalleryPage('/apps/item/astlog/privacy')).toBe(false)
+    expect(isGalleryPage('/apps/item/opushall')).toBe(true)
+    expect(isGalleryPage('https://opushall.dev/works/item/opushall')).toBe(true)
+    expect(isGalleryPage('/members/apps/item/opushall')).toBe(false)
+    expect(isGalleryPage('/apps/item/opushall/privacy')).toBe(false)
   })
 })
 

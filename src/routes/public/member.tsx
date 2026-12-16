@@ -65,7 +65,7 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
     findPublishedMember(db, slug),
     /*
       人数だけを見る。サイトが1人として名乗っているあいだ（soloMember）は、
-      この人が所属する「AstLog という組織」は存在しない——トップの
+      この人が所属する「OpusHall という組織」は存在しない——トップの
       構造化データは同じ URL を Person として名乗っているので、ここで
       worksFor に同じ URL の Organization を書くと、1つの URL が2つの型を
       持つことになる。

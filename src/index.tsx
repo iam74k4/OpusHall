@@ -6,7 +6,7 @@ import { HSTS, PERMISSIONS_POLICY } from './lib/headers'
 import { pageCache } from './lib/page-cache'
 import { adminRoutes } from './routes/admin/index'
 import { publicRoutes } from './routes/public/routes'
-import { SITE } from './site'
+import { LEGACY_HOSTS, SITE } from './site'
 import { AdminLayout } from './ui/AdminLayout'
 import { ADMIN_CSP } from './ui/admin-behavior'
 import {
@@ -119,6 +119,19 @@ app.use(async (c, next) => {
     headers.set('cache-control', preview ? 'private, no-store' : 'no-store')
     if (preview) headers.set('x-robots-tag', 'noindex, nofollow')
   }
+})
+
+/*
+  前の名前（AstLog）のドメインは、同じパスと query のまま公開先へ 301 で送る（CLAUDE.md
+  「前の URL は殺さない」）。行き先がデータで動かないので素の 301（movedTo の no-cache は
+  要らない）。上のヘッダの1本の内側で、写しより外側に置く——前のドメインの応答を写しに置かず、
+  管理画面も含めて全部の URL を送る（前のドメインのクッキーは公開先へ送られないので、
+  管理画面はログインし直す）
+*/
+app.use(async (c, next) => {
+  const url = new URL(c.req.url)
+  if (!LEGACY_HOSTS.includes(url.hostname)) return next()
+  return c.redirect(`${SITE.origin}${url.pathname}${url.search}`, 301)
 })
 
 /*

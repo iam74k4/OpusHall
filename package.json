@@ -1,5 +1,5 @@
 {
-  "name": "astlog",
+  "name": "opushall",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,8 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply astlog --local",
-    "db:migrate": "node scripts/check-ids.mjs && wrangler d1 migrations apply astlog --remote",
+    "db:migrate:local": "wrangler d1 migrations apply opushall --local",
+    "db:migrate": "node scripts/check-ids.mjs && wrangler d1 migrations apply opushall --remote",
     "db:seed:local": "node scripts/seed-local.mjs",
     "site:touch": "node scripts/touch-site.mjs --remote",
     "test": "vitest run",

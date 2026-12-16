@@ -14,7 +14,7 @@ const page = (key: string, href: string, nav: string | null = key): Page => ({
   href,
   canonical: href,
   nav,
-  title: `${key} — AstLog`,
+  title: `${key} — OpusHall`,
 })
 
 const PAGES: Page[] = [

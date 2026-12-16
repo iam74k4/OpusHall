@@ -96,7 +96,7 @@ export const BLOCK_TYPES = [
     note: '年月と出来事を並べる',
     kind: 'free',
     title: 'Timeline',
-    // 経歴と同じ星座で描く（期間が「現在」で終わる行がいまの星。src/lib/format.ts の isOngoing）
+    // 経歴と同じ形で描く（src/ui/components.tsx の Timeline）
     hint: `1行に1件。「年月 | 何を | 補足」。${ONGOING_HINT}`,
   },
   {

@@ -1,4 +1,4 @@
-name = "astlog"
+name = "opushall"
 account_id = "360a84624267a606e9d58788216eb46d"
 main = "src/index.tsx"
 # テスト（vitest-plugin 同梱の workerd）が対応する最新日付に合わせている。
@@ -7,7 +7,13 @@ main = "src/index.tsx"
 compatibility_date = "2026-08-22"
 
 # 本番は独自ドメイン。DNS が Cloudflare 管理下にあるので custom domain として割り当てる。
-routes = [{ pattern = "astlog.dev", custom_domain = true }]
+# 先頭が公開先（wrangler dev は先頭のホストを Worker に見せる）。2つめは前の名前（AstLog）の
+# ドメインで、同じパスへ 301 で送るためだけに受ける（src/index.tsx の LEGACY_HOSTS の転送。
+# 貼られたリンクを殺さない）。外すのは、前のドメインを手放す日
+routes = [
+  { pattern = "opushall.dev", custom_domain = true },
+  { pattern = "astlog.dev", custom_domain = true },
+]
 # 正規のドメイン以外から同じ管理画面・内容を公開しない。
 workers_dev = false
 preview_urls = false
@@ -35,14 +41,17 @@ fallthrough = true
 binding = "CF_VERSION_METADATA"
 
 # --- 作成してから id を入れ、コミットすること -----------------------------
-#   wrangler d1 create astlog
+#   wrangler d1 create opushall
+# いまの D1 は前の名前（astlog）で作ったもので、ダッシュボードではその名前のまま（D1 は名前を
+# 替えられない）。wrangler の d1 のコマンドは、下の database_name から database_id を引くので、
+# opushall の名前で同じ D1 を指す
 #   wrangler kv namespace create MEDIA
 # ローカル（wrangler dev・テスト）は id を見ないので、この値のままでも動く。
 # id は秘密ではない。TO_BE_CREATED のままだと、本番に触れる入口（deploy ワークフロー・
 # npm run deploy / db:migrate）が scripts/check-ids.mjs で止まる。
 [[d1_databases]]
 binding = "DB"
-database_name = "astlog"
+database_name = "opushall"
 database_id = "20039699-2a95-430f-977e-54eaa6c97ee4"
 migrations_dir = "drizzle"
 
