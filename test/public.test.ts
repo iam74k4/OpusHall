@@ -411,10 +411,17 @@ describe('名乗り', () => {
       expect(read, file).toContain(file)
     }
     // 見出しの書体は名前に版を持つ（poppins-500.<版>.woff2。test/headers.test.ts の「書体」）
-    for (const weight of [400, 500, 600, 700]) {
+    for (const face of [
+      'poppins-400',
+      'poppins-500',
+      'poppins-600',
+      'poppins-700',
+      'opushall-display-500',
+      'opushall-display-700',
+    ]) {
       expect(
-        [...read].some((file) => file?.startsWith(`poppins-${weight}.`)),
-        `poppins-${weight}`,
+        [...read].some((file) => file?.startsWith(`${face}.`)),
+        face,
       ).toBe(true)
     }
     for (const file of read) expect(assetFiles, file).toContain(file)

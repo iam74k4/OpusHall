@@ -3,6 +3,7 @@ import adminCss from '../public/admin.css'
 import css from '../public/app.css'
 import * as schema from '../src/db/schema'
 import { ADMIN_BEHAVIOR } from '../src/ui/admin-behavior'
+import { GLYPHS } from '../src/ui/letters'
 import { ICON, LOGO_COLORS, WORDMARK } from '../src/ui/logo'
 import { db, get, okText, resetDb, seedItem, seedMember, signIn, touch } from './helpers'
 
@@ -10,7 +11,7 @@ beforeEach(resetDb)
 
 /*
   見た目は1つ。前は管理画面の「見た目」でアクセント色（7色）と見出しの書体（3つ）を
-  選べたが、Cavani を下敷きにした白と墨・Poppins に決めたあとは、色の付いた
+  選べたが、Cavani を下敷きにした白と墨・Poppins とロゴの字に決めたあとは、色の付いた
   押し手や明朝・等幅の名札がその芯を崩した。選ぶ口ごと外し、前に保存した行は読まない。
 */
 describe('見た目は1つ', () => {
@@ -1430,27 +1431,72 @@ describe('文字の段', () => {
     )
   })
 
-  it('等幅の書体を持たない。英字だけの札は節の見出しと同じ Poppins', () => {
+  it('等幅の書体を持たない。英大文字の見出しと札はロゴと同じ字（--font-caps）', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し
-      （Poppins）と英字の書体が1ページに2つ並んだ。和文が入りうる札には :lang(en) でだけ掛ける
+      と英字の書体が1ページに2つ並んだ。いまは字を大文字にする札と数字だけの札を、ロゴの
+      OPUSHΛLL と同じ字（OpusHall Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
     */
     expect(sheets).not.toContain('--font-mono')
-    const latin = rules
-      .filter((rule) => /font-family:\s*var\(--font-latin\)/.test(rule.body))
+    expect(bodyOf(sheet, ':root {')).toContain(
+      "--font-caps: 'OpusHall Display', var(--font-latin);",
+    )
+    const caps = rules
+      .filter((rule) => /font-family:\s*var\(--font-caps\)/.test(rule.body))
       .map((rule) => rule.selector)
-    for (const selector of [
-      '.side-head:lang(en)',
-      '.head__count',
-      '.admin-nav__brand',
-      '.login__label',
-    ]) {
-      expect(latin, selector).toContain(selector)
+    expect(caps.sort()).toEqual(
+      [
+        '.head :is(h1, h2)',
+        '.head__count',
+        '.music__label',
+        '.nameplate__latin',
+        '.pairs__number',
+        '.side-head:lang(en)',
+        '.availability dt',
+        '.contact-list dt',
+        '.admin-nav__brand',
+        '.login__label',
+      ].sort(),
+    )
+    /*
+      この書体は小文字を大文字の形で出す（大文字の札のための字）。大文字にしない見出し——
+      和文の見出し（混ざる英字をそのまま見せる）と作品名——は大文字と小文字を持つ
+      --font-display に戻す。戻し忘れると「iOS」が「IOS」に見える
+    */
+    for (const selector of ['.head--ja :is(h1, h2) {', '.head--item :is(h1, h2) {']) {
+      const body = bodyOf(sheet, selector)
+      expect(body, selector).toContain('text-transform: none')
+      expect(body, selector).toContain('font-family: var(--font-display)')
     }
     // 年と期間は「2024 — 現在」と和文を含むので、数字の幅だけそろえる
     for (const selector of ['.entry__year {', '.career .period {']) {
       expect(bodyOf(sheet, selector), selector).toContain('font-variant-numeric: tabular-nums')
     }
+  })
+
+  it('矢印はどの書体の中でもロゴの字の矢印（--font-sans の先頭の OpusHall Arrows）', () => {
+    /*
+      本文・目次・押し手・管理画面の矢印（→ ← ↗ ↑ ↓）は、それぞれの書体の細い矢印だった。
+      矢印だけを拾う面（unicode-range）を本文の書体の先頭に置き、ファイルは OpusHall Display と
+      同じものを読む（別のファイルにすると、名前を書き換え忘れた片方が古い字のまま残る）
+    */
+    expect(bodyOf(sheet, ':root {')).toMatch(/--font-sans:\s*'OpusHall Arrows',/)
+    const faces = [...sheet.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((found) => found[1] ?? '')
+    const src = (family: string, weight: number) =>
+      faces
+        .filter((face) => face.includes(`font-family: '${family}'`))
+        .find((face) => face.includes(`font-weight: ${weight}`))
+    for (const weight of [500, 700]) {
+      const arrows = src('OpusHall Arrows', weight)
+      const caps = src('OpusHall Display', weight)
+      expect(arrows, `${weight}`).toContain('unicode-range: U+2190-2199')
+      expect(arrows?.match(/url\('([^']+)'\)/)?.[1], `${weight}`).toBe(
+        caps?.match(/url\('([^']+)'\)/)?.[1],
+      )
+    }
+    // 書体が矢印を持っている（持たない矢印は次の書体の細い矢印に落ちる）
+    const chars = GLYPHS.map((glyph) => glyph.chars).join('')
+    for (const arrow of ['→', '←', '↗', '↑', '↓']) expect(chars, arrow).toContain(arrow)
   })
 
   it('本文の字: 一覧の行の説明は --fs-base、段落は --fs-md で1行 約40字まで', () => {
@@ -1875,6 +1921,9 @@ describe('動き', () => {
     // 帯のロゴの幅は高さ × --wordmark-ratio。ロゴの形（viewBox）と同じ比で、着地の横の位置に使う
     const [, , width, height] = WORDMARK.viewBox.split(' ').map(Number)
     expect(value('--wordmark-ratio')).toBeCloseTo((width ?? 0) / (height ?? 1), 3)
+    // 帯のロゴの隣の線（目次の3本線）はロゴの字と同じ太さ。比はロゴの線 ÷ viewBox の高さ
+    expect(value('--logo-stroke-ratio')).toBeCloseTo(WORDMARK.stroke / (height ?? 1), 3)
+    expect(root).toContain('--menu-icon-stroke: calc(var(--brand-h) * var(--logo-stroke-ratio));')
     // 移り終えた大きさは帯のロゴと同じ（倍率 = 帯のロゴの高さ ÷ 幕のロゴの高さ）
     expect(value('--opening-land-scale')).toBeCloseTo(
       value('--brand-h') / value('--opening-mark-h'),

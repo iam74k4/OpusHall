@@ -90,7 +90,7 @@ const ShareImage = ({ image }: { image: OgImage }) => (
 
   骨格は1つ——上に帯（ロゴと目次。貼り付く）、その下に本文、底に足元（著作権表示と
   サイトの行き先）。色も書体も選ばせない——見た目は1つ（白と墨、見出しの欧文は
-  Poppins）。
+  Poppins、英大文字の見出しと札はロゴと同じ字の OpusHall Display）。
 
   内容・絞り込み・ページの移動はサーバーが決める。作品ページだけ固定ハッシュの
   ショーケース補助を持つ（src/ui/gallery-behavior.ts）。ページを移るときの切り替え（app.css の

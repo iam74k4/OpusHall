@@ -59,6 +59,51 @@
   src: url('/assets/poppins-700.197a3cbd.woff2') format('woff2');
 }
 
+/*
+  英大文字の見出しと札の書体 OpusHall Display（ロゴと同じ字。src/ui/letters.ts から
+  scripts/font/build.mjs が組む）。500 はロゴと同じ線の太さで、700 は節の見出しと小さな札。
+  名前に中身の版を持つ（Poppins と同じく1年・immutable で配る）
+*/
+@font-face {
+  font-family: 'OpusHall Display';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'OpusHall Display';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+}
+
+/*
+  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusHall Display の字で出す面。--font-sans の先頭に
+  置くので、本文・目次・押し手・管理画面のどの書体の中の矢印も、この面が先に拾う（字の
+  書体の矢印は細い線の別の形で、ロゴの字と並ばなかった）。unicode-range なので矢印の無い
+  ページでは取りに行かない。ファイルは上の OpusHall Display と同じ（同じ URL を2度取らない）
+*/
+@font-face {
+  font-family: 'OpusHall Arrows';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  unicode-range: U+2190-2199;
+}
+
+@font-face {
+  font-family: 'OpusHall Arrows';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  unicode-range: U+2190-2199;
+}
+
 :root {
   --admin-shell-width: 1240px;
   /* 書きながら横に完成形を置く編集画面の外枠（AdminLayout の live）。編集と完成形の2列ぶん */
@@ -74,12 +119,13 @@
   --admin-sample-height: 100px;
 
   --font-sans:
-    'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+    'OpusHall Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
+    sans-serif;
   /*
     等幅の書体は持たない。英字だけの札（技術の英大文字の小見出し・見出しの件数・
-    管理画面の ADMIN）は節の見出しと同じ Poppins（--font-latin）で組む——前は等幅で、
+    管理画面の ADMIN）は節の見出しと同じ OpusHall Display（--font-caps）で組む——前は等幅で、
     1ページに英字の札の書体が2つ並んだ。打ち込んだ文字が入る札は、日本語を1字も含まない
-    ときだけ lang="en" が付き（components.tsx の langOf）、Poppins の小さな大文字はその
+    ときだけ lang="en" が付き（components.tsx の langOf）、英大文字の札の書体はその
     :lang(en) にだけ掛ける。年と期間は「2024 — 現在」と和文を含む書き方に決めた
     （CLAUDE.md「文言」）ので、数字の幅だけそろえる（tabular-nums）。
   */
@@ -97,6 +143,16 @@
     字間の広い大文字の名札が別のものに見えた）
   */
   --font-display: var(--font-latin);
+
+  /*
+    英大文字の見出しと札の書体（上の @font-face の OpusHall Display。ロゴの OPUSHΛLL と同じ字で、
+    A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
+    掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
+    連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
+    だけ——目次・押し手・作品名のように大文字と小文字で組むものは --font-display のまま。
+    持たない字（& など）は後ろの Poppins に落ちる。読み上げと検索には書いた字のまま渡る
+  */
+  --font-caps: 'OpusHall Display', var(--font-latin);
 
   /* 節の見出し（Cavani の字間の広い大文字）の字間。和文の見出しは -ja（広げすぎると語に読めない） */
   --track-label: 0.42em;
@@ -184,12 +240,12 @@
   --toc-chip-h: 32px;
   /*
     600 未満の目次（ボタンで開くパネル。「骨格」の .menu）。行き先1行の高さは指の的（--tap）より
-    1段大きく、ボタンの3本線（開くと ×）の幅・線どうしの間・太さ
+    1段大きく、ボタンの3本線（開くと ×）の幅・線どうしの間・太さ（太さは帯のロゴの線と同じ）
   */
   --menu-row-h: 56px;
   --menu-icon-w: 20px;
   --menu-icon-gap: 6px;
-  --menu-icon-stroke: 1.5px;
+  --menu-icon-stroke: calc(var(--brand-h) * var(--logo-stroke-ratio));
   /* 入口の大見出しの下の短い太い線の太さ */
   --rule-bold: 3px;
   /*
@@ -223,6 +279,12 @@
   */
   --brand-h: 15px;
   --wordmark-ratio: 7.379;
+  /*
+    帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
+    test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
+    ロゴの字と同じ太さで引く——細い線を並べると、ロゴだけが太字に見えた
+  */
+  --logo-stroke-ratio: 0.1261;
 
   /*
     段落（.bio の p と箇条書き。紹介文・メモ・作品の説明と本文）の1行の長さ。約40字で止める。
@@ -417,8 +479,8 @@
     本文も地（--bg）と同じ白で、面を持たない（持ち主の「白でも良い」。青みの面を敷いたら、
     どの画面も色が気になった）。上の帯・足元との境は罫線（--line）で見せる。
 
-    管理画面の部品の面は不透明な色で塗らず、黒をうっすら重ねて作る（ゴースト）。
-    公開ページの区切りは罫線（--line / --line-strong）
+    管理画面も公開ページと同じく面を塗らず、罫線（--line / --line-strong）と墨の線で区切る
+    （灰色の面と上辺の光は、公開ページと別のサイトに見えた）。--surface は画像を置く枠の地だけ
   */
   color-scheme: light;
   --bg: #ffffff;
@@ -426,7 +488,6 @@
   --surface-hover: rgba(0, 0, 0, 0.06);
   --line: rgba(20, 20, 30, 0.1);
   --line-strong: rgba(20, 20, 30, 0.22);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --ink: #222226;
   --ink-mid: #4f4f59;
   --ink-weak: #6b6b75;
@@ -1102,7 +1163,7 @@ body[data-site] > .frame {
 
 /* 「On repeat」。和文の入らない英字の小見出し（名札のローマ字と同じ字間の広い大文字） */
 .music__label {
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: var(--track-label);
@@ -1573,13 +1634,14 @@ body[data-site] > .frame {
 }
 
 /*
-  名前のローマ字（「Okazaki Takanari」）。名前の読みとして、節の見出しと同じ Poppins の
-  大文字を字間を取って組む——すぐ下の肩書きの行（同じ英字で、本文の書体）と見分けが付く。
+  名前のローマ字（「Okazaki Takanari」）。名前の読みとして、節の見出しと同じ英大文字の
+  書体（--font-caps）で字間を取って組む——すぐ下の肩書きの行（同じ英字で、本文の書体）と
+  見分けが付く。
   字は書いたまま（大文字にするのは見た目だけ。検索エンジンと読み上げは書いた字を読む）
 */
 .nameplate__latin {
   color: var(--ink);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-sm);
   font-weight: 500;
   letter-spacing: var(--track-caption);
@@ -1661,10 +1723,11 @@ body[data-site] > .frame {
 /*
   節の見出しの字。ページごとの URL（1ページ = 1ドキュメント）では h1、縦に積んだ
   全体ページ（/all）では h2。要素が変わっても字面は同じ——見出しの階層は読み上げと
-  検索のためのもので、大きさの段ではない。英字は大文字にして字間を広く取る
+  検索のためのもので、大きさの段ではない。英字は大文字にして字間を広く取り、ロゴと同じ字
+  （--font-caps）で組む
 */
 .head :is(h1, h2) {
-  font-family: var(--font-display);
+  font-family: var(--font-caps);
   font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.4;
@@ -1675,9 +1738,12 @@ body[data-site] > .frame {
 /*
   和文の見出し（components.tsx の SectionHead が、英字だけでない見出しに付ける印）。名札の
   広い字間は英大文字の組み方で、和文に掛けると1字ずつ離れて語に読めない。字間を和文の
-  見出しの広さ（--track-label-ja）に下げ、大文字化もしない（和文に混ざる英字はそのまま）
+  見出しの広さ（--track-label-ja）に下げ、大文字化もしない（和文に混ざる英字はそのまま）。
+  英大文字の書体は小文字を大文字の形で出すので、混ざる英字は大文字と小文字を持つ
+  --font-display に戻す
 */
 .head--ja :is(h1, h2) {
+  font-family: var(--font-display);
   letter-spacing: var(--track-label-ja);
   text-transform: none;
 }
@@ -1705,6 +1771,7 @@ body[data-site] > .frame {
 }
 
 .head--item :is(h1, h2) {
+  font-family: var(--font-display);
   font-size: var(--fs-display-xl);
   font-weight: 600;
   line-height: 1.15;
@@ -1740,12 +1807,12 @@ body[data-site] > .frame {
 
 /*
   見出しのすぐ後ろの件数（Projects の「07」。SectionHead の count）。見出しの字の
-  右上に、小さな数字で添える（英数字の札。見出しと同じ Poppins）。
+  右上に、小さな数字で添える（数字の札。見出しと同じ --font-caps）。
 */
 .head__count {
   align-self: flex-start;
   color: var(--ink-weak);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 500;
   letter-spacing: var(--track-caption);
@@ -2818,11 +2885,11 @@ body[data-site] > .frame {
 
 /*
   相談の流れ（components.tsx の Steps）。組の頭に番号（01・02 …。並びは <ol> が読み上げに
-  渡すので、番号は見た目だけ）。番号は数字の札と同じ Poppins
+  渡すので、番号は見た目だけ）。番号は数字の札と同じ --font-caps
 */
 .pairs__number {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -2882,8 +2949,8 @@ body[data-site] > .frame {
   読み上げでの移動と、塊と一覧の結び付きであって、太さではない。
 
   英字だけの小見出し（LANGUAGES）は lang="en" が付き（SkillGroups の langOf）、
-  節の見出しと同じ Poppins の英大文字を小さく、字間を取って組む——--fs-label（11px）を
-  使ってよいのはこの形だけ。前は等幅で、節の見出し（Poppins）と英字の札の書体が2つ並んだ。
+  節の見出しと同じ英大文字の書体（--font-caps）を小さく、字間を取って組む——--fs-label
+  （11px）を使ってよいのはこの形だけ。前は等幅で、節の見出しと英字の札の書体が2つ並んだ。
   「言語」と和文で書いた小見出しは本文の書体で和文の最小の段のまま。
 */
 .side-head {
@@ -2895,7 +2962,7 @@ body[data-site] > .frame {
 
 .side-head:lang(en) {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -3310,7 +3377,7 @@ body[data-site] > .frame {
 
 .availability dt {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -3387,7 +3454,7 @@ body[data-site] > .frame {
   連絡先の表（components.tsx の Contact）。600 以上は行が「札（Email・GitHub …）| 行き先」の
   2列で、600 未満は札の下に行き先を積む（行き先の字が大きいので、札の列と並べると電話の幅で
   メールのアドレスが途中で折れる）。行と行のあいだは罫線（一覧の行と同じ --line）。札は節の
-  見出しと同じ Poppins の英大文字。行き先は字で見せ（アドレスと @名前。紙に刷っても残る）、
+  見出しと同じ英大文字の書体（--font-caps）。行き先は字で見せ（アドレスと @名前。紙に刷っても残る）、
   一覧の行の題と同じ段・同じ書体で組む——このページの主役は表で、本文の字の大きさのままでは
   下に空いた白に負けた。行の面ごと押せる——リンクの ::before を行いっぱいに被せる（一覧の行の
   題の覆いと同じ）。矢印は行の右端で、メールは →、外のサイト（別タブ）は ↗。札の列の幅は
@@ -3416,7 +3483,7 @@ body[data-site] > .frame {
   align-items: center;
   gap: var(--sp-3);
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);

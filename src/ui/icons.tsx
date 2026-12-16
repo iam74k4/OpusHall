@@ -3,6 +3,7 @@
   場所の文字色になる。
 */
 
+import { arrowShape } from './letters'
 import { WORDMARK } from './logo'
 
 /*
@@ -24,30 +25,69 @@ export const Wordmark = ({ class: className }: { class: string }) => (
   </svg>
 )
 
+/*
+  管理画面の印（鉛筆・ごみ箱・別のタブ）と足元のメールの印。ロゴの字と同じ決まりで描く——
+  線の太さは1つ（16 の格子で 1.5。14px で字の高さに対するロゴの線の比とそろう）、線の端は
+  直角に切り（butt）、角は尖らせる（miter）。線は直線だけで、丸めない。サービスの印
+  （GitHub・Instagram・X・Discord）はそれぞれの形のまま
+*/
+const ICON_STROKE = 1.5
 const stroke = {
   fill: 'none',
   stroke: 'currentColor',
-  'stroke-width': '1.4',
-  'stroke-linecap': 'round' as const,
-  'stroke-linejoin': 'round' as const,
+  'stroke-width': `${ICON_STROKE}`,
+  'stroke-linecap': 'butt' as const,
+  'stroke-linejoin': 'miter' as const,
 }
+
+const round = (value: number) => Math.round(value * 100) / 100
+const pathOf = (points: readonly (readonly [number, number])[], close = false) =>
+  `${points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`).join('')}${close ? 'Z' : ''}`
+
+/*
+  鉛筆。左下の芯の先から右上へ、45° に傾けた軸（幅 4.5）と、先の三角（長さ 4.5。傾き 1:2）。
+  軸と先の境に1本
+*/
+const PENCIL = (() => {
+  const along = [Math.SQRT1_2, -Math.SQRT1_2] as const
+  const across = [Math.SQRT1_2, Math.SQRT1_2] as const
+  const tip = [2.2, 13.8] as const
+  const at = (u: number, v: number) =>
+    [tip[0] + u * along[0] + v * across[0], tip[1] + u * along[1] + v * across[1]] as const
+  const [length, half, point] = [14.2, 2.25, 4.5]
+  return (
+    pathOf([tip, at(point, half), at(length, half), at(length, -half), at(point, -half)], true) +
+    pathOf([at(point, half), at(point, -half)])
+  )
+})()
 
 export const PencilIcon = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>
-    <path d="M11 2l3 3-7.5 7.5L3 13l.5-3.5L11 2z" />
+    <path d={PENCIL} />
   </svg>
 )
 
-// 別のタブで開くもの（公開ページへ）
+/*
+  別のタブで開くもの（公開ページへ）。右上の欠けた四角と、そこから出る ↗（サイトの矢印の字と
+  同じ形。letters.ts の arrowShape）。頭は塗りの形なので fill で描く
+*/
+const EXTERNAL_ARROW = arrowShape(ICON_STROKE, -Math.PI / 4, [10.6, 5.4], {
+  length: 9.5,
+  head: 4.5,
+})
+
 export const ExternalIcon = () => (
-  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>
-    <path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" />
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+    <path d="M7 3H3V13H13V9" {...stroke} />
+    <path d={EXTERNAL_ARROW.strokes} {...stroke} />
+    <path d={EXTERNAL_ARROW.fills} fill="currentColor" />
   </svg>
 )
 
+// ごみ箱。蓋の線・取っ手・まっすぐな箱と、中の2本
 export const TrashIcon = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>
-    <path d="M3 4h10M6 4V2.5h4V4M4.5 4l.5 9h6l.5-9" />
+    <path d="M1.75 4H14.25M5.75 4V1.75H10.25V4M3.75 4V14.25H12.25V4M6.75 6.75V11.5M9.25 6.75V11.5" />
   </svg>
 )
 
@@ -89,8 +129,9 @@ export const DiscordIcon = () => (
   </svg>
 )
 
+// メール。角の立った封筒（四角と、上の角から真ん中へ下りる V のふた）
 export const MailIcon = () => (
-  <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
-    <path d="M1.5 3h13A1.5 1.5 0 0 1 16 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 0 11.5v-7A1.5 1.5 0 0 1 1.5 3Zm.2 1.4 6.3 4.1 6.3-4.1H1.7Z" />
+  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false" {...stroke}>
+    <path d="M1 3.25H15V12.75H1ZM1 3.25L8 9.25L15 3.25" />
   </svg>
 )

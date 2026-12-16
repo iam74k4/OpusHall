@@ -357,7 +357,7 @@ describe('応答のヘッダ', () => {
     immutable にすると、差し替えた絵が1年届かない
   */
   /*
-    見出しの書体（Poppins）も1年・immutable。版の無い既定（毎回確かめる）のままだと、ページを
+    見出しの書体（Poppins と、英大文字の見出しと札の OpusHall Display）も1年・immutable。版の無い既定（毎回確かめる）のままだと、ページを
     移るたびに書体の条件付き GET が1往復し、戻りが新しいページの最初の描画に間に合わないと、
     上の帯の字が一瞬だけ代わりの書体で描かれてから差し替わった。版は中身の SHA-256 の頭8桁を
     名前に持つ——中身だけを差し替えて名前を変え忘れると、古い書体が1年残るので、ここで落とす
@@ -365,9 +365,11 @@ describe('応答のヘッダ', () => {
   it('書体は中身の版を名前に持ち、1年・immutable で配る', () => {
     const rules = headerRules()
     const fonts = assetFiles.filter((file) => file.endsWith('.woff2'))
-    expect(fonts).toHaveLength(4)
+    expect(fonts).toHaveLength(6)
     for (const file of fonts) {
-      const version = file.match(/^poppins-[1-9]00\.([0-9a-f]{8})\.woff2$/)?.[1]
+      const version = file.match(
+        /^(?:poppins|opushall-display)-[1-9]00\.([0-9a-f]{8})\.woff2$/,
+      )?.[1]
       expect(version, file).toBeDefined()
       expect(assetSums[file]?.slice(0, 8), file).toBe(version)
       expect(rules.get(`/assets/${file}`)?.['cache-control'], file).toBe(
@@ -410,12 +412,19 @@ describe('応答のヘッダ', () => {
       expect(links, path).toHaveLength(1)
       expect(links[0], path).toMatch(version)
       expect(links[0], path).toMatch(/^\/app\.css/)
-      // 上の帯・見出し・作品名の Poppins（500・600・700）は CSS を読み終える前から取りに行く。
+      // 上の帯・見出し・作品名の Poppins（500・600・700）と、節の見出しと英大文字の札の
+      // OpusHall Display（500・700）は CSS を読み終える前から取りに行く。
       // 取りに行く URL は CSS の @font-face と同じ（違うと、同じ書体を2度取る）
-      for (const weight of [500, 600, 700]) {
-        const font = appCss.match(new RegExp(`url\\('(/assets/poppins-${weight}\\.[^']+)'\\)`))?.[1]
-        expect(font, `${weight}`).toBeDefined()
-        expect(html, `${path} ${weight}`).toContain(
+      for (const face of [
+        'poppins-500',
+        'poppins-600',
+        'poppins-700',
+        'opushall-display-500',
+        'opushall-display-700',
+      ]) {
+        const font = appCss.match(new RegExp(`url\\('(/assets/${face}\\.[^']+)'\\)`))?.[1]
+        expect(font, face).toBeDefined()
+        expect(html, `${path} ${face}`).toContain(
           `<link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin="anonymous"/>`,
         )
       }

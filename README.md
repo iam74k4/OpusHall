@@ -78,6 +78,24 @@ npm run dev                # http://localhost:8787
 管理画面（`http://localhost:8787/admin`）に入るには、GitHub か Google の
 OAuth クライアントが要る。作り方と `.dev.vars` の書き方は下の「管理画面に入る」。
 
+### 見出しの書体を組み直す
+
+英大文字の見出しと札の書体（OpusHall Display）は、ロゴと同じ字の形（`src/ui/letters.ts`）から
+組んだもので、組み上がった woff2 を `public/assets` に置いてある。組み直すのは字の形を変えた
+ときだけ（ふだんの開発・テスト・デプロイには要らない）。線を太らせて輪郭にするのは Python の
+fonttools と skia-pathops で、仮想環境はリポジトリの外に作る。
+
+```bash
+python3 -m venv ~/.venvs/opushall-font
+~/.venvs/opushall-font/bin/pip install fonttools skia-pathops brotli
+FONT_PYTHON=~/.venvs/opushall-font/bin/python node scripts/font/build.mjs
+npm test   # test/headers.test.ts が名前の版と中身を突き合わせる
+```
+
+同じ字の形からは同じバイトが出る（書体の日時を固定している）ので、名前の版（SHA-256 の
+頭8桁）は形を変えたときだけ変わる。変わると `build.mjs` が前のファイルを消し、`public/app.css` の
+`@font-face`・`public/_headers`・`Stylesheets` の preload の名前を書き換える。
+
 ## 管理画面に入る
 
 ログインは GitHub か Google の OAuth だけ（パスワードは無い）。owner として
@@ -282,7 +300,7 @@ seed と fixture には柱の底の音楽の札も入れてある（seed は3曲
 ```
 ✓ seed（1人のサイト）: 78 通り（13 URL × 3寸法 × 2姿）。横のはみ出し 0・
   切られた要素 0・h1 はどれも1つ・一番下まで送っても目次が見え、送った先は帯の下。
-  いちばん長いページ 2077px（Poppins 390x844 指 /projects）。
+  いちばん長いページ 2443px（Poppins 390x844 指 /members/mihon）。
   見出しの錨のずれ 最大 0px。目次の印 37 ページが帯かメニューの中（うち 0 ページは送って開いた）。
   /all は 3 通りとも横に動かない
 ```
@@ -777,7 +795,8 @@ src/
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）
     icons.tsx        インライン SVG（ロゴの Wordmark。上の帯・ログイン・読み込みの幕が同じ1つを描く）
-    logo.ts          ロゴの形と素材に焼く色の正（字で組む OPUSHΛLL。印は Λ。JSX を持たない）
+    letters.ts       字の形の正（ロゴの OPUSHΛLL と英大文字の書体 OpusHall Display の同じ1組。JSX を持たない）
+    logo.ts          ロゴの字の並び・印・共有カードと素材に焼く色の正（印は Λ。JSX を持たない）
 public/
   app.css            全画面のスタイル。値は :root のトークンだけで決める
                      末尾の「ページの外枠」が足元の位置と貼り付く上の帯、900 以上の左の柱
@@ -799,6 +818,8 @@ public/
                      scripts/logo/export.mjs が src/ui/logo.ts から書く。
                      見出しの欧文の Poppins（poppins-400/500/600/700.<版>.woff2。欧文だけに
                      絞ったもの）とそのライセンス（poppins-OFL.txt）は手で置いたもの。
+                     英大文字の見出しと札の OpusHall Display（opushall-display-500/700.<版>.woff2）は
+                     scripts/font/build.mjs が src/ui/letters.ts から組む。
                      書体は名前に中身の版（SHA-256 の頭8桁）を持ち、1年・immutable。
                      ほかは版を持たないので既定のキャッシュ（毎回確かめる）のまま。
                      ※ ここに robots.txt や sitemap.xml を置かないこと。
@@ -816,6 +837,8 @@ scripts/
   seed-local.mjs     ローカルにだけ検査用のデータと画像を入れる
   fixtures/media/    検査用の作品画像とプロフィール素材。本番には配らない
   touch-site.mjs     公開ページの写しの版を上げる（npm run site:touch / db:seed:local の最後）
+  font/              build.mjs と outline.py。英大文字の書体 OpusHall Display を src/ui/letters.ts から
+                     組む（線を太らせて輪郭にするのは Python。上の「見出しの書体を組み直す」）
   logo/              export.mjs。ロゴの素材（SVG と favicon・iPhone のホーム画面・共有カードの PNG）を
                      src/ui/logo.ts から書く（node scripts/logo/export.mjs。PNG は Playwright の Chromium で撮る）
   lib/               check-fit と check-admin の共通部分。dev サーバの立て方と使い捨ての D1（dev-server.mjs）、

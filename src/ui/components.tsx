@@ -156,11 +156,12 @@ export const Stylesheets = ({
   <>
     <link rel="stylesheet" href={STYLESHEETS.app} />
     {/*
-      上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 を、CSS を読み終える前から
-      取りに行く（CSS の @font-face で見つけてからだと、その往復のぶん字の差し替えが遅れる。
-      600 は入口では使わず、先に取らないと初めて開いた Projects の作品名が一瞬だけ代わりの
-      書体で出た）。400 は画像の番号（.gallery__count）だけなので、見つけてからでよい。URL は app.css の
-      @font-face と同じ版つきの名前（違うと同じ書体を2度取る）
+      上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 と、節の見出しと英大文字の札の
+      OpusHall Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
+      見つけてからだと、その往復のぶん字の差し替えが遅れる。600 は入口では使わず、先に取らないと
+      初めて開いた Projects の作品名が一瞬だけ代わりの書体で出た）。400 は画像の番号
+      （.gallery__count）だけなので、見つけてからでよい。URL は app.css の @font-face と同じ
+      版つきの名前（違うと同じ書体を2度取る。scripts/font/build.mjs が組み直すたびに書き換える）
     */}
     <link
       rel="preload"
@@ -179,6 +180,20 @@ export const Stylesheets = ({
     <link
       rel="preload"
       href="/assets/poppins-700.197a3cbd.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/assets/opushall-display-500.55d60053.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/assets/opushall-display-700.1f444d9c.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -745,7 +760,7 @@ export const ScreenSection = ({
   日本語が1文字も混じっていないものだけを英語と見なす——「言語」と書いた人の
   見出しに lang="en" を付けると、今度はそちらが読めなくなる。
 
-  見た目もこの印で分ける。英字の小見出し（技術の LANGUAGES …）の Poppins の大文字と
+  見た目もこの印で分ける。英字の小見出し（技術の LANGUAGES …）の英大文字の書体（--font-caps）と
   11px の段は、app.css が :lang(en) で選ぶ——打ち込んだ字が和文なら付かない。
 
   英字の組版の約物（’ ‘ ” “ – — …。U+2010〜U+2026）も英字のうちに数える——
