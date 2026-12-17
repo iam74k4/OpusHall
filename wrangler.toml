@@ -42,9 +42,8 @@ binding = "CF_VERSION_METADATA"
 
 # --- 作成してから id を入れ、コミットすること -----------------------------
 #   wrangler d1 create opushall
-# いまの D1 は前の名前（astlog）で作ったもので、ダッシュボードではその名前のまま（D1 は名前を
-# 替えられない）。wrangler の d1 のコマンドは、下の database_name から database_id を引くので、
-# opushall の名前で同じ D1 を指す
+# 前の名前（astlog）で作った D1 は名前を替えられないので、名前の合う D1 を作って中身を写した
+# （README の「名前を替えたときの移り方」）。前の D1 は控えとして残してある
 #   wrangler kv namespace create MEDIA
 # ローカル（wrangler dev・テスト）は id を見ないので、この値のままでも動く。
 # id は秘密ではない。TO_BE_CREATED のままだと、本番に触れる入口（deploy ワークフロー・
@@ -52,7 +51,7 @@ binding = "CF_VERSION_METADATA"
 [[d1_databases]]
 binding = "DB"
 database_name = "opushall"
-database_id = "20039699-2a95-430f-977e-54eaa6c97ee4"
+database_id = "4a522025-102e-45f1-a95a-8a7b1f54cbc7"
 migrations_dir = "drizzle"
 
 [[kv_namespaces]]
