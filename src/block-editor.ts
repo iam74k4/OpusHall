@@ -9,8 +9,8 @@ export const BLOCK_COLUMNS: Record<string, readonly string[]> = {
 }
 
 /*
-  行ごとの入力欄に添える一文。列の名前だけでは伝わらない書き方。できごとは、年月が
-  「現在」で終わる行が公開ページの星座のいまの星になる（src/lib/format.ts の isOngoing）
+  行ごとの入力欄に添える一文。列の名前だけでは伝わらない書き方。できごとは、続いている
+  ものの年月を「現在」で終える（src/lib/format.ts の ONGOING_HINT）
 */
 export const BLOCK_ROW_NOTES: Record<string, string> = {
   timeline: ONGOING_HINT,

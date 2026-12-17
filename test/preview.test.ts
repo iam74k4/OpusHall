@@ -522,7 +522,7 @@ describe('プロフィールのプレビューと公開予定の文脈', () => {
     const draftFooter = draft.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1]
     expect(draftFooter).not.toContain('保存前の名前')
     expect(draftFooter).not.toContain('現在の名前')
-    expect(draftFooter).toContain('AstLog')
+    expect(draftFooter).toContain('OpusHall')
     const saved = await previewText(await fetch('/admin/preview'))
     expect(saved).toContain('現在の名前')
     expect(saved).not.toContain('保存前の名前')

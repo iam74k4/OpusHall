@@ -26,7 +26,6 @@ import {
   headlineText,
   initials,
   isHttpsUrl,
-  isOngoing,
   isSafeUrl,
   lineJoint,
   type Pair,
@@ -157,11 +156,12 @@ export const Stylesheets = ({
   <>
     <link rel="stylesheet" href={STYLESHEETS.app} />
     {/*
-      上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 を、CSS を読み終える前から
-      取りに行く（CSS の @font-face で見つけてからだと、その往復のぶん字の差し替えが遅れる。
-      600 は入口では使わず、先に取らないと初めて開いた Projects の作品名が一瞬だけ代わりの
-      書体で出た）。400 は画像の番号（.gallery__count）だけなので、見つけてからでよい。URL は app.css の
-      @font-face と同じ版つきの名前（違うと同じ書体を2度取る）
+      上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 と、節の見出しと英大文字の札の
+      OpusHall Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
+      見つけてからだと、その往復のぶん字の差し替えが遅れる。600 は入口では使わず、先に取らないと
+      初めて開いた Projects の作品名が一瞬だけ代わりの書体で出た）。400 は画像の番号
+      （.gallery__count）だけなので、見つけてからでよい。URL は app.css の @font-face と同じ
+      版つきの名前（違うと同じ書体を2度取る。scripts/font/build.mjs が組み直すたびに書き換える）
     */}
     <link
       rel="preload"
@@ -184,6 +184,20 @@ export const Stylesheets = ({
       type="font/woff2"
       crossorigin="anonymous"
     />
+    <link
+      rel="preload"
+      href="/assets/opushall-display-500.55d60053.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/assets/opushall-display-700.1f444d9c.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
     {admin ? <link rel="stylesheet" href={STYLESHEETS.admin} /> : null}
     {preview ? <link rel="stylesheet" href={STYLESHEETS.preview} /> : null}
   </>
@@ -197,7 +211,7 @@ export const Stylesheets = ({
 export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" />
 
 /*
-  favicon。ロゴの印（Λ を1つで）を墨の角丸の四角に載せたもの（Projects の AstLog のアイコンと
+  favicon。ロゴの印（Λ を1つで）を墨の角丸の四角に載せたもの（Projects の OpusHall のアイコンと
   同じ1枚。src/ui/logo.ts の iconSvg）を SVG のまま読ませ、読めない環境には同じ絵の PNG を渡す
   （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、字が白いから——透明のままだと
   明るいタブの帯では字が消える。
@@ -232,7 +246,7 @@ export const FaviconLinks = () => (
 )
 
 /*
-  上の帯の左端のロゴ（ワードマーク ΛSTLOG）。押すと入口へ。大きさは1つだけ
+  上の帯の左端のロゴ（ワードマーク OPUSHΛLL）。押すと入口へ。大きさは1つだけ
   （app.css の --brand-h）。
 
   絵は aria-hidden で、リンクの名前は .sr-only の字（サイトの名前）が持つ（WCAG 4.1.2。
@@ -457,8 +471,8 @@ export const Screen = ({
   本文が続く読み物の頭で、本文の列と同じ左の軸に立てる。
 
   cover は入口（.hero--cover）。札・大見出し・リード文・押し手を左の軸に積む。
-  HTML に絵は置かない——字が最初の画面の主役（前は右半分に天体の絵と軌道図を置き、
-  最初の画面の6割を装飾が占めていた。そのあと左に置いた夜明けの窓も、持ち主が外した）。
+  HTML に絵は置かない——字が最初の画面の主役（前は右半分に絵と図を置き、最初の画面の6割を
+  装飾が占めていた）。
 */
 export const Hero = ({
   profile,
@@ -746,7 +760,7 @@ export const ScreenSection = ({
   日本語が1文字も混じっていないものだけを英語と見なす——「言語」と書いた人の
   見出しに lang="en" を付けると、今度はそちらが読めなくなる。
 
-  見た目もこの印で分ける。英字の小見出し（技術の LANGUAGES …）の Poppins の大文字と
+  見た目もこの印で分ける。英字の小見出し（技術の LANGUAGES …）の英大文字の書体（--font-caps）と
   11px の段は、app.css が :lang(en) で選ぶ——打ち込んだ字が和文なら付かない。
 
   英字の組版の約物（’ ‘ ” “ – — …。U+2010〜U+2026）も英字のうちに数える——
@@ -1408,8 +1422,6 @@ export const ItemStories = ({
   大見出しが h1 で、名前は添え。全体ページ（/all）の Profile の節でも使い、
   そこでは見出しは節の h2 なので、名前は添えのまま。
 
-  顔のまわりの軌道の輪と衛星は app.css の「天体の飾り」が描く（顔の箱の疑似要素）。
-
   pillar は左の柱に立てる名札（src/ui/Layout.tsx の Pillar。1人のサイトの持ち主）。顔を上、
   名前を下に積み、顔は大きめ。見出しにはしない（どのページにも出るので、ページの題ではない）。
 */
@@ -1806,11 +1818,7 @@ export const LinkList = ({ rows }: { rows: string[][] }) => (
   </ul>
 )
 
-/*
-  年月・何を・補足。個人ページの経歴もこれで描く。
-  期間が「現在」で終わる行（isOngoing）には .career__now を付ける——app.css の
-  「天体の飾り」が、期間の行ごとに置く星のうち、その行だけを四芒星にする
-*/
+// 年月・何を・補足。個人ページの経歴もこれで描く
 export const Timeline = ({
   rows,
   details = [],
@@ -1821,7 +1829,7 @@ export const Timeline = ({
 }) => (
   <ul class="career">
     {rows.map(([period = '', title, org], index) => (
-      <li key={`${period}${title}`} class={isOngoing(period) ? 'career__now' : undefined}>
+      <li key={`${period}${title}`}>
         <span class="period">{period}</span>
         <span class="title">{title}</span>
         {org ? <span class="org">{org}</span> : null}

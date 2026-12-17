@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "astlog-dev",
+      "name": "opushall-dev",
       "runtimeExecutable": "sh",
       "runtimeArgs": ["-c", "exec npx wrangler dev --port \"${PORT:-8787}\""],
       "port": 8787,

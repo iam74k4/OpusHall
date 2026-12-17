@@ -38,9 +38,9 @@ export type Client = { id: string; secret: string }
 /*
   提供元に渡すコールバック（redirect_uri）。提供元に登録したものと1字でも違うと断られる。
 
-  ふだんはリクエストの origin（本番は https://astlog.dev）。wrangler dev だけは
+  ふだんはリクエストの origin（本番は https://opushall.dev）。wrangler dev だけは
   OAUTH_REDIRECT_ORIGIN（.dev.vars）で渡す——wrangler.toml に routes があると、
-  wrangler dev は Worker に見せる URL を http://astlog.dev/… に書き換える
+  wrangler dev は Worker に見せる URL を http://opushall.dev/… に書き換える
   （ブラウザは http://localhost:8787 に居るのに）。書き換わった origin を渡すと、
   開発用に登録したコールバックと食い違う。
 
@@ -195,7 +195,7 @@ async function identifyGithub(args: {
       headers: {
         accept: 'application/json',
         'content-type': 'application/x-www-form-urlencoded',
-        'user-agent': 'AstLog',
+        'user-agent': 'OpusHall',
       },
       body: new URLSearchParams({
         client_id: args.client.id,
@@ -217,7 +217,7 @@ async function identifyGithub(args: {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token.access_token}`,
         // GitHub の API は User-Agent の無い要求を 403 で断る
-        'user-agent': 'AstLog',
+        'user-agent': 'OpusHall',
         'x-github-api-version': '2022-11-28',
       },
     }),

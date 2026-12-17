@@ -23,11 +23,11 @@ const migrations = await readD1Migrations('./drizzle')
   ためでもある。addWatchFile で依存に入れておけば、CSS だけを直したときにも
   読み直される（設定ファイルは読み直されないので、ここで固めると古いまま残る）。
 */
-const CSS_TEXT = '\0astlog-css:'
+const CSS_TEXT = '\0opushall-css:'
 const CSS_FILES = new Set(['app.css', 'admin.css', 'preview.css'])
 
 const cssTextPlugin = (): Plugin => ({
-  name: 'astlog:css-text',
+  name: 'opushall:css-text',
   enforce: 'pre',
   resolveId(id) {
     const name = id.match(/(?:^|\/)public\/([^/]+\.css)$/)?.[1]
@@ -58,7 +58,7 @@ const ASSET_LIST = 'virtual:assets'
 const ASSET_SHA256 = 'virtual:asset-sha256'
 
 const assetPlugin = (): Plugin => ({
-  name: 'astlog:asset',
+  name: 'opushall:asset',
   resolveId: (id) =>
     id.startsWith(ASSET) || id.startsWith(ASSET_BYTES) || id === ASSET_LIST || id === ASSET_SHA256
       ? `\0${id}`
@@ -113,7 +113,7 @@ const REPO_FILES = new Set([
 // 解決した id の末尾に .js を付ける。package.json のまま渡すと、vite の JSON の
 // 変換が（ここで作った JS を）JSON として読み直して落ちる
 const repoPlugin = (): Plugin => ({
-  name: 'astlog:repo',
+  name: 'opushall:repo',
   resolveId: (id) => (id.startsWith(REPO) ? `\0${id}.js` : null),
   load(id) {
     if (!id.startsWith(`\0${REPO}`) || !id.endsWith('.js')) return null
@@ -149,7 +149,7 @@ const walk = (dir: string): string[] =>
   })
 
 const sourcePlugin = (): Plugin => ({
-  name: 'astlog:sources',
+  name: 'opushall:sources',
   resolveId: (id) => (id === SOURCES ? `\0${SOURCES}.js` : null),
   load(id) {
     if (id !== `\0${SOURCES}.js`) return null

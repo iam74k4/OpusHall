@@ -174,7 +174,7 @@ export async function devServer(given, port, persistTo) {
   返す cleanup() が置き場ごと消す。
 */
 export async function scratchState(label, sqlTexts) {
-  const dir = await mkdtemp(join(tmpdir(), `astlog-${label}-`))
+  const dir = await mkdtemp(join(tmpdir(), `opushall-${label}-`))
   const run = (args) =>
     new Promise((resolve, reject) => {
       const child = spawn(WRANGLER, [...WRANGLER_ARGS, ...args], {
@@ -197,11 +197,11 @@ export async function scratchState(label, sqlTexts) {
     })
 
   try {
-    await run(['d1', 'migrations', 'apply', 'astlog', '--local', '--persist-to', dir])
+    await run(['d1', 'migrations', 'apply', 'opushall', '--local', '--persist-to', dir])
     for (const [index, sql] of sqlTexts.entries()) {
       const file = join(dir, `data-${index}.sql`)
       await writeFile(file, sql)
-      await run(['d1', 'execute', 'astlog', '--local', '--persist-to', dir, `--file=${file}`])
+      await run(['d1', 'execute', 'opushall', '--local', '--persist-to', dir, `--file=${file}`])
     }
     await run([
       'kv',

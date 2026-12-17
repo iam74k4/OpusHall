@@ -47,7 +47,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 700;
   align-self: flex-start;
@@ -71,9 +71,13 @@
   overflow-wrap: anywhere;
 }
 
+/*
+  いまの画面。公開ページの目次と同じ墨で塗った四角に白い字（面の形が残るので色だけで
+  分けない。強制色では下線。末尾の強制色の節）
+*/
 .admin-nav__links a[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .admin-nav__foot {
@@ -230,14 +234,16 @@
   color: var(--ink-weak);
   font-size: var(--fs-sm);
   transition:
-    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
     scale var(--dur-spring) var(--ease-spring);
 }
 
+/* いまのタブ。公開ページの絞り込み（.filters）と同じく、字を --ink に上げて下線を引く */
 .tabs a[aria-current='page'] {
-  background: var(--accent-soft);
-  box-shadow: var(--highlight);
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--sp-3);
 }
 
 /* 保存・削除の知らせ。上からばねで降りてきて、そのまま残る（勝手には消さない） */
@@ -246,8 +252,8 @@
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-5);
-  background: var(--surface-hover);
-  box-shadow: var(--highlight);
+  border: 1px solid var(--ink);
+  background: var(--bg);
   color: var(--ink);
   font-size: var(--fs-sm);
   animation: toast-in var(--dur-spring) var(--ease-spring) both;
@@ -256,17 +262,13 @@
 /*
   保存のあと、編集していた位置へ戻したとき（admin-behavior.ts）。知らせが画面の上の外に
   残ると、保存できたかが見えない。上に貼り付けて見える所に置く（消さないのは上と同じ）。
-  下の保存の帯（.form-foot の z-index: 5）より上に重ねる。面（--surface-hover）は透けるので、
-  地（--bg）の上に重ねて塗る——透けたままだと下を流れる欄の字が知らせに重なって読めない
+  下の保存の帯（.form-foot の z-index: 5）より上に重ねる。地（--bg）は .flash が塗る——
+  透けると下を流れる欄の字が知らせに重なって読めない
 */
 .flash--pinned {
   position: sticky;
   top: var(--sp-4);
   z-index: 6;
-  background: linear-gradient(var(--surface-hover) 0 0) var(--bg);
-  box-shadow:
-    var(--highlight),
-    0 1px 0 var(--line);
 }
 
 .flash::before {
@@ -292,8 +294,9 @@
   line-height: 1.6;
 }
 
+/* 止まった知らせ。面は塗らず、左に赤の太い線（公開ページの実績値の線 --rule-bold と同じ形） */
 .banner--error {
-  background: var(--danger-soft);
+  border-left: var(--rule-bold) solid var(--danger);
   color: var(--danger);
 }
 
@@ -312,8 +315,6 @@
   gap: var(--sp-3) var(--sp-4);
   padding: var(--sp-4);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
 }
 
 /* 動かした・直した行。戻ってきたときに、どれを触ったかが分かるように */
@@ -414,18 +415,17 @@
   flex: 1 0 auto;
   white-space: nowrap;
   min-height: 44px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-strong);
   /*
     <button> にも使うので、地と書体を必ず自分で持つ。持たないとブラウザ既定の
     灰色の地が残り、構成の「下書きにする」が 2.6:1 で読めなくなっていた
   */
-  background: var(--surface);
-  box-shadow: var(--highlight);
+  background: var(--bg);
   color: var(--ink-mid);
   font-family: inherit;
   font-size: var(--fs-sm);
   transition:
-    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease),
     scale var(--dur-spring) var(--ease-spring);
 }
@@ -436,7 +436,7 @@
     最後に回った「削除」だけが行いっぱいの赤い帯になっていた
   */
   flex: 0 0 auto;
-  background: var(--danger-soft);
+  border-color: currentColor;
   color: var(--danger);
 }
 
@@ -469,8 +469,7 @@
 }
 
 .status--published {
-  background: var(--accent-soft);
-  box-shadow: var(--highlight);
+  border: 1px solid currentColor;
   color: var(--accent);
 }
 
@@ -507,7 +506,6 @@
   gap: var(--sp-5);
   padding: var(--sp-5);
   border: 1px solid var(--line-strong);
-  background: var(--surface);
 }
 
 .dashboard-preview h2,
@@ -588,7 +586,6 @@
   min-width: 0;
   padding: var(--sp-5);
   border: 1px solid var(--line);
-  background: var(--surface);
   color: var(--ink);
 }
 
@@ -673,8 +670,6 @@
   gap: var(--sp-4);
   padding: var(--sp-5);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
 }
 
 .form-section {
@@ -703,7 +698,6 @@
 
 .form-details {
   border: 1px solid var(--line);
-  background: var(--surface);
 }
 
 .form-details__summary {
@@ -730,8 +724,6 @@
 
 .form-details > .form-grid {
   border: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 .form-details__summary:focus-visible,
@@ -1036,8 +1028,6 @@
   min-height: var(--tap);
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
   cursor: pointer;
 }
 
@@ -1161,7 +1151,6 @@
   height: var(--switch-h);
   border-radius: 999px;
   background: var(--switch-track);
-  box-shadow: var(--highlight);
   transition: background var(--dur) var(--ease);
 }
 
@@ -1257,9 +1246,10 @@
   color: var(--accent-ink);
 }
 
+/* 2本目の押し手。公開ページの2本目（.cta--quiet）と同じ、白い地に墨の線 */
 .btn--ghost {
-  background: var(--surface);
-  box-shadow: var(--highlight);
+  border-color: var(--ink);
+  background: var(--bg);
   color: var(--ink);
 }
 
@@ -1274,7 +1264,8 @@
 }
 
 .btn--danger {
-  background: var(--danger-soft);
+  border-color: currentColor;
+  background: var(--bg);
   color: var(--danger);
 }
 
@@ -1315,8 +1306,6 @@
   width: min(360px, 100%);
   padding: var(--sp-7) var(--sp-6);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
 }
 
 .login__brand {
@@ -1328,7 +1317,7 @@
 }
 
 .login__label {
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 500;
   letter-spacing: var(--track-caption);
@@ -1348,8 +1337,6 @@
   max-width: 480px;
   padding: var(--sp-6);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
 }
 
 .confirm h1 {
@@ -1386,15 +1373,14 @@
 .move-btn {
   width: var(--tap);
   min-height: var(--tap);
-  border: 1px solid transparent;
-  background: var(--surface);
-  box-shadow: var(--highlight);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
   color: var(--ink-mid);
   font-family: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
   transition:
-    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
     scale var(--dur-spring) var(--ease-spring);
 }
 
@@ -1438,8 +1424,6 @@
   gap: var(--sp-2);
   padding: var(--sp-4);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--highlight);
 }
 
 .catalog__item .btn {
@@ -1714,8 +1698,8 @@ html:has(.admin-shell) {
 }
 .form-errors {
   border: 1px solid var(--danger);
+  border-left-width: var(--rule-bold);
   padding: var(--sp-5);
-  background: var(--danger-soft);
   scroll-margin-top: var(--sp-5);
 }
 .form-errors h2 {
@@ -1804,9 +1788,8 @@ html:has(.admin-shell) {
   gap: var(--sp-2);
 }
 .placement-hint {
-  border-left: var(--sp-2) solid var(--accent);
+  border-left: var(--rule-bold) solid var(--accent);
   padding: var(--sp-4);
-  background: var(--surface);
 }
 .placement-hint > span {
   font-weight: 600;
@@ -2072,11 +2055,14 @@ html:has(.admin-shell) {
     text-decoration-color: currentColor;
   }
 
+  /* 線の押し手は線と字を墨に上げる（面は塗らない） */
   .icon-btn:not(.icon-btn--danger):hover,
-  .move-btn:not(:disabled):hover,
-  .btn--ghost:hover,
+  .move-btn:not(:disabled):hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
   .tabs a:not([aria-current='page']):hover {
-    background: var(--surface-hover);
     color: var(--ink);
   }
 
@@ -2110,5 +2096,11 @@ html:has(.admin-shell) {
 
   .toggle__track {
     display: none;
+  }
+
+  /* いまの画面の塗り（背景）は消えるので、公開ページの目次と同じく下線で示す */
+  .admin-nav__links a[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-3);
   }
 }

@@ -1,102 +1,70 @@
 /*
-  AstLog のロゴの形（ここが正）。ページのロゴは src/ui/icons.tsx の Wordmark / OpeningMark が
-  ここから直に SVG を描く。素材のファイル（public/assets の astlog-wordmark.svg・favicon.svg と、
+  OpusHall のロゴ（ここが正）。ページのロゴは src/ui/icons.tsx の Wordmark がここから直に
+  SVG を描く。素材のファイル（public/assets の opushall-wordmark.svg・favicon.svg と、
   favicon・iPhone のホーム画面・共有カードの PNG）は scripts/logo/export.mjs がここから書き出す。
 
-  ロゴは「字で組む ΛSTLOG」。横棒の無い A（Λ）と、線の太さをそろえた幾何の大文字で、
-  宇宙機関の字の系譜。前は O の位置に天体の絵を置き、選んだ天体に合わせて動かしていたが、
-  サイトを装飾より中身が先に読める形へ簡素にしたときに外した（絵は画像の読み込みを待つ
-  あいだ O が欠け、小さい帯では光の翼が隣の字に触れていた）。
+  ロゴは「字で組む OPUSHΛLL」。横棒の無い A（Λ）と、線の太さをそろえた幾何の大文字。
+  絵も飾りも持たない——O はただの輪で、字はどれも同じ太さの線と、Λ の塗りだけ。
+  上の帯・ログイン・読み込みの幕・共有カード・素材のどれもこの1つの形で、大きさで形を
+  変えない。
 
-  O は軌道に見立て、右上 45° に衛星を1つ置く。上の帯・ログイン・共有カード・素材のどれも
-  この1つの形で、大きさで形を変えない。上の帯の 15px では、等倍の画面で衛星が O の上の
-  アクセント（Ó）に読める恐れがある——それを並べて見たうえで、持ち主が衛星を選んだ。
-  衛星の角度は、個人ページの顔の軌道（app.css の「天体の飾り」）と同じ。
-
-  - Λ だけは塗りの形で描く。線で描くと足の切り口が脚に直角になり、片方の角が
-    字の底より下へ出る。塗りなら足を水平に切れる
-  - Λ の頂は平らに切る（幅 1.8）。2本の脚が約 49° で交わるので、尖らせたままだと頂に
-    高さ 6.3（字の高さの3割）の黒いくさびができ、小さい字で頂だけ重く見えた
-  - 丸い字（S・O・G）と尖った頂（Λ）は字の高さから少しはみ出させる（0.3）。
-    そろえると、丸と尖りのほうが小さく見える
-  - 字間は字の高さの 0.34 を土台に、組み合わせごとに目で詰める。丸い字どうしの O と G は
-    いちばん詰める（前は 6.9 で、どの組より広く空いて見えた）
-
-  字の高さ 20 の格子（原点は左下、上が負）。JSX を持たない（scripts から読むため）。
+  字の形（線の太さ・弧・Λ の頂・丸い字のはみ出し）は src/ui/letters.ts が正で、英字の
+  見出しの書体 OpusHall Display と同じ字を描く。ここが決めるのは並べ方（字間）と、印・
+  共有カード・素材の色。JSX を持たない（scripts から読むため）。
 */
+
+import { LETTERS, lambdaShape } from './letters'
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
-// 字の箱（上の帯・ログイン画面のワードマークは、この箱の高さで置く）
-const BOX = { top: -20.31, bottom: 0.31, width: 130.07 }
-
-// O の輪。半径は G の弧と同じ 9（線の太さの半分ぶん、字の高さからはみ出す）
-const O = { cx: 93.97, cy: -10, r: 9 }
-
-// S・T・L と G（O の前後）。G は O との組を詰めた位置（前より 1.6 左）
-const STL =
-  'M35.94 -16.61A5.3 4.5 0 0 0 25.96 -14.5A5.3 4.5 0 0 0 31.26 -10A5.3 4.5 0 0 1 36.56 -5.5A5.3 4.5 0 0 1 26.58 -3.39M44.66 -18.7H60.26M52.46 -18.7V0M67.68 -20V-1.3H78.78'
-const G = 'M126.86 -15.54A9 9 0 1 0 128.77 -10H120.85'
+// 線の太さ（見出しの書体 OpusHall Display の 500 と同じ）
+const STROKE = 2.6
 
 /*
-  Λ。外の脚は字の底の両端から、平らに切った頂（幅 APEX）の両端へ。内の脚は外の脚から
-  線の太さ（2.6）だけ内へ平行に引き、底と交わる所と、左右が交わる頂を計算で決める
-  （脚の太さが字の線の太さとそろう）
+  字の置き場（字の外形の左端の x）。字の形は letters.ts が正で、ここが決めるのは並べ方
+  ——字間は字の高さの 0.3 前後を土台に、組み合わせごとに目で詰める。脚の開いた Λ の両脇と、
+  右の空いた L のあとはいちばん詰める（足の所で測ると、上が広く空いて見える）
 */
-const LAMBDA = { width: 18.4, height: 20.3, apex: 1.8, stroke: 2.6 }
-const lambdaPath = () => {
-  const { width, height, apex, stroke } = LAMBDA
-  const mid = width / 2
-  const run = mid - apex / 2
-  const length = Math.hypot(run, height)
-  const [nx, ny] = [(height / length) * stroke, (run / length) * stroke]
-  const foot = nx + run * (ny / height)
-  const top = ny - height * ((mid - nx) / run)
-  return `M0 0L${round(run)} ${-height}L${round(width - run)} ${-height}L${width} 0L${round(width - foot)} 0L${mid} ${round(top)}L${round(foot)} 0Z`
+const X = { o: 0, p: 26.2, u: 44.55, s: 63.35, h: 82.35, lambda: 100.35, l1: 122.75, l2: 139.75 }
+
+// 字の箱（上の帯・ログイン画面のワードマークは、この箱の高さで置く）。右端は2つめの L の横線の端
+const BOX = {
+  top: -20.31,
+  bottom: 0.31,
+  width: round(X.l2 + LETTERS.L.width(STROKE)),
 }
 
-/*
-  衛星つきの O。輪は衛星のまわりだけ途切れさせ、衛星は輪の上に置く。
-  切れ目は形で作る——地の色の円を重ねて線を隠すと、地の違う所（強制色・透けた地）で
-  黒い円が浮く。切れ目の半角は、線の端の角から衛星の縁まで線の太さの7割ほど空く 24°
-*/
-const SATELLITE = { angle: -45, gap: 24, r: 1.8 }
-const onRing = (deg: number) => {
-  const rad = (deg * Math.PI) / 180
-  return `${round(O.cx + O.r * Math.cos(rad))} ${round(O.cy + O.r * Math.sin(rad))}`
-}
-const circlePath = (center: string, r: number) => {
-  const [x = 0, y = 0] = center.split(' ').map(Number)
-  return `M${round(x - r)} ${y}A${r} ${r} 0 1 0 ${round(x + r)} ${y}A${r} ${r} 0 1 0 ${round(x - r)} ${y}Z`
-}
-// 衛星の先から時計回りに、衛星の手前まで（大きい弧）
-const ORBIT = `M${onRing(SATELLITE.angle + SATELLITE.gap)}A${O.r} ${O.r} 0 1 1 ${onRing(SATELLITE.angle - SATELLITE.gap)}`
+const strokesOf = (letter: keyof typeof LETTERS, x: number) =>
+  LETTERS[letter].draw(STROKE, x).strokes
 
 export const WORDMARK = {
   viewBox: `0 ${BOX.top} ${BOX.width} ${round(BOX.bottom - BOX.top)}`,
-  lambda: lambdaPath(),
-  strokes: `${STL}${ORBIT}${G}`,
-  /*
-    O だけを回すための分け方（読み込みの幕。src/ui/icons.tsx の OpeningMark）。letters は O を
-    除いた線、orbit は O の輪、center は輪の中心。合わせた形は strokes と同じ
-  */
-  letters: `${STL}${G}`,
-  orbit: ORBIT,
-  center: { x: O.cx, y: O.cy },
-  // 衛星は塗りの形（Λ と同じく字の色で塗る）
-  satellite: circlePath(onRing(SATELLITE.angle), SATELLITE.r),
-  stroke: 2.6,
+  // Λ は塗りの形
+  lambda: lambdaShape(STROKE, X.lambda),
+  // ほかの字は同じ太さの線
+  strokes: [
+    strokesOf('O', X.o),
+    strokesOf('P', X.p),
+    strokesOf('U', X.u),
+    strokesOf('S', X.s),
+    strokesOf('H', X.h),
+    strokesOf('L', X.l1),
+    strokesOf('L', X.l2),
+  ].join(''),
+  stroke: STROKE,
 } as const
 
 /*
   印だけのとき（favicon・iPhone のホーム画面）は Λ を1つで使う。字の中でいちばん形が立ち、
   16px のタブでも潰れない。
 
-  アイコンは Projects の AstLog の行のアイコン（持ち主が作った App のアイコン）と同じ1枚——
-  タブとホーム画面と一覧の行で、同じものが別の顔をしない。数は 1024px のそのアイコンを測った
-  比（角を丸めた四角の辺 824 に、角の半径 184・Λ の高さ 426）を、字の格子（Λ の高さ 20.3）に
-  直したもの。地は上から下へ暗くなる墨（上 #3a3a3c・下 #0e0e10。四角の上端から下端まで）
+  数は 1024px で作図したアイコンの比（角を丸めた四角の辺 824 に、角の半径 184・Λ の高さ 426）を、
+  字の格子（Λ の高さ 20.3）に直したもの。地は上から下へ暗くなる墨（上 #3a3a3c・下 #0e0e10。
+  四角の上端から下端まで）
 */
+// Λ の箱（印の真ん中に置くため。letters.ts の Λ と同じ幅と高さ）
+const LAMBDA_BOX = { width: LETTERS.A.width(STROKE), height: 20.3 }
+
 export const ICON = {
   edge: 39.3,
   radius: 8.78,
@@ -115,12 +83,11 @@ export const ICON = {
 export const LOGO_COLORS = { ink: '#ffffff', ground: '#222226' } as const
 
 const svg = (viewBox: string, body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><title>AstLog</title>${body}</svg>\n`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><title>OpusHall</title>${body}</svg>\n`
 
 const wordmarkPaths = (ink: string) =>
   `<path d="${WORDMARK.lambda}" fill="${ink}"/>` +
-  `<path d="${WORDMARK.strokes}" fill="none" stroke="${ink}" stroke-width="${WORDMARK.stroke}"/>` +
-  `<path d="${WORDMARK.satellite}" fill="${ink}"/>`
+  `<path d="${WORDMARK.strokes}" fill="none" stroke="${ink}" stroke-width="${WORDMARK.stroke}"/>`
 
 // ワードマークのファイル。暗い地に貼る素材
 export const wordmarkSvg = () => svg(WORDMARK.viewBox, wordmarkPaths(LOGO_COLORS.ink))
@@ -128,7 +95,7 @@ export const wordmarkSvg = () => svg(WORDMARK.viewBox, wordmarkPaths(LOGO_COLORS
 /*
   アイコン（favicon.svg と、favicon・iPhone のホーム画面の PNG）。墨の地（ICON）に白い Λ を
   真ん中に載せる——地を敷くのは、字が白いから（透明のままだと明るいタブの帯で字が消える）。
-  - favicon（rounded）は角を丸め、角の外は透明。枠いっぱいに描く（Projects のアイコンの
+  - favicon（rounded）は角を丸め、角の外は透明。枠いっぱいに描く（作図のアイコンの
     まわりの透明な余白は持たない。16px のタブでは Λ が細るだけ）
   - iPhone のホーム画面（square）は角を丸めない。iOS が同じ角丸で切り抜き、透明の角は
     黒く塗るので、こちらで丸めると黒い角が覗く
@@ -144,14 +111,14 @@ export const iconSvg = (shape: 'rounded' | 'square' = 'rounded') => {
     `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient></defs>` +
       `<rect x="${-half}" y="${-half}" width="${ICON.edge}" height="${ICON.edge}"${corner} fill="url(#ground)"/>` +
       // Λ の箱の中心を枠の中心へ（字の格子は原点が左下）
-      `<path d="${WORDMARK.lambda}" transform="translate(${-LAMBDA.width / 2} ${round(LAMBDA.height / 2)})" fill="${LOGO_COLORS.ink}"/>`,
+      `<path d="${lambdaShape(STROKE)}" transform="translate(${-LAMBDA_BOX.width / 2} ${round(LAMBDA_BOX.height / 2)})" fill="${LOGO_COLORS.ink}"/>`,
   )
 }
 
 /*
   共有カード（og:image。1200×630）の SVG。サイトの1枚で、個人の名前や顔は焼き込まない
   （空の DB で個人の情報を公開しない。人の名前はページの <title> と本文が言う）。
-  ワードマークを左に大きく、下にサイトの所在（astlog.dev）を置く。字は輪郭で描くので、
+  ワードマークを左に大きく、下にサイトの所在（opushall.dev）を置く。字は輪郭で描くので、
   書き出す環境の書体に左右されない——所在だけはワードマークと同じ線の字ではないので、
   scripts/logo/export.mjs が HTML の字として重ねて撮る
 */

@@ -1,5 +1,5 @@
 /*
-  AstLog — 公開ページと管理画面の共通スタイル。
+  OpusHall — 公開ページと管理画面の共通スタイル。
 
   値を決めるのはこのファイルの :root だけ。各セレクタに生の色やサイズを
   書かないこと。値が散ると、差に意味があるのか後から分からなくなる。
@@ -59,6 +59,51 @@
   src: url('/assets/poppins-700.197a3cbd.woff2') format('woff2');
 }
 
+/*
+  英大文字の見出しと札の書体 OpusHall Display（ロゴと同じ字。src/ui/letters.ts から
+  scripts/font/build.mjs が組む）。500 はロゴと同じ線の太さで、700 は節の見出しと小さな札。
+  名前に中身の版を持つ（Poppins と同じく1年・immutable で配る）
+*/
+@font-face {
+  font-family: 'OpusHall Display';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'OpusHall Display';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+}
+
+/*
+  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusHall Display の字で出す面。--font-sans の先頭に
+  置くので、本文・目次・押し手・管理画面のどの書体の中の矢印も、この面が先に拾う（字の
+  書体の矢印は細い線の別の形で、ロゴの字と並ばなかった）。unicode-range なので矢印の無い
+  ページでは取りに行かない。ファイルは上の OpusHall Display と同じ（同じ URL を2度取らない）
+*/
+@font-face {
+  font-family: 'OpusHall Arrows';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  unicode-range: U+2190-2199;
+}
+
+@font-face {
+  font-family: 'OpusHall Arrows';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  unicode-range: U+2190-2199;
+}
+
 :root {
   --admin-shell-width: 1240px;
   /* 書きながら横に完成形を置く編集画面の外枠（AdminLayout の live）。編集と完成形の2列ぶん */
@@ -74,12 +119,13 @@
   --admin-sample-height: 100px;
 
   --font-sans:
-    'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+    'OpusHall Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
+    sans-serif;
   /*
     等幅の書体は持たない。英字だけの札（技術の英大文字の小見出し・見出しの件数・
-    管理画面の ADMIN）は節の見出しと同じ Poppins（--font-latin）で組む——前は等幅で、
+    管理画面の ADMIN）は節の見出しと同じ OpusHall Display（--font-caps）で組む——前は等幅で、
     1ページに英字の札の書体が2つ並んだ。打ち込んだ文字が入る札は、日本語を1字も含まない
-    ときだけ lang="en" が付き（components.tsx の langOf）、Poppins の小さな大文字はその
+    ときだけ lang="en" が付き（components.tsx の langOf）、英大文字の札の書体はその
     :lang(en) にだけ掛ける。年と期間は「2024 — 現在」と和文を含む書き方に決めた
     （CLAUDE.md「文言」）ので、数字の幅だけそろえる（tabular-nums）。
   */
@@ -97,6 +143,16 @@
     字間の広い大文字の名札が別のものに見えた）
   */
   --font-display: var(--font-latin);
+
+  /*
+    英大文字の見出しと札の書体（上の @font-face の OpusHall Display。ロゴの OPUSHΛLL と同じ字で、
+    A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
+    掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
+    連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
+    だけ——目次・押し手・作品名のように大文字と小文字で組むものは --font-display のまま。
+    持たない字（& など）は後ろの Poppins に落ちる。読み上げと検索には書いた字のまま渡る
+  */
+  --font-caps: 'OpusHall Display', var(--font-latin);
 
   /* 節の見出し（Cavani の字間の広い大文字）の字間。和文の見出しは -ja（広げすぎると語に読めない） */
   --track-label: 0.42em;
@@ -163,7 +219,7 @@
   /*
     角は丸めない。公開ページの押し手（Cavani の角の立った墨の四角）に合わせて、管理画面の
     面・欄・押し手も四角にする——前は管理画面だけ角の丸い面とボタンで、2つの画面が別の
-    道具に見えた。丸いのは顔・状態の点・天体と、公開のスイッチ（つまみが滑る形そのもの）だけ
+    道具に見えた。丸いのは顔・状態の点と、公開のスイッチ（つまみが滑る形そのもの）だけ
   */
 
   /*
@@ -184,12 +240,12 @@
   --toc-chip-h: 32px;
   /*
     600 未満の目次（ボタンで開くパネル。「骨格」の .menu）。行き先1行の高さは指の的（--tap）より
-    1段大きく、ボタンの3本線（開くと ×）の幅・線どうしの間・太さ
+    1段大きく、ボタンの3本線（開くと ×）の幅・線どうしの間・太さ（太さは帯のロゴの線と同じ）
   */
   --menu-row-h: 56px;
   --menu-icon-w: 20px;
   --menu-icon-gap: 6px;
-  --menu-icon-stroke: 1.5px;
+  --menu-icon-stroke: calc(var(--brand-h) * var(--logo-stroke-ratio));
   /* 入口の大見出しの下の短い太い線の太さ */
   --rule-bold: 3px;
   /*
@@ -217,12 +273,18 @@
   --top-clear: calc(var(--top-h) + var(--sp-5));
 
   /*
-    上の帯のロゴ（ワードマーク ΛSTLOG）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
-    （15px で 95px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
+    上の帯のロゴ（ワードマーク OPUSHΛLL）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
+    （15px で 111px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
     突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）
   */
   --brand-h: 15px;
-  --wordmark-ratio: 6.308;
+  --wordmark-ratio: 7.379;
+  /*
+    帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
+    test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
+    ロゴの字と同じ太さで引く——細い線を並べると、ロゴだけが太字に見えた
+  */
+  --logo-stroke-ratio: 0.1261;
 
   /*
     段落（.bio の p と箇条書き。紹介文・メモ・作品の説明と本文）の1行の長さ。約40字で止める。
@@ -265,27 +327,8 @@
   --gallery-thumb-w: clamp(64px, 12vw, 112px);
   --head-icon: clamp(44px, 5vw, 64px);
 
-  /*
-    天体の飾り（下の「天体の飾り」の節）。--track-caption は英大文字の札の字間。
-
-    --spark は四芒星（経歴のいまの行）の大きさ、--sparkle は
-    その形。--satellite は軌道の上の衛星（個人ページの顔）、--orbit-cut は輪を
-    衛星のまわりだけ切る半角、--orbit-mask はその切れ目（右上 45°。ロゴの O の衛星と
-    同じ角度）。--hang は経歴の星座を左の余白へ吊るす距離——中身は左の軸のまま
-    動かさず、印だけを余白に出す（余白 --gutter の最小 16px に四芒星ごと収まる）
-  */
+  /* 英大文字の札の字間 */
   --track-caption: 0.24em;
-  --spark: 9px;
-  --sparkle: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
-  --satellite: 5px;
-  --orbit-cut: 10deg;
-  --orbit-mask: conic-gradient(
-    from 45deg,
-    transparent var(--orbit-cut),
-    #000 0 calc(360deg - var(--orbit-cut)),
-    transparent 0
-  );
-  --hang: 10px;
 
   /*
     横に送る帯（上の帯の目次と、狭い画面の絞り込み）の右端のぼかし。切れている
@@ -361,7 +404,7 @@
   --dur-spring: 640ms;
   /*
     動きの段（下の「動き」の節）。--rise は現れるときに下から上がる量、--dur-reveal はその長さ、
-    --stagger は入口の字が順に現れる間、--twinkle は星（経歴のいまの行）のまたたきの周期
+    --stagger は入口の字が順に現れる間
   */
   --rise: var(--sp-5);
   --dur-reveal: 520ms;
@@ -372,7 +415,6 @@
   --dur-page: 200ms;
   --dur-chip: 360ms;
   --stagger: 70ms;
-  --twinkle: 5s;
   /*
     音楽の札の入れ替わり（「動き」の節の music-*）。1曲の持ち時間と、入るのと抜けるのにかける
     長さ。キーフレームの割合は --music-move が --music-step の 15% のときの値で書いてある
@@ -381,17 +423,16 @@
   --music-move: calc(var(--music-step) * 0.15);
   /*
     読み込みの幕（外から入口へ来たときだけ。src/lib/page-cache.ts の fromInside。「動き」の節の
-    .opening）。--opening-load はロゴの O が回り線が満ちるあいだ（幕は閉じたまま。ページはもう
+    .opening）。--opening-load は幕のロゴの下で線が満ちるあいだ（幕は閉じたまま。ページはもう
     届いていて、待たせているのは見せるための間だけなので、伸ばすなら入口に着くたびの待ちと引き換え）、
     --opening-open は幕が上下に開く長さ。入口の字は幕が開き始めると同時に現れ始める
     （--reveal-from。幕の無いページでは 0）。--opening-mark-h は幕のロゴの高さ、--opening-gap は
     ロゴと線のあいだ、--opening-ground は幕の色（真っ黒。持ち主の指定——字や押し手の墨 --mono
     ではなく黒。墨の幕は、開く前の一瞬が灰色がかって見えた）、--opening-track は満ちる前の線の色
-    （黒い幕の上の、薄い白）、
-    --opening-turn は O が回る量（1回転と4分の3。ロゴと同じ向きで止まる）。
+    （黒い幕の上の、薄い白）。
     --opening-edge は幕が画面の下の縁から空け、開き始めに上の縁からも外す幅（理由は「動き」の
     節の .opening）。
-    --ease-curtain は幕の開き、--ease-loader は O が回り出して静かに止まる曲線。
+    --ease-curtain は幕の開きの曲線。
     --opening-land は幕が開き始めてから、幕のロゴが上の帯のロゴへ移り終えるまで。
     --opening-land-scale は移り終えたときの倍率（上の帯のロゴの高さ --brand-h ÷ 幕のロゴの高さ
     --opening-mark-h。test/theme.test.ts が突き合わせる）。
@@ -407,9 +448,7 @@
   --opening-edge: 8px;
   --opening-ground: #000000;
   --opening-track: rgba(255, 255, 255, 0.24);
-  --opening-turn: -630deg;
   --ease-curtain: cubic-bezier(0.7, 0, 0.2, 1);
-  --ease-loader: cubic-bezier(0.5, 0, 0.25, 1);
   --reveal-from: 0ms;
   /*
     入口の打ち替える言葉（.typed）。--typed-window は言葉1つぶんの長さ（打つ・止まる・消す・
@@ -440,8 +479,8 @@
     本文も地（--bg）と同じ白で、面を持たない（持ち主の「白でも良い」。青みの面を敷いたら、
     どの画面も色が気になった）。上の帯・足元との境は罫線（--line）で見せる。
 
-    管理画面の部品の面は不透明な色で塗らず、黒をうっすら重ねて作る（ゴースト）。
-    公開ページの区切りは罫線（--line / --line-strong）
+    管理画面も公開ページと同じく面を塗らず、罫線（--line / --line-strong）と墨の線で区切る
+    （灰色の面と上辺の光は、公開ページと別のサイトに見えた）。--surface は画像を置く枠の地だけ
   */
   color-scheme: light;
   --bg: #ffffff;
@@ -449,7 +488,6 @@
   --surface-hover: rgba(0, 0, 0, 0.06);
   --line: rgba(20, 20, 30, 0.1);
   --line-strong: rgba(20, 20, 30, 0.22);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --ink: #222226;
   --ink-mid: #4f4f59;
   --ink-weak: #6b6b75;
@@ -769,7 +807,7 @@ body[data-site] > .frame {
 }
 
 /*
-  ワードマーク（ΛSTLOG。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
+  ワードマーク（OPUSHΛLL。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
   大きさを決め、幅は縦横比から。字の色を継ぐ（currentColor）
 */
 .brand__word {
@@ -1125,7 +1163,7 @@ body[data-site] > .frame {
 
 /* 「On repeat」。和文の入らない英字の小見出し（名札のローマ字と同じ字間の広い大文字） */
 .music__label {
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: var(--track-label);
@@ -1596,13 +1634,14 @@ body[data-site] > .frame {
 }
 
 /*
-  名前のローマ字（「Okazaki Takanari」）。名前の読みとして、節の見出しと同じ Poppins の
-  大文字を字間を取って組む——すぐ下の肩書きの行（同じ英字で、本文の書体）と見分けが付く。
+  名前のローマ字（「Okazaki Takanari」）。名前の読みとして、節の見出しと同じ英大文字の
+  書体（--font-caps）で字間を取って組む——すぐ下の肩書きの行（同じ英字で、本文の書体）と
+  見分けが付く。
   字は書いたまま（大文字にするのは見た目だけ。検索エンジンと読み上げは書いた字を読む）
 */
 .nameplate__latin {
   color: var(--ink);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-sm);
   font-weight: 500;
   letter-spacing: var(--track-caption);
@@ -1684,10 +1723,11 @@ body[data-site] > .frame {
 /*
   節の見出しの字。ページごとの URL（1ページ = 1ドキュメント）では h1、縦に積んだ
   全体ページ（/all）では h2。要素が変わっても字面は同じ——見出しの階層は読み上げと
-  検索のためのもので、大きさの段ではない。英字は大文字にして字間を広く取る
+  検索のためのもので、大きさの段ではない。英字は大文字にして字間を広く取り、ロゴと同じ字
+  （--font-caps）で組む
 */
 .head :is(h1, h2) {
-  font-family: var(--font-display);
+  font-family: var(--font-caps);
   font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.4;
@@ -1698,9 +1738,12 @@ body[data-site] > .frame {
 /*
   和文の見出し（components.tsx の SectionHead が、英字だけでない見出しに付ける印）。名札の
   広い字間は英大文字の組み方で、和文に掛けると1字ずつ離れて語に読めない。字間を和文の
-  見出しの広さ（--track-label-ja）に下げ、大文字化もしない（和文に混ざる英字はそのまま）
+  見出しの広さ（--track-label-ja）に下げ、大文字化もしない（和文に混ざる英字はそのまま）。
+  英大文字の書体は小文字を大文字の形で出すので、混ざる英字は大文字と小文字を持つ
+  --font-display に戻す
 */
 .head--ja :is(h1, h2) {
+  font-family: var(--font-display);
   letter-spacing: var(--track-label-ja);
   text-transform: none;
 }
@@ -1728,6 +1771,7 @@ body[data-site] > .frame {
 }
 
 .head--item :is(h1, h2) {
+  font-family: var(--font-display);
   font-size: var(--fs-display-xl);
   font-weight: 600;
   line-height: 1.15;
@@ -1763,12 +1807,12 @@ body[data-site] > .frame {
 
 /*
   見出しのすぐ後ろの件数（Projects の「07」。SectionHead の count）。見出しの字の
-  右上に、小さな数字で添える（英数字の札。見出しと同じ Poppins）。
+  右上に、小さな数字で添える（数字の札。見出しと同じ --font-caps）。
 */
 .head__count {
   align-self: flex-start;
   color: var(--ink-weak);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 500;
   letter-spacing: var(--track-caption);
@@ -2841,11 +2885,11 @@ body[data-site] > .frame {
 
 /*
   相談の流れ（components.tsx の Steps）。組の頭に番号（01・02 …。並びは <ol> が読み上げに
-  渡すので、番号は見た目だけ）。番号は数字の札と同じ Poppins
+  渡すので、番号は見た目だけ）。番号は数字の札と同じ --font-caps
 */
 .pairs__number {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -2905,8 +2949,8 @@ body[data-site] > .frame {
   読み上げでの移動と、塊と一覧の結び付きであって、太さではない。
 
   英字だけの小見出し（LANGUAGES）は lang="en" が付き（SkillGroups の langOf）、
-  節の見出しと同じ Poppins の英大文字を小さく、字間を取って組む——--fs-label（11px）を
-  使ってよいのはこの形だけ。前は等幅で、節の見出し（Poppins）と英字の札の書体が2つ並んだ。
+  節の見出しと同じ英大文字の書体（--font-caps）を小さく、字間を取って組む——--fs-label
+  （11px）を使ってよいのはこの形だけ。前は等幅で、節の見出しと英字の札の書体が2つ並んだ。
   「言語」と和文で書いた小見出しは本文の書体で和文の最小の段のまま。
 */
 .side-head {
@@ -2918,7 +2962,7 @@ body[data-site] > .frame {
 
 .side-head:lang(en) {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-label);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -3039,8 +3083,7 @@ body[data-site] > .frame {
 /*
   経歴の塊（components.tsx の CareerGroups。Experience / Education）。並べる幅があれば横に
   並べ（1列が --career-col 以上入るとき。1280 の本文の列で2列、電話と 900 前後では縦に積む）、
-  無ければ縦に積む。幅の括りを増やさず、列の数は箱の幅で決まる（auto-fit）。星座の印は
-  左の余白へ吊るすので（--hang）、列のあいだは --sp-7 取る
+  無ければ縦に積む。幅の括りを増やさず、列の数は箱の幅で決まる（auto-fit）
 */
 .career-groups {
   display: grid;
@@ -3334,7 +3377,7 @@ body[data-site] > .frame {
 
 .availability dt {
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -3411,7 +3454,7 @@ body[data-site] > .frame {
   連絡先の表（components.tsx の Contact）。600 以上は行が「札（Email・GitHub …）| 行き先」の
   2列で、600 未満は札の下に行き先を積む（行き先の字が大きいので、札の列と並べると電話の幅で
   メールのアドレスが途中で折れる）。行と行のあいだは罫線（一覧の行と同じ --line）。札は節の
-  見出しと同じ Poppins の英大文字。行き先は字で見せ（アドレスと @名前。紙に刷っても残る）、
+  見出しと同じ英大文字の書体（--font-caps）。行き先は字で見せ（アドレスと @名前。紙に刷っても残る）、
   一覧の行の題と同じ段・同じ書体で組む——このページの主役は表で、本文の字の大きさのままでは
   下に空いた白に負けた。行の面ごと押せる——リンクの ::before を行いっぱいに被せる（一覧の行の
   題の覆いと同じ）。矢印は行の右端で、メールは →、外のサイト（別タブ）は ↗。札の列の幅は
@@ -3440,7 +3483,7 @@ body[data-site] > .frame {
   align-items: center;
   gap: var(--sp-3);
   color: var(--ink-mid);
-  font-family: var(--font-latin);
+  font-family: var(--font-caps);
   font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: var(--track-caption);
@@ -3514,126 +3557,6 @@ body[data-site] > .frame {
 .empty {
   color: var(--ink-weak);
   font-size: var(--fs-sm);
-}
-
-/* ============================================================ 天体の飾り */
-
-/*
-  サイトの名（AstLog）の天体を添える。HTML には置かない——本文の HTML は字だけで、飾りは
-  CSS の疑似要素が描く。
-
-  置くのは2か所: 経歴の星座と、個人ページの顔の軌道の輪（左に夜明けの窓——夜から明ける空と
-  すばる——を置いていたが、持ち主が外した。星の素材も持たない）。
-
-  決まり:
-  - 線と点だけ。面・光・影・色相を持たない（字の墨と罫線の段だけ）
-  - 字と重ねない。経歴の星座は左の軸の外の余白
-  - 線を切るのに地の色を塗らない。切れ目は形（mask・弧の端）で作る——地の色の円を
-    重ねると、強制色や紙など地の違う所で黒い円が浮く
-  - 強制色（Windows のハイコントラスト）では全部消す（末尾の @media (forced-colors: active)）。
-    飾りは読む人に何も伝えないので、置き換えずに外す
-*/
-
-/*
-  経歴とできごと（components.tsx の Timeline）: 期間の行ごとに星を置き、線でつないだ星座。
-  いまの行（期間が「現在」で終わる。.career__now）だけが四芒星。
-
-  星と線は左の余白へ吊るす（--hang）。中身を右へずらすと、About の段落と頭がそろわなく
-  なる。線は行の上端から下端まで引き、最初の行は星から、最後の行は星までで止める。
-  星の高さは期間の行の真ん中で、線の端は期間の字の段（--fs-meta）の 0.5lh——
-  疑似要素の字の段を期間とそろえれば、行の高さの係数を写さずに済む
-*/
-.career li {
-  position: relative;
-}
-
-.career .period {
-  position: relative;
-}
-
-.career .period::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: calc(var(--hang) * -1);
-  width: var(--sp-2);
-  height: var(--sp-2);
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: var(--ink-weak);
-}
-
-.career__now .period::before {
-  width: var(--spark);
-  height: var(--spark);
-  border-radius: 0;
-  background: var(--ink);
-  clip-path: var(--sparkle);
-}
-
-/* 行と行のあいだの罫線（li + li の border-top）の1本ぶん上から引き、線を途切れさせない */
-.career li::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  bottom: 0;
-  left: calc(var(--hang) * -1);
-  width: 1px;
-  translate: -50% 0;
-  background: var(--line-strong);
-  font-size: var(--fs-meta);
-}
-
-.career li:first-child::after {
-  top: 0.5lh;
-}
-
-.career li:last-child::after {
-  bottom: auto;
-  height: calc(1px + var(--sp-4) + 0.5lh);
-}
-
-.career li:only-child::after {
-  content: none;
-}
-
-/*
-  軌道の輪と衛星。個人ページの顔（.nameplate の .avatar）。
-  輪は右上 45° で衛星のまわりだけ切れていて（--orbit-mask）、衛星はその切れ目に座る。
-  輪の半径は 32px（顔 56px + 4px）。
-
-  顔は輪の外側が左の軸にそろうよう、輪の幅（--orbit-gap）だけ内側へ寄せる。丸く切るのは
-  顔の箱ではなく中の画像——箱の overflow: hidden は、箱の外に出る輪と衛星まで切る
-*/
-.nameplate .avatar {
-  --orbit-gap: var(--sp-2);
-  overflow: visible;
-  margin-inline: var(--orbit-gap);
-}
-
-.nameplate .avatar > :is(img, .avatar__fallback) {
-  border-radius: 50%;
-}
-
-.nameplate .avatar::before {
-  content: '';
-  position: absolute;
-  inset: calc(var(--orbit-gap) * -1);
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  mask-image: var(--orbit-mask);
-}
-
-.nameplate .avatar::after {
-  content: '';
-  position: absolute;
-  left: calc(50% + (50% + var(--orbit-gap)) * 0.7071);
-  top: calc(50% - (50% + var(--orbit-gap)) * 0.7071);
-  width: var(--satellite);
-  height: var(--satellite);
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: var(--ink);
 }
 
 /* ============================================================ 600px 以上 */
@@ -4032,15 +3955,15 @@ body[data-site] > .frame {
   サイトの動き。どれも CSS だけで（公開ページは script を持たない）、動きを減らす設定では
   上の @media (prefers-reduced-motion: reduce) が全部止め、止まった姿は動きの終わりの姿と
   同じになる。持ち主が動画で見て選んだ組:
-    - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中でロゴの O が回り、線が読み込みの
+    - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中のロゴの下で、線が読み込みの
       ように満ちてから、幕が上下に開く
-    - 終わらない動きは、経歴のいまの行の星と、入口の打ち替える言葉と、音楽の札の入れ替わりだけ
+    - 終わらない動きは、入口の打ち替える言葉と、音楽の札の入れ替わりだけ
     - 入口の幕開け: 札・大見出し・線・打ち替える言葉・リード文・押し手が順に1回だけ現れる。
       大見出しは打ち替える言葉と同じ打ち方で1字ずつ打つ（打ち終えるのを待たずに、ほかも出る）
     - 入口の打ち替える言葉: 大見出しの下で言葉を1字ずつ打っては消し、次の言葉へ（Cavani の入口）
     - ページを移るとき: 本文が少し下から入り、目次の印が左から満ちる（横に滑らせると字ごと
       伸び縮みして見えた）。作品名は作品のページの見出しへつながる（itemTransition）
-    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入り、経歴の線が描かれる
+    - 画面に入るとき: 節の見出しの罫線が伸び、一覧の行が入る
     - 触ったとき（入力手段の節）: 行の題に下線が伸び、押し手は左から色が満ちる
   スクロールに連動するものは @supports で括る（知らないブラウザでは止まった姿のまま）。
 */
@@ -4056,12 +3979,6 @@ body[data-site] > .frame {
 @keyframes draw-x {
   from {
     scale: 0 1;
-  }
-}
-
-@keyframes draw-y {
-  from {
-    scale: 1 0;
   }
 }
 
@@ -4280,7 +4197,7 @@ body[data-site] > .frame {
 
 /*
   読み込みの幕（入口だけ。src/ui/Layout.tsx の Opening。外から入口へ来たときだけ、body に
-  data-opening が立ち、幕の要素 .opening が出る）。真っ黒の幕の真ん中でロゴの O が回り、下の線が
+  data-opening が立ち、幕の要素 .opening が出る）。真っ黒の幕の真ん中にロゴを置き、下の線が
   読み込みのように満ちる——一定の速さではなく、進んでは少し止まる。満ちきると幕が上下に開き、
   幕のロゴは墨に変わりながら縮んで、上の帯のロゴの位置へ移って重なる（持ち主の「幕の動きを
   ローディングみたいに」。Cavani の読み込みの幕を下敷きにした形。ロゴを消さずに帯へ収めるのは、
@@ -4290,7 +4207,7 @@ body[data-site] > .frame {
   （--opening-load）。入口の字は幕が開き始めると同時に現れ始める（--reveal-from）。
 
   軽さのために: JavaScript は使わない。幕は .opening の2つの疑似要素で、毎コマ動かすのは
-  位置（translate）・倍率（scale）・回転（rotate）・透明度だけ——描き直しの要らない合成だけで
+  位置（translate）・倍率（scale）・透明度だけ——描き直しの要らない合成だけで
   動く。箱の位置を
   変えるのは開き始めの1度だけ（opening-lift）。押す手は幕を通り抜ける（pointer-events: none）。
   開き終えたら隠す（visibility）。
@@ -4388,11 +4305,6 @@ body[data-opening] {
   animation: opening-out calc(var(--opening-open) / 2) var(--ease) var(--opening-load) forwards;
 }
 
-/* O（輪と衛星）だけが輪の中心のまわりを回り、ロゴと同じ向きで止まる（icons.tsx の OpeningMark） */
-.opening__o {
-  animation: opening-turn var(--opening-load) var(--ease-loader) both;
-}
-
 .opening__bar {
   position: relative;
   display: block;
@@ -4407,12 +4319,6 @@ body[data-opening] {
   background: currentColor;
   transform-origin: left;
   animation: opening-fill var(--opening-load) ease-in-out both;
-}
-
-@keyframes opening-turn {
-  from {
-    rotate: var(--opening-turn);
-  }
 }
 
 /* 読み込みの間合い——進んで、少し止まり、また進む */
@@ -4556,26 +4462,6 @@ body[data-opening] .top > .brand {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 70%;
-  }
-
-  /* 経歴の星座の線が上から描かれる */
-  .career li::after {
-    transform-origin: top;
-    animation: draw-y linear both;
-    animation-timeline: view();
-    animation-range: entry 10% cover 45%;
-  }
-}
-
-/* 経歴のいまの行の四芒星は弱くまたたく */
-.career__now .period::before {
-  animation: twinkle-star var(--twinkle) ease-in-out infinite alternate;
-}
-
-@keyframes twinkle-star {
-  to {
-    opacity: 0.45;
-    scale: 0.8;
   }
 }
 
@@ -5143,19 +5029,12 @@ body[data-opening] .top > .brand {
 /* ====================================================== 強制色（ハイコントラスト） */
 
 /*
-  天体の飾りを全部外す。強制色では背景の色が Canvas に塗り替えられ、線を切る形（mask）は
-  残る。飾りは何も伝えないので、置き換えずに外す。罫線と字は強制色の CanvasText でそのまま残る。
+  強制色では目次のいまのページの塗り（背景）が消えるので、下線で示す（色だけで分けない）。
+  罫線と字は強制色の CanvasText でそのまま残る
 
-  目次のいまのページの塗り（背景）も消えるので、ここでは下線で示す（色だけで分けない）
-
-  この節はファイルの末尾に置く（飾りを出す規則より後ろに書いて外す）
+  この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
-  :is(.career li, .nameplate .avatar)::after,
-  :is(.career .period, .nameplate .avatar)::before {
-    display: none;
-  }
-
   :is(.toc, .pillar__nav, .menu) a[aria-current='page'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);

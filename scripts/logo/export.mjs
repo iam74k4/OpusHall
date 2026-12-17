@@ -7,7 +7,7 @@
   手で描き直さない（test/public.test.ts が SVG の中身を logo.ts と突き合わせる）。
 
   PNG はブラウザ（Playwright の Chromium）で SVG を描いて撮る。共有カード（1200×630）の
-  所在（astlog.dev）だけはワードマークと同じ線の字ではないので、HTML の字として重ねて撮る
+  所在（opushall.dev）だけはワードマークと同じ線の字ではないので、HTML の字として重ねて撮る
   ——書き出す環境の書体に左右されるのはこの1行だけ。全部を撮り終えてから書く——途中で
   落ちたときに、新しい SVG と古い PNG が並んで残らないように。
 */
@@ -21,7 +21,7 @@ const logo = await importTs('src/ui/logo.ts')
 const ASSETS = `${ROOT}public/assets/`
 
 const files = new Map([
-  ['astlog-wordmark.svg', logo.wordmarkSvg()],
+  ['opushall-wordmark.svg', logo.wordmarkSvg()],
   ['favicon.svg', logo.iconSvg()],
 ])
 
@@ -55,9 +55,9 @@ try {
       p{position:absolute;left:${pad}px;bottom:${pad}px;margin:0;
         font:500 28px 'Helvetica Neue','Hiragino Sans',system-ui,sans-serif;
         letter-spacing:0.02em;color:${logo.LOGO_COLORS.ink};opacity:0.6}
-    </style>${sized(logo.cardSvg(), width, height)}<p>astlog.dev</p>`,
+    </style>${sized(logo.cardSvg(), width, height)}<p>opushall.dev</p>`,
   )
-  files.set('astlog-card.png', await card.screenshot())
+  files.set('opushall-card.png', await card.screenshot())
   await card.close()
 } finally {
   await browser.close()

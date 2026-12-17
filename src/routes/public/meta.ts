@@ -32,7 +32,7 @@ export const nameWithLatin = (member: Pick<schema.Member, 'name' | 'nameLatin'>)
   検索結果から選び直せるように）。
     - 名前の無いページ（ひとこと・見出しの無いメモ）は、そのページに出ている文の
       頭を抜き出す（excerpt。入口と同じ題にしない）
-    - 個人ページは人の名前（「岡崎 昂功 — AstLog」）、作品のページは作品名
+    - 個人ページは人の名前（「岡崎 昂功 — OpusHall」）、作品のページは作品名
 */
 export const pageTitle = (...parts: string[]) =>
   `${parts.filter((part) => part !== '').join(' · ')} — ${SITE.name}`

@@ -9,7 +9,7 @@ import { ROOT, scratchState, WRANGLER, WRANGLER_ARGS } from './lib/dev-server.mj
 import { mediaBackup } from './media-backup.mjs'
 
 const execute = promisify(execFile)
-const temp = await mkdtemp(join(tmpdir(), 'astlog-media-restore-'))
+const temp = await mkdtemp(join(tmpdir(), 'opushall-media-restore-'))
 const source = await scratchState('media-source', [await readFile(join(ROOT, 'seed.sql'), 'utf8')])
 const target = await scratchState('media-target', [await readFile(join(ROOT, 'seed.sql'), 'utf8')])
 const run = async (args, cwd = ROOT) =>
@@ -45,13 +45,22 @@ try {
   )
   const refs = "UPDATE items SET image_url='/images/items/deleted.png' WHERE id=1"
   for (const state of [source, target])
-    await run(['d1', 'execute', 'astlog', '--local', '--persist-to', state.dir, '--command', refs])
+    await run([
+      'd1',
+      'execute',
+      'opushall',
+      '--local',
+      '--persist-to',
+      state.dir,
+      '--command',
+      refs,
+    ])
   // d1 export には --persist-to が無いため、検査元を一時 cwd の既定の場所へ写す。
   await cp(join(ROOT, 'wrangler.toml'), join(temp, 'wrangler.toml'))
   await cp(source.dir, join(temp, '.wrangler', 'state'), { recursive: true })
   const snapshot = { schema: join(temp, 'schema.sql'), data: join(temp, 'data.sql') }
-  await run(['d1', 'export', 'astlog', '--local', '--no-data', '--output', snapshot.schema], temp)
-  await run(['d1', 'export', 'astlog', '--local', '--no-schema', '--output', snapshot.data], temp)
+  await run(['d1', 'export', 'opushall', '--local', '--no-data', '--output', snapshot.schema], temp)
+  await run(['d1', 'export', 'opushall', '--local', '--no-schema', '--output', snapshot.data], temp)
   assert.ok(
     (await mediaBackup({ mode: 'export', local: true, persistTo: source.dir, directory })) > 0,
   )

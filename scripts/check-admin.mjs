@@ -50,7 +50,7 @@ try {
       hasTouch: width < 900,
     })
     await context.addCookies([
-      { name: 'astlog_session', value: token, url: dev.base, httpOnly: true, sameSite: 'Lax' },
+      { name: 'opushall_session', value: token, url: dev.base, httpOnly: true, sameSite: 'Lax' },
     ])
     context.on('page', (page) => {
       page.on('pageerror', (error) => errors.push(String(error)))

@@ -13,7 +13,7 @@ import {
   Stylesheets,
 } from './components'
 import { GALLERY_BEHAVIOR, isGalleryPage } from './gallery-behavior'
-import { OpeningMark } from './icons'
+import { Wordmark } from './icons'
 
 export type NavItem = { href: string; label: string; active?: boolean }
 
@@ -33,7 +33,7 @@ export type NavItem = { href: string; label: string; active?: boolean }
   1枚に戻す（X が og:image に読むのは JPEG / PNG / WebP / GIF だけ）。
 
   **それ以外のページはサイトの1枚**（SITE_IMAGE）。素材はリポジトリにある
-  public/assets/astlog-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
+  public/assets/opushall-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
   cardSvg から scripts/logo/export.mjs が書き出す）。個人の名前や顔は焼き込まない——
   メンバーの顔は管理画面からアップロードしたプロフィールだけに載せ、空の DB で個人の顔を
   公開しない。前は 1024 角のロゴで、貼り先では小さい札（summary）にしかならなかった。
@@ -58,7 +58,7 @@ export type OgImage = {
 }
 
 const SITE_IMAGE: OgImage = {
-  url: `${SITE.origin}/assets/astlog-card.png`,
+  url: `${SITE.origin}/assets/opushall-card.png`,
   alt: `${SITE.name}（${SITE.origin.replace('https://', '')}）`,
   type: 'image/png',
   width: 1200,
@@ -90,14 +90,14 @@ const ShareImage = ({ image }: { image: OgImage }) => (
 
   骨格は1つ——上に帯（ロゴと目次。貼り付く）、その下に本文、底に足元（著作権表示と
   サイトの行き先）。色も書体も選ばせない——見た目は1つ（白と墨、見出しの欧文は
-  Poppins）。
+  Poppins、英大文字の見出しと札はロゴと同じ字の OpusHall Display）。
 
   内容・絞り込み・ページの移動はサーバーが決める。作品ページだけ固定ハッシュの
   ショーケース補助を持つ（src/ui/gallery-behavior.ts）。ページを移るときの切り替え（app.css の
   @view-transition）も CSS だけで、知らないブラウザではふつうに移るだけ。
 */
 /*
-  読み込みの幕（外から入口へ来たときだけ。Layout の opening）。真っ黒の幕の真ん中でロゴの O が回り、
+  読み込みの幕（外から入口へ来たときだけ。Layout の opening）。真っ黒の幕の真ん中にロゴを置き、
   下の線が読み込みのように満ちてから、幕が上下に開く（持ち主の「幕の動きをローディングみたいに」）。
   ページはもう届いているので、待っているのは見せるための間（app.css の --opening-load）だけ。
   飾りなので読み上げには出さず、押す手は幕を通り抜ける。JavaScript は使わない——動きは CSS だけで、
@@ -106,7 +106,7 @@ const ShareImage = ({ image }: { image: OgImage }) => (
 const Opening = () => (
   <div class="opening" aria-hidden="true">
     <div class="opening__load">
-      <OpeningMark />
+      <Wordmark class="opening__mark" />
       <span class="opening__bar" />
     </div>
   </div>
@@ -121,7 +121,7 @@ const Copyright = () => (
 
 /*
   左の柱（900 以上で、本文の左に貼り付く。app.css の .pillar）。名札（1人のサイトの持ち主の顔・
-  名前・肩書き）、目次、サイトの行き先を縦に積む——左の夜明けの窓を外して余った横幅を、飾りでは
+  名前・肩書き）、目次、サイトの行き先を縦に積む——本文の左に余る横幅を、飾りでは
   なく名乗りと行き先に使う（持ち主が選んだ形）。
 
   目次・行き先・著作権表示は、上の帯と足元にあるものと同じ中身をもう1組置く。同時に見えるのは片方だけ

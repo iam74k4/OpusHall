@@ -471,7 +471,7 @@ function itemRows() {
   主画像と続く画像のサイズが異なる配置を確かめる。
 */
 const SHOT_SOURCES = [
-  { url: '/assets/astlog-card.png', width: 1200, height: 630 },
+  { url: '/assets/opushall-card.png', width: 1200, height: 630 },
   { url: '/images/avatars/avatar.png', width: 144, height: 144 },
   { url: '/assets/apple-touch-icon.png', width: null, height: null },
 ]

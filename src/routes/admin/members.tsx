@@ -385,11 +385,7 @@ const MemberForm = (props: {
             value={value('careerText')}
             rows={4}
             error={props.errors?.careerText}
-            /*
-              公開ページの経歴は、期間が「現在」で終わる行だけを星座のいまの星にする
-              （src/lib/format.ts の isOngoing）。書いた字で決まるので、書き方をここで言う
-              ——「2024.03 —」と先を空けて書くと、星は黙って付かない
-            */
+            // 続いている期間の書き方をここで言う（src/lib/format.ts の ONGOING_HINT）
             hint={`1行に1件。「期間 | 会社・学校 | 役割・学科」（例: 2021.04 — 2024.03 | 東京工科大学 | コンピュータサイエンス学部）。「Experience:」「Education:」のように末尾が : の行で塊に分けると横に並ぶ。行の下に「- 案件の相手」「・プロジェクト」の行を足せる。${ONGOING_HINT}`}
           />
           <label class="field">
