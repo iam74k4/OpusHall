@@ -1238,7 +1238,12 @@ describe('Profile と Contact の並べ方', () => {
     expect(columns).toContain('container: about-parts / inline-size')
     // 塊は上にそろえる（伸ばすと短いほうも行いっぱいになり、残らない）
     expect(columns).toContain('align-items: start')
-    // 条件は2列の下限と間の和。段の値を変えたら、クエリの数も変える
+    /*
+      条件は2列の下限と列の間（--sp-7）の和。段の値を変えたら、クエリの数も変える。間を
+      クエリと別の段にすると、2列に並んでいるのに貼り付かない幅ができる（間を --sp-6 に
+      縮めたら、744〜751px で短いほうの下が白く空いた）
+    */
+    expect(columns).toContain('gap: var(--sp-6) var(--sp-7)')
     const root = bodyOf(sheet, ':root {')
     const px = (name: string) => Number(root.match(new RegExp(`${name}:\\s*([\\d.]+)px;`))?.[1])
     const wide = blockAt(
