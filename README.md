@@ -471,30 +471,32 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
    npx wrangler secret put GOOGLE_CLIENT_SECRET
    ```
 
-4. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
+4. リポジトリの名前を `OpusHall` に替える（GitHub の Settings → General → Repository name）。
+   `scripts/setup-production.mjs` は新しい名前（`iam74k4/OpusHall`）を引くので、替える前に
+   走らせると見つからずに落ちる。GitHub は前の URL からの転送を残すが、手元の clone は
+   向け直しておく（`git remote set-url origin https://github.com/iam74k4/OpusHall.git`）
+5. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
    D1 は名前を替えられないのでダッシュボードでは `astlog` のままだが、`wrangler.toml` の
    `database_id` が同じものを指す。`wrangler deploy` は新しい Worker `opushall` に2つの
    Custom Domain を付け、前の Worker に付いていた `astlog.dev` はこのとき付け替わる
    （Actions の中では確認なしで付け替える。手元の `npm run deploy` なら聞かれるので承ける）
-5. 確かめる。`https://opushall.dev` が開くこと、`https://astlog.dev/projects` が
+6. 確かめる。`https://opushall.dev` が開くこと、`https://astlog.dev/projects` が
    `https://opushall.dev/projects` へ 301 で送られること、`/admin` に入り直せること
    （クッキーの名前が替わったので、前のログインは切れている。紐づけは D1 の
    `user_identities` にあるので、`[vars]` はそのままで入れる）
-6. 新しい Worker で一通り確かめたら、前の Worker を消す（ダッシュボードの Workers & Pages か
+7. 新しい Worker で一通り確かめたら、前の Worker を消す（ダッシュボードの Workers & Pages か
    `npx wrangler delete --name astlog`）。`astlog.dev` はもう付け替えてあるので落ちない。
    `wrangler rollback` は同じ名前の Worker の版にしか戻らないので、名前を替える前の姿へ
    戻す手は、前の Worker が残っているあいだ（ダッシュボードで Custom Domain を前の Worker へ
    付け直す）だけ
-7. 提供元のログイン画面に出る名前（Google の同意画面のアプリ名・GitHub の OAuth App の名前）が
+8. 提供元のログイン画面に出る名前（Google の同意画面のアプリ名・GitHub の OAuth App の名前）が
    前の名前なら、それぞれの画面で OpusHall に替える（ID もシークレットも変わらない）。
    Search Console などには `opushall.dev` を足し、Google には「アドレス変更」で移ったことを
    知らせる
 
 写しを暗号化する鍵は替えなくてよい（前に作った `astlog-backup.key` はそのまま開ける。
 ファイルの名前は手元だけのもの）。`astlog.dev` の登録は、前の URL が貼られている
-あいだは続ける（切らすと 301 ごと届かなくなる）。リポジトリは `iam74k4/OpusHall` に替えた。GitHub は前の
-URL からの転送を残すが、手元の clone は向け直しておく
-（`git remote set-url origin https://github.com/iam74k4/OpusHall.git`）。
+あいだは続ける（切らすと 301 ごと届かなくなる）。
 
 ### 公開ページの写し
 
