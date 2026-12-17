@@ -134,8 +134,8 @@ GitHub（OAuth App。コールバック URL を1つしか持てないので、�
 Google（ウェブ アプリケーションの OAuth クライアントを1つ）
 
 現在は [Google Cloud のクライアント画面](https://console.cloud.google.com/auth/clients?project=gothic-concept-510617-g4)
-にある「AstLog Admin」を使う（前の名前のころに作ったもの。表示名は Google の画面で替えてよく、
-クライアント ID とシークレットは変わらない）。Google の同意画面は「テスト中」で、テストユーザーには
+にある「OpusHall Admin」を使う（前の名前のころに作ったもの。表示名を替えても、クライアント ID と
+シークレットは変わらない）。Google の同意画面は「テスト中」で、テストユーザーには
 `iam74k4@gmail.com` を登録してある。本番 Worker の `GOOGLE_CLIENT_ID` と
 `GOOGLE_CLIENT_SECRET` は Cloudflare の Secrets に保存する。管理者として通すかの判定は、
 Google の設定とは別に、上の許可設定と登録済みの固有 ID で行う。
