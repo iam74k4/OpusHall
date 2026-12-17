@@ -454,21 +454,24 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
 1. `opushall.dev` を買い、本番と同じ Cloudflare のアカウントにゾーンとして置く
    （Cloudflare Registrar で買えばそのまま置かれる）。DNS のレコードは足さない——
    Custom Domain がデプロイのときに自分で作る
-2. OAuth のコールバックを新しいドメインへ向ける。GitHub の本番用 OAuth App は
-   コールバックを1つしか持てないので、Homepage URL を `https://opushall.dev`、
-   Authorization callback URL を `https://opushall.dev/admin/auth/github/callback` に
-   書き換える（この時点から前の Worker の GitHub ログインは通らない。公開ページは動く）。
-   Google のクライアントには `https://opushall.dev/admin/auth/google/callback` を足す
-   （`astlog.dev` のものは移り終えてから消す）
+2. OAuth のコールバックを新しいドメインへ向ける。Google のクライアントには
+   `https://opushall.dev/admin/auth/google/callback` を足す（`astlog.dev` のものは移り終えてから
+   消す）。本番で GitHub のログインも使っているなら、本番用 OAuth App はコールバックを1つしか
+   持てないので、Homepage URL を `https://opushall.dev`、Authorization callback URL を
+   `https://opushall.dev/admin/auth/github/callback` に書き換える（この時点から前の Worker の
+   GitHub ログインは通らない。公開ページは動く）
 3. 新しい Worker `opushall` に secret を入れる。secret は Worker ごとに持つので、前の
-   Worker `astlog` から引き継がれない。まだ無い Worker への `secret put` は、空の Worker を
-   作ってよいかを聞いてから入れる
+   Worker `astlog` から引き継がれない。入れるのは前の Worker が持っていたものだけ
+   （`npx wrangler secret list --name astlog` で名前が見える。値は読めないので、提供元の画面から
+   写す）。`--name` を付けるのは、移る前の main で打っても `wrangler.toml` の前の名前に
+   入らないように。まだ無い Worker への `secret put` は空の Worker を作ってよいかを聞くので承ける
 
    ```bash
-   npx wrangler secret put GITHUB_CLIENT_ID
-   npx wrangler secret put GITHUB_CLIENT_SECRET
-   npx wrangler secret put GOOGLE_CLIENT_ID
-   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   npx wrangler secret put GOOGLE_CLIENT_ID --name opushall
+   npx wrangler secret put GOOGLE_CLIENT_SECRET --name opushall
+   # 本番で GitHub のログインも使うなら
+   npx wrangler secret put GITHUB_CLIENT_ID --name opushall
+   npx wrangler secret put GITHUB_CLIENT_SECRET --name opushall
    ```
 
 4. リポジトリの名前を `OpusHall` に替える（GitHub の Settings → General → Repository name）。
