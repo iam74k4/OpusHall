@@ -8,15 +8,16 @@
   前に来て、空の D1 に流すと `no such table: main.items` で止まる（頭の
   `PRAGMA defer_foreign_keys=TRUE` は、親の表そのものが無いときは救えない）。
   いまは定義（--no-data）と中身（--no-schema）の2本に分けて取り、定義 → 中身の順に
-  流す（README の「戻す」）。ここではその手順をそのまま、手元の使い捨ての D1 で通す。
+  流して、最後に続き番号（sqlite_sequence）を写しの行で置き直す（README の「戻す」）。
+  ここではその手順をそのまま、手元の使い捨ての D1 で通す。
 
   1. 使い捨ての置き場に移行を流し、seed と check:fit の上限ちょうどの fixture と、
      ログインまわりの行（users・紐づけ・記録・札・セッション）と転送表の行を入れる。
      **どの表にも1行以上ある**ことを先に確かめる——表を足した日に、その表が空のまま
      「戻せた」と言わないため
   2. deploy と同じ2本の export を取る（--local。remote の写しと同じ形）
-  3. 別の使い捨ての置き場（空の D1）に、定義 → 中身の順で流す
-  4. 表と索引の定義、全部の表の全部の行が同じか。d1_migrations も戻っていて、
+  3. 別の使い捨ての置き場（空の D1）に、定義 → 中身 → 続き番号の順で流す
+  4. 表と索引の定義、全部の表の全部の行、続き番号が同じか。d1_migrations も戻っていて、
      戻した D1 に `migrations apply` が当てるものが無いか
 
   手元の D1（.wrangler/state）には触らない。export に --persist-to が無いので、
@@ -77,13 +78,19 @@ const TABLES =
 const DEFINITIONS =
   "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY type, name"
 
-// 表と索引の定義、全部の表の全部の行（rowid の順）
+// 表と索引の定義、全部の表の全部の行（rowid の順）と、AUTOINCREMENT の続き番号
+// （sqlite_sequence。上の2つの問い合わせは sqlite_ の表を外すので、ここで別に読む）
 async function picture(cwd, persistTo) {
   const tables = (await query(TABLES, cwd, persistTo)).map((row) => row.name)
   const rows = {}
   for (const table of tables) {
     rows[table] = await query(`SELECT * FROM "${table}" ORDER BY rowid`, cwd, persistTo)
   }
+  rows.sqlite_sequence = await query(
+    'SELECT name, seq FROM sqlite_sequence ORDER BY name, seq',
+    cwd,
+    persistTo,
+  )
   return { definitions: await query(DEFINITIONS, cwd, persistTo), rows }
 }
 
@@ -116,8 +123,16 @@ try {
   await run(['d1', 'export', 'opushall', '--local', '--no-data', `--output=${schema}`], source)
   await run(['d1', 'export', 'opushall', '--local', '--no-schema', `--output=${rows}`], source)
 
-  // 3. 空の D1 に、定義 → 中身の順で（README の「戻す」と同じ順）
-  for (const file of [schema, rows]) {
+  // 3. 空の D1 に、定義 → 中身 → 続き番号の順で（README の「戻す」と同じ順）。
+  //    中身の行を入れると SQLite が sqlite_sequence に自分で行を作り、写しの末尾の
+  //    sqlite_sequence の行がそこへもう1行ずつ重なる（一意の制約が無い）。README の
+  //    grep と同じ行を抜き、DELETE のあとに流し直す
+  const sequence = join(source, 'sequence.sql')
+  const sequenceRows = (await readFile(rows, 'utf8'))
+    .split('\n')
+    .filter((line) => line.startsWith('INSERT INTO "sqlite_sequence"'))
+  await writeFile(sequence, ['DELETE FROM "sqlite_sequence";', ...sequenceRows].join('\n'))
+  for (const file of [schema, rows, sequence]) {
     await run(
       ['d1', 'execute', 'opushall', '--local', '--persist-to', target, `--file=${file}`],
       source,
@@ -153,7 +168,7 @@ try {
   } else {
     const total = Object.values(before.rows).reduce((sum, rows) => sum + rows.length, 0)
     console.log(
-      `✓ 写し（定義 → 中身の2本）を空の D1 に戻せた: ${Object.keys(before.rows).length} 表・${total} 行・` +
+      `✓ 写し（定義 → 中身の2本と続き番号）を空の D1 に戻せた: ${Object.keys(before.rows).length} 表・${total} 行・` +
         `定義 ${before.definitions.length} 件が元と同じ。当たっていない移行 0`,
     )
   }

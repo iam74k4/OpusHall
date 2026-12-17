@@ -334,7 +334,7 @@ wrangler が終わったときも同じく止まる（`scripts/lib/dev-server.mj
 `check:restore` は、deploy が本番の D1 から取る写しと同じ形（定義と中身の2本）を、
 使い捨ての D1（seed と check:fit の fixture と、ログインまわり・転送表の行を入れたもの）
 から取り、別の空の D1 に下の「戻す」の順で流して、全部の表の全部の行・表と索引の定義・
-当たった移行の記録が元と同じかを突き合わせる。手元の D1 には触らない。
+AUTOINCREMENT の続き番号（`sqlite_sequence`）・当たった移行の記録が元と同じかを突き合わせる。手元の D1 には触らない。
 
 push すると GitHub Actions が同じものを走らせる（`check` と `fit` の2つの job。
 `check:restore` と `check:media-restore` は `check` の job、`check:admin` は `fit` の job で）。
@@ -508,12 +508,12 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
    npx wrangler d1 create opushall --location apac
    npx wrangler d1 execute opushall --remote --file=schema.sql --yes
    npx wrangler d1 execute opushall --remote --file=data.sql --yes
+   { echo 'DELETE FROM "sqlite_sequence";'; grep '^INSERT INTO "sqlite_sequence"' data.sql; } > sequence.sql
+   npx wrangler d1 execute opushall --remote --file=sequence.sql --yes
    ```
 
-   行を流すと、SQLite が `sqlite_sequence` に自分で行を作り、写しの行と重なる（値が違う行も
-   あった）。`DELETE FROM "sqlite_sequence";` のあとに `data.sql` の `sqlite_sequence` の行だけを
-   流し直し、`--no-schema` で書き出し直したものが `data.sql` と同じになるのを確かめてから
-   差し替える。前の D1 `astlog` は控えとして残す（移す前の時点へ Time Travel で戻るなら、
+   最後の2行は下の「戻す」と同じ理由（続き番号が重なる）。`--no-schema` で書き出し直した
+   ものが `data.sql` と同じになるのを確かめてから差し替える。前の D1 `astlog` は控えとして残す（移す前の時点へ Time Travel で戻るなら、
    こちらに当てる）
 
 写しを暗号化する鍵は替えなくてよい（名前を替える前に作った鍵で、そのまま開ける。手元のファイルは
@@ -580,13 +580,20 @@ artifact の写し（90日残る）を**新しい空の D1 に、定義 → 中�
 npx wrangler d1 create opushall-restore
 npx wrangler d1 execute opushall-restore --remote --file=backup/schema-<sha>.sql   # 表と索引・移行の記録の表
 npx wrangler d1 execute opushall-restore --remote --file=backup/data-<sha>.sql     # 行（d1_migrations の行も）
+{ echo 'DELETE FROM "sqlite_sequence";'; grep '^INSERT INTO "sqlite_sequence"' backup/data-<sha>.sql; } > sequence.sql
+npx wrangler d1 execute opushall-restore --remote --file=sequence.sql              # 続き番号を写しの値に
 # 中身を確かめてから、wrangler.toml の database_id をこちらへ差し替えて出す
 ```
+
+最後の2行を省かないこと。行を入れると SQLite が AUTOINCREMENT の続き番号（`sqlite_sequence`）を
+自分で作り、写しの末尾の続き番号がそこへもう1行ずつ重なる（一意の制約が無い）。自分で作った
+ほうは残っている行の最大の id なので、消した行の id を次の行が使い直すことがある。
 
 **1つの SQL にまとめた写し（`d1 export` を `--no-data` / `--no-schema` なしで取ったもの）は
 流せない。** 写しは表を作った順に書くので、先に作った子の表（`item_links`・`item_tags`）の
 行が親の `items` の CREATE TABLE より前に来て、`no such table: main.items` で止まる（D1 は
-外部キーをいつも効かせる）。この手順は `npm run check:restore` が CI で毎回通している。
+外部キーをいつも効かせる）。この手順（続き番号の置き直しまで）は `npm run check:restore` が
+CI で毎回通している。
 写しには `d1_migrations` の行も入るので、戻した D1 にはそのとき当たっていた移行が記録
 されたままになる（次の deploy は、そのあとの移行だけを当てる）。
 

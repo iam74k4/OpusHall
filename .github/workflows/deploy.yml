@@ -100,7 +100,8 @@ jobs:
 
       # 移行を当てる前の本番を、戻せる形で残す。
       # - 写しは定義（--no-data）と中身（--no-schema）の2本。空の D1 に定義 → 中身の順で
-      #   流せば、その時点の中身が再現できる（README の「戻す」）。1本の export は戻せない
+      #   流し、続き番号（sqlite_sequence）を置き直せば、その時点の中身が再現できる
+      #   （README の「戻す」）。1本の export は戻せない
       #   ——表を作った順に書くので、子の表の行が親の表の CREATE より前に来る。戻せることは
       #   check の `npm run check:restore` が毎回確かめている
       # - 栞（bookmark）は Time Travel でこの時点へ戻すための印（Workers の有料プランで30日、
