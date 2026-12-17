@@ -134,8 +134,8 @@ GitHub（OAuth App。コールバック URL を1つしか持てないので、�
 Google（ウェブ アプリケーションの OAuth クライアントを1つ）
 
 現在は [Google Cloud のクライアント画面](https://console.cloud.google.com/auth/clients?project=gothic-concept-510617-g4)
-にある「AstLog Admin」を使う（前の名前のころに作ったもの。表示名は Google の画面で替えてよく、
-クライアント ID とシークレットは変わらない）。Google の同意画面は「テスト中」で、テストユーザーには
+にある「OpusHall Admin」を使う（前の名前のころに作ったもの。表示名を替えても、クライアント ID と
+シークレットは変わらない）。Google の同意画面は「テスト中」で、テストユーザーには
 `iam74k4@gmail.com` を登録してある。本番 Worker の `GOOGLE_CLIENT_ID` と
 `GOOGLE_CLIENT_SECRET` は Cloudflare の Secrets に保存する。管理者として通すかの判定は、
 Google の設定とは別に、上の許可設定と登録済みの固有 ID で行う。
@@ -479,8 +479,8 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
    走らせると見つからずに落ちる。GitHub は前の URL からの転送を残すが、手元の clone は
    向け直しておく（`git remote set-url origin https://github.com/iam74k4/OpusHall.git`）
 5. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
-   D1 は名前を替えられないのでダッシュボードでは `astlog` のままだが、`wrangler.toml` の
-   `database_id` が同じものを指す。`wrangler deploy` は新しい Worker `opushall` に2つの
+   この時点では `wrangler.toml` の `database_id` が前の D1（ダッシュボードの名前は `astlog`）を
+   指していて、名前の合う D1 へは 9 で移す。`wrangler deploy` は新しい Worker `opushall` に2つの
    Custom Domain を付け、前の Worker に付いていた `astlog.dev` はこのとき付け替わる
    （Actions の中では確認なしで付け替える。手元の `npm run deploy` なら聞かれるので承ける）
 6. 確かめる。`https://opushall.dev` が開くこと、`https://astlog.dev/projects` が
@@ -496,9 +496,28 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
    前の名前なら、それぞれの画面で OpusHall に替える（ID もシークレットも変わらない）。
    Search Console などには `opushall.dev` を足し、Google には「アドレス変更」で移ったことを
    知らせる
+9. D1 と KV の名前をそろえる。KV は `npx wrangler kv namespace rename astlog-media --new-name
+   opushall-media` で替わる（バインディングは id で引くので、コードは変わらない）。D1 は名前を
+   替えられないので、名前の合う D1 を作って中身を写し、`wrangler.toml` の `database_id` を
+   差し替えて出す。写すのは管理画面で保存しないあいだに、**`wrangler.toml` の無いフォルダで**
+   行う（リポジトリの中では名前 `opushall` が前の D1 の id に結ばれていて、前の D1 に書いてしまう）
 
-写しを暗号化する鍵は替えなくてよい（前に作った `astlog-backup.key` はそのまま開ける。
-ファイルの名前は手元だけのもの）。`astlog.dev` の登録は、前の URL が貼られている
+   ```bash
+   npx wrangler d1 export astlog --remote --no-data --output schema.sql
+   npx wrangler d1 export astlog --remote --no-schema --output data.sql
+   npx wrangler d1 create opushall --location apac
+   npx wrangler d1 execute opushall --remote --file=schema.sql --yes
+   npx wrangler d1 execute opushall --remote --file=data.sql --yes
+   ```
+
+   行を流すと、SQLite が `sqlite_sequence` に自分で行を作り、写しの行と重なる（値が違う行も
+   あった）。`DELETE FROM "sqlite_sequence";` のあとに `data.sql` の `sqlite_sequence` の行だけを
+   流し直し、`--no-schema` で書き出し直したものが `data.sql` と同じになるのを確かめてから
+   差し替える。前の D1 `astlog` は控えとして残す（移す前の時点へ Time Travel で戻るなら、
+   こちらに当てる）
+
+写しを暗号化する鍵は替えなくてよい（名前を替える前に作った鍵で、そのまま開ける。手元のファイルは
+`opushall-backup.key` に名前を替えた）。`astlog.dev` の登録は、前の URL が貼られている
 あいだは続ける（切らすと 301 ごと届かなくなる）。
 
 ### 公開ページの写し
