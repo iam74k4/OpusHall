@@ -3254,13 +3254,24 @@ describe('メンバーのフォーム', () => {
 })
 
 /*
-  大事にしていること（Principles）は持ち主が外した。列（principles_text）は次のリリースで落とす
-  まで残る（移行は deploy より先に流れる。expand → contract）——そのあいだ、フォームは欄を
-  出さず、保存も列に触らない（前のコードへ戻したときに、書いた組が消えていないように）
+  大事にしていること（Principles）は持ち主が外した。列（principles_text）は定義から外し、次の
+  リリースで落とすまで D1 にだけ残る（移行は deploy より先に流れる。expand → contract。
+  src/db/schema.ts の members）——そのあいだ、フォームは欄を出さず、保存も列に触らない
+  （前のコードへ戻したときに、書いた組が消えていないように）
 */
 describe('前の「大事にしていること」の列', () => {
+  const principlesOf = async (id: number) =>
+    (
+      await env.DB.prepare('SELECT principles_text AS value FROM members WHERE id = ?')
+        .bind(id)
+        .first<{ value: string }>()
+    )?.value
+
   it('フォームに欄を出さず、保存しても列の値はそのまま', async () => {
-    const member = await seedMember({ principlesText: '元の組 | 元の説明' })
+    const member = await seedMember()
+    await env.DB.prepare('UPDATE members SET principles_text = ? WHERE id = ?')
+      .bind('元の組 | 元の説明', member.id)
+      .run()
     const signed = await signIn()
     const page = await (await signed(`/admin/members/${member.id}/edit`)).text()
     expect(page).not.toContain('principleTitle')
@@ -3276,8 +3287,7 @@ describe('前の「大事にしていること」の列', () => {
       }),
     })
     expect(saved.status).toBe(303)
-    const row = await db().query.members.findFirst({ where: eq(schema.members.id, member.id) })
-    expect(row?.principlesText).toBe('元の組 | 元の説明')
+    expect(await principlesOf(member.id)).toBe('元の組 | 元の説明')
   })
 })
 

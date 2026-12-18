@@ -210,10 +210,10 @@ export const Stylesheets = ({
 export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" />
 
 /*
-  favicon。ロゴの印（Λ を1つで）を墨の角丸の四角に載せたもの（Projects の OpusHall のアイコンと
+  favicon。ロゴの印（入れ子の Λ）を墨の角丸の四角に載せたもの（Projects の OpusHall のアイコンと
   同じ1枚。src/ui/logo.ts の iconSvg）を SVG のまま読ませ、読めない環境には同じ絵の PNG を渡す
-  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、字が白いから——透明のままだと
-  明るいタブの帯では字が消える。
+  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、Λ が白いから——透明のままだと
+  明るいタブの帯では Λ が消える。
   PNG はタブの 32px と、検索結果の印の 96px（Google は 48px の倍数の正方形を求める）。
   公開・管理・404 の外枠がどれも置く。
 

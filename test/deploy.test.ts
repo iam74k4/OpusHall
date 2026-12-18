@@ -108,13 +108,60 @@ async function snapshot() {
   return out
 }
 
+// 管理画面の書き込み（足す・直す）が、この D1 で通るか。セッションは D1 にハッシュで置く
+// （src/lib/auth.ts）。本番の形の行（liveRows）を入れたあとで呼ぶ
+async function writesMembers() {
+  const database = drizzle(d1(), { schema })
+  const [owner] = await database.insert(schema.users).values({ role: 'owner' }).returning()
+  if (!owner) throw new Error('owner を作れなかった')
+  const { token } = await createSession(database, owner.id)
+  const signed = async (path: string, body: Record<string, string>) => {
+    const form = new FormData()
+    for (const [key, value] of Object.entries(body)) form.append(key, value)
+    const ctx = createExecutionContext()
+    const response = await app.fetch(
+      new Request(`http://localhost${path}`, {
+        method: 'POST',
+        body: form,
+        headers: { cookie: `${SESSION_COOKIE}=${token}` },
+        redirect: 'manual',
+      }),
+      uncachedEnv({ DB: d1() }),
+      ctx,
+    )
+    await waitOnExecutionContext(ctx)
+    return response
+  }
+  const added = await signed('/admin/members', { name: '星野', slug: 'hoshino', _version: 'new' })
+  expect(added.status).toBe(303)
+  const current = await database.query.members.findFirst({
+    where: (table, { eq }) => eq(table.id, 1),
+  })
+  const edited = await signed('/admin/members/1', {
+    name: '岡崎 昂功',
+    slug: 'okazaki',
+    role: 'Engineer',
+    published: '1',
+    _version: current?.updatedAt ?? '',
+  })
+  expect(edited.status).toBe(303)
+  const names = (await database.query.members.findMany()).map((member) => [
+    member.name,
+    member.role,
+  ])
+  expect(names).toEqual([
+    ['岡崎 昂功', 'Engineer'],
+    ['星野', ''],
+  ])
+}
+
 describe('前の DB ＋ 今のコード', () => {
   /*
     使わなくなった天体の列（members.celestial_body / celestial_accent）を落とす移行（0025）。
     読む側から先に外した版（expand → contract の1段目）が出たあとで出す。行を持った D1 に
     ほかの移行を全部流してから当て、前後で同じ画面になること、メンバーの行が残って管理画面から
     足して直せることを見る（列を落とすだけなら表を作り直さない。CLAUDE.md「移行」）。
-    あとの移行（0026 の列を足すもの）も先に流すのは、今のコードがその列を読むから——
+    あとの移行（0027 の作品の状態の列を足すものなど）も先に流すのは、今のコードがその列を読むから——
     0024 で止めると、比べているのが 0025 ではなく「足りない列」になる
   */
   it('天体の列を落とす移行（0025）の前後で同じ画面。行は残り、メンバーを足して直せる', async () => {
@@ -133,49 +180,28 @@ describe('前の DB ＋ 今のコード', () => {
       expect(after[path], path).toEqual(before[path])
     }
 
-    // 管理画面の書き込み（足す・直す）。セッションは D1 にハッシュで置く（src/lib/auth.ts）
-    const database = drizzle(d1(), { schema })
-    const [owner] = await database.insert(schema.users).values({ role: 'owner' }).returning()
-    if (!owner) throw new Error('owner を作れなかった')
-    const { token } = await createSession(database, owner.id)
-    const signed = async (path: string, body: Record<string, string>) => {
-      const form = new FormData()
-      for (const [key, value] of Object.entries(body)) form.append(key, value)
-      const ctx = createExecutionContext()
-      const response = await app.fetch(
-        new Request(`http://localhost${path}`, {
-          method: 'POST',
-          body: form,
-          headers: { cookie: `${SESSION_COOKIE}=${token}` },
-          redirect: 'manual',
-        }),
-        uncachedEnv({ DB: d1() }),
-        ctx,
-      )
-      await waitOnExecutionContext(ctx)
-      return response
+    await writesMembers()
+  })
+
+  /*
+    外した Principles の列（members.principles_text）は、この版で読む・書く側から外した
+    （expand → contract の1段目。src/db/schema.ts の members）。列を落とす移行は、この版が
+    どの環境にも出たあとの次のリリースで出す。移行はデプロイより先に流れるので、そのあいだ
+    動いているのはこの版——列を落とした D1 でも、この版のコードが描けて、メンバーを書けることを
+    ここで確かめておく
+  */
+  it('Principles の列を落とした D1 でも、今のコードは描けて、メンバーを足して直せる', async () => {
+    await emptyD1()
+    await migrate(() => true)
+    await liveRows()
+    const before = await snapshot()
+    await d1().prepare('ALTER TABLE `members` DROP COLUMN `principles_text`').run()
+    const after = await snapshot()
+    for (const path of PAGES) {
+      expect(after[path]?.status, path).toBeLessThan(400)
+      expect(after[path], path).toEqual(before[path])
     }
-    const added = await signed('/admin/members', { name: '星野', slug: 'hoshino', _version: 'new' })
-    expect(added.status).toBe(303)
-    const current = await database.query.members.findFirst({
-      where: (table, { eq }) => eq(table.id, 1),
-    })
-    const edited = await signed('/admin/members/1', {
-      name: '岡崎 昂功',
-      slug: 'okazaki',
-      role: 'Engineer',
-      published: '1',
-      _version: current?.updatedAt ?? '',
-    })
-    expect(edited.status).toBe(303)
-    const names = (await database.query.members.findMany()).map((member) => [
-      member.name,
-      member.role,
-    ])
-    expect(names).toEqual([
-      ['岡崎 昂功', 'Engineer'],
-      ['星野', ''],
-    ])
+    await writesMembers()
   })
 
   it('移行を流していない D1 では正しく描けない（表が無ければ 500、列が無ければ列の名前が字で出る）——だから deploy は移行をいつも流す', async () => {

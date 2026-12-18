@@ -485,8 +485,6 @@ async function memberPreviewPost(c: Context<AppEnv>, askedId?: string) {
     id: existing?.id ?? 0,
     formKey: existing?.formKey ?? null,
     createdAt: existing?.createdAt ?? '',
-    // 前の Principles の列。もう読まない（列は次のリリースで落とす。src/db/schema.ts）
-    principlesText: '',
     ...values,
     // 保存と同じ: 選べば差し替え、「外す」なら無し、どちらでもなければいまのまま
     avatarUrl: picked.image

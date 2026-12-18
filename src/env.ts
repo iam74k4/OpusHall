@@ -3,7 +3,7 @@ import type { User } from './db/schema'
 export type Env = {
   DB: D1Database
   /*
-    アバターと作品の画像（avatars/・items/）と、外した音楽の札のジャケット（music/。片付けるまで）。R2 が未有効なので当面ここ。
+    アバターと作品の画像（avatars/・items/）と、外した音楽の札のジャケット（music/。概要の口で片付けるまで）。R2 が未有効なので当面ここ。
     ほかに1行だけ、公開ページの写しの内容の版（site:version。src/lib/page-cache.ts）。
     /images/* は IMAGE_KEY で3つの置き場しか開かないので、この行は外から読めない
   */

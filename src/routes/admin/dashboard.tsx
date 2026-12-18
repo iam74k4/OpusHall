@@ -7,6 +7,7 @@ import type { AppEnv } from '../../env'
 import { MEDIA_QUOTA_BYTES, mediaUsage } from '../../lib/media-usage'
 import { hasContact, SITE_SETTING_KEYS, SITE_SETTING_LATER_KEYS } from '../../site'
 import { AdminDashboard, type DashboardAction, type DashboardCounts } from '../../ui/AdminDashboard'
+import { leftoverMusic } from './media'
 import { db } from './request'
 
 export const dashboardRoutes = new Hono<AppEnv>()
@@ -142,6 +143,13 @@ dashboardRoutes.get('/', async (c) => {
 
   // 画像と動画の容量（上限で保存を止める。src/lib/media-usage.ts）
   const storage = { ...(await mediaUsage(c.env.MEDIA)), quota: MEDIA_QUOTA_BYTES }
+  /*
+    外した音楽の札の残り（src/routes/admin/media.tsx の leftoverMusic）。片付けた直後（?music=）は
+    読まない——KV の一覧は最大 60 秒ほど遅れ、消したジャケットがまだ並んで、節がまた出る
+  */
+  const cleared = c.req.query('music')
+  const music = cleared === undefined ? await leftoverMusic(database, c.env.MEDIA) : null
+  const clearedImages = Number.parseInt(cleared ?? '', 10)
   const recent = await database.query.items.findMany({
     columns: {
       id: true,
@@ -171,8 +179,17 @@ dashboardRoutes.get('/', async (c) => {
       blockDrafts={blockDrafts}
       pages={pages}
       storage={storage}
+      leftoverMusic={music}
       availability={site}
-      flash={c.req.query('availability') === 'saved' ? '受付状況を保存しました' : null}
+      flash={
+        c.req.query('availability') === 'saved'
+          ? '受付状況を保存しました'
+          : cleared === undefined
+            ? null
+            : clearedImages > 0
+              ? `外した音楽の札を片付けました。ジャケット ${clearedImages} 枚は外した画像の控えへ移しました（90日で消えます）`
+              : '外した音楽の札を片付けました'
+      }
     />,
   )
 })
