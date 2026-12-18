@@ -629,3 +629,88 @@ describe('外した画像の控え', () => {
     )
   })
 })
+
+/*
+  外した音楽の札の残り（設定の site.music* の行と、KV の music/ のジャケット）を片付ける、
+  1回きりの口（src/routes/admin/media.tsx の /media/music）。片付けたあとの次のリリースで外す
+*/
+describe('外した音楽の札の残り', () => {
+  const JACKET = 'music/high-on-life-0123abcd.jpg'
+  const settingKeys = async () =>
+    (await db().select({ key: schema.settings.key }).from(schema.settings))
+      .map((row) => row.key)
+      .sort()
+  beforeEach(async () => {
+    for (const prefix of ['music/', 'archive/', 'items/']) {
+      for (const key of (await env.MEDIA.list({ prefix })).keys) await env.MEDIA.delete(key.name)
+    }
+  })
+
+  it('残りがあれば概要に節が出て、押すと設定を消し、ジャケットを控えへ移す（ほかには触らない）', async () => {
+    const others = await settingKeys()
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value) VALUES ('site.musicUrl', 'https://music.apple.com/jp/album/x/1?i=2'), ('site.musicTitle', 'High on Life'), ('site.musicArt', ?)",
+    )
+      .bind(`/images/${JACKET}`)
+      .run()
+    await env.MEDIA.put(JACKET, png(), { metadata: { contentType: 'image/png', size: 10 } })
+    await env.MEDIA.put('items/live-0123abcd.png', png(), {
+      metadata: { contentType: 'image/png' },
+    })
+    const signed = await signIn()
+    const before = await (await signed('/admin')).text()
+    expect(before).toContain('<h2 id="dashboard-music-title">外した音楽の札を片付ける</h2>')
+    expect(before).toContain('音楽の札は外しましたが、その設定と、ジャケット 1 枚が残っています。')
+    expect(before).toContain('<form method="post" action="/admin/media/music">')
+
+    const cleared = await signed('/admin/media/music', { method: 'POST', body: form({}) })
+    expect(cleared.status).toBe(303)
+    expect(cleared.headers.get('location')).toBe('/admin?music=1')
+    // D1 → 控え → 原本の順。設定はほかの行を残し、ジャケットは控えにだけ残る
+    expect(await settingKeys()).toEqual(others)
+    expect(await env.MEDIA.get(JACKET)).toBeNull()
+    const copy = await env.MEDIA.getWithMetadata<{ originalKey?: string }>(
+      `archive/${JACKET}`,
+      'arrayBuffer',
+    )
+    expect(copy.value?.byteLength).toBeGreaterThan(0)
+    expect(copy.metadata?.originalKey).toBe(JACKET)
+    expect(await env.MEDIA.get('items/live-0123abcd.png')).not.toBeNull()
+
+    const after = await (await signed('/admin?music=1')).text()
+    expect(after).toContain(
+      '外した音楽の札を片付けました。ジャケット 1 枚は外した画像の控えへ移しました（90日で消えます）',
+    )
+    expect(after).not.toContain('dashboard-music-title')
+    expect(await (await signed('/admin')).text()).not.toContain('dashboard-music-title')
+    // 控えは「外した画像」に、置き場の名前で出る
+    expect(await (await signed('/admin/media')).text()).toContain('音楽のジャケット')
+  })
+
+  it('設定の行だけ・ジャケットだけでも、残っている方を言う。無ければ節を出さない', async () => {
+    const signed = await signIn()
+    expect(await (await signed('/admin')).text()).not.toContain('dashboard-music-title')
+
+    await env.MEDIA.put(JACKET, png(), { metadata: { contentType: 'image/png' } })
+    expect(await (await signed('/admin')).text()).toContain(
+      '音楽の札は外しましたが、ジャケット 1 枚が残っています。',
+    )
+    await env.MEDIA.delete(JACKET)
+
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('site.musicUrl', 'x')").run()
+    expect(await (await signed('/admin')).text()).toContain(
+      '音楽の札は外しましたが、その設定が残っています。',
+    )
+    const cleared = await signed('/admin/media/music', { method: 'POST', body: form({}) })
+    expect(cleared.headers.get('location')).toBe('/admin?music=0')
+    expect(await (await signed('/admin?music=0')).text()).toContain('外した音楽の札を片付けました')
+  })
+
+  it('ログインしていなければ片付けられない', async () => {
+    await env.MEDIA.put(JACKET, png(), { metadata: { contentType: 'image/png' } })
+    const anonymous = await get('/admin/media/music', { method: 'POST', body: form({}) })
+    expect(anonymous.status).toBe(303)
+    expect(anonymous.headers.get('location')).toContain('/admin/login')
+    expect(await env.MEDIA.get(JACKET)).not.toBeNull()
+  })
+})

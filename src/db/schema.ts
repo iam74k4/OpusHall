@@ -52,10 +52,11 @@ export const members = sqliteTable(
     // 1行 = 「期間 | 会社・学校 | 役割・学科」（2列目が太い1行目、3列目が小さい2行目）
     careerText: text('career_text').notNull().default(''),
     /*
-      前の「大事にしていること」（Principles）。持ち主が外し、もう読まない・書かない。列を落とすのは
-      次のリリース（移行は deploy より先に流れるので、前のコードが読むあいだは残す。expand → contract）
+      D1 にはまだ、外した Principles の列（principles_text。既定値つき）がある。expand → contract の
+      1段目として、ここ（読む・書く側）から先に外した——この版がどの環境にも出たあとの次のリリースで、
+      移行が列を落とす（CLAUDE.md「移行」）。同じリリースで落とすと、移行のあとデプロイまでのあいだ、
+      前の版が無い列を SELECT して落ちる
     */
-    principlesText: text('principles_text').notNull().default(''),
     // /images/<key>（KV にアップロードしたもの）か /assets/...（同梱）。null なら頭文字
     avatarUrl: text('avatar_url'),
     github: text('github'),

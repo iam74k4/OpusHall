@@ -2357,6 +2357,17 @@ describe('メンバーページ', () => {
   めくっていた（持ち主が「面倒すぎる」と判断してまとめた）。中身の無い小節は作らない
   ——「中身が無ければ節ごと出さない」がそのまま伸びた形。
 */
+/*
+  外した Principles の列（principles_text）は定義から外し、次のリリースで落とすまで D1 にだけ残る
+  （src/db/schema.ts の members）。前の版が書いた値を D1 に直に入れ、写しの版を上げる
+*/
+async function oldPrinciples(memberId: number, value: string) {
+  await env.DB.prepare('UPDATE members SET principles_text = ? WHERE id = ?')
+    .bind(value, memberId)
+    .run()
+  await touch()
+}
+
 describe('個人ページは1ページ', () => {
   const FULL = { skillsText: 'C# | 3年以上', careerText: '2024.03 | 入社 | ある会社' }
 
@@ -2480,14 +2491,14 @@ describe('個人ページは1ページ', () => {
     /*
       Work / Personal は並べる幅があれば横に並べる（.story-parts--columns。経歴の
       Experience / Education と同じ決め方）。大事にしていること（Principles）は持ち主が外した。
-      列（principles_text）は次のリリースで落とすまで残るので、値の入った行でも描かない
+      列（principles_text）は次のリリースで落とすまで D1 に残るので、値の入った行でも描かない
     */
-    await seedMember({
+    const member = await seedMember({
       bio: ['紹介の段落です。', 'Work:', '仕事の話です。', 'Personal:', '個人の話です。'].join(
         '\n\n',
       ),
-      principlesText: '手作業は仕組みに | 同じ作業を二度したら、自動化を考えます。',
     })
+    await oldPrinciples(member.id, '手作業は仕組みに | 同じ作業を二度したら、自動化を考えます。')
     const main = mainOf(await okText('/members/okazaki'))
     const about = main.slice(
       main.indexOf('id="about"'),
@@ -2503,7 +2514,8 @@ describe('個人ページは1ページ', () => {
   })
 
   it('紹介文が無ければ、前の Principles の列に値があっても「準備中です」', async () => {
-    await seedMember({ bio: '', principlesText: '先に動くものを | 試作で確かめます。' })
+    const member = await seedMember({ bio: '' })
+    await oldPrinciples(member.id, '先に動くものを | 試作で確かめます。')
     const main = mainOf(await okText('/members/okazaki'))
     expect(main).not.toContain('先に動くものを')
     expect(main).toContain('準備中です')

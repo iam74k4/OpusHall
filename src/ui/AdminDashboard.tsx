@@ -61,6 +61,8 @@ export const AdminDashboard = (props: {
   blockDrafts: number
   pages: number
   storage: MediaUsage & { quota: number }
+  // 外した音楽の札の残り（設定の行の数と、KV の music/ のジャケットのキー）。無ければ null
+  leftoverMusic: { settings: number; images: string[] } | null
   availability: Pick<
     SiteSettings,
     'availability' | 'availabilityReply' | 'availabilityHours' | 'availabilityFormat'
@@ -311,5 +313,34 @@ export const AdminDashboard = (props: {
         </p>
       ) : null}
     </section>
+
+    {/*
+      外した音楽の札の残り。残っているときだけ出す、1回きりの片付けの口
+      （src/routes/admin/media.tsx の /media/music）。片付けたあとの次のリリースで外す
+    */}
+    {props.leftoverMusic ? (
+      <section class="dashboard-settings" aria-labelledby="dashboard-music-title">
+        <div class="dashboard-settings__head">
+          <h2 id="dashboard-music-title">外した音楽の札を片付ける</h2>
+          <p>
+            音楽の札は外しましたが、
+            {[
+              props.leftoverMusic.settings ? 'その設定' : '',
+              props.leftoverMusic.images.length
+                ? `ジャケット ${props.leftoverMusic.images.length} 枚`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('と、')}
+            が残っています。公開ページには出ていません。片付けると設定を消し、ジャケットは外した画像の控えへ移します（90日で消えます）。
+          </p>
+        </div>
+        <form method="post" action="/admin/media/music">
+          <button class="btn btn--ghost" type="submit">
+            残りを片付ける
+          </button>
+        </form>
+      </section>
+    ) : null}
   </AdminLayout>
 )

@@ -1,10 +1,17 @@
+import { count, like } from 'drizzle-orm'
 import { Hono } from 'hono'
+import * as schema from '../../db/schema'
 import type { AppEnv } from '../../env'
 import { timeInJapan } from '../../lib/format'
 import { isMediaType } from '../../lib/image'
-import { MEDIA_ARCHIVE_PREFIX, MEDIA_RETENTION_SECONDS } from '../../lib/media-retention'
+import {
+  archiveImage,
+  MEDIA_ARCHIVE_PREFIX,
+  MEDIA_RETENTION_SECONDS,
+} from '../../lib/media-retention'
 import { megabytes } from '../../lib/media-usage'
 import { AdminLayout } from '../../ui/AdminLayout'
+import { db } from './request'
 
 /*
   外した画像の控え（KV の archive/。src/lib/media-retention.ts）を、管理画面から見て取り出す。
@@ -161,4 +168,44 @@ mediaRoutes.get('/media/file/:place/:name', async (c) => {
       'cache-control': 'private, no-store',
     },
   })
+})
+
+/*
+  外した音楽の札の残りを片付ける、1回きりの口。札は機能ごと外し、新しく music/ に置く口は無い。
+  残っているのは、設定の行（site.musicUrl など）と KV の music/ のジャケット。KV は wrangler で
+  直に書かないので、ここから消す。順はほかの削除と同じ D1 → 控え → 原本で、控えに失敗したら
+  原本を残して 500 にする（もう一度押せば続きから。行はもう無く、画像だけが残って節も残る）。
+  ジャケットは「外した画像」に90日出て、そのあと消える。片付けたあとの次のリリースで、この口と
+  置き場の名前 music を外す
+*/
+const LEFTOVER_MUSIC_SETTINGS = 'site.music%'
+const LEFTOVER_MUSIC_PREFIX = 'music/'
+
+export async function leftoverMusic(
+  database: ReturnType<typeof db>,
+  kv: KVNamespace,
+): Promise<{ settings: number; images: string[] } | null> {
+  const [{ settings } = { settings: 0 }] = await database
+    .select({ settings: count() })
+    .from(schema.settings)
+    .where(like(schema.settings.key, LEFTOVER_MUSIC_SETTINGS))
+  const images: string[] = []
+  let cursor: string | undefined
+  do {
+    const page = await kv.list({ prefix: LEFTOVER_MUSIC_PREFIX, cursor })
+    images.push(...page.keys.map((key) => key.name))
+    cursor = page.list_complete ? undefined : page.cursor
+  } while (cursor)
+  return settings || images.length ? { settings, images } : null
+}
+
+mediaRoutes.post('/media/music', async (c) => {
+  const database = db(c)
+  const left = await leftoverMusic(database, c.env.MEDIA)
+  await database.delete(schema.settings).where(like(schema.settings.key, LEFTOVER_MUSIC_SETTINGS))
+  for (const key of left?.images ?? []) {
+    await archiveImage(c.env.MEDIA, key)
+    await c.env.MEDIA.delete(key)
+  }
+  return c.redirect(`/admin?music=${left?.images.length ?? 0}`, 303)
 })
