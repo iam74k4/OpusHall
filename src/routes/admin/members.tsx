@@ -8,7 +8,7 @@ import type { Db } from '../../db/queries'
 import * as schema from '../../db/schema'
 import type { AppEnv } from '../../env'
 import { newToken } from '../../lib/auth'
-import { bool, headlineLines, isHttpsUrl, ONGOING_HINT, parsePairs, str } from '../../lib/format'
+import { bool, headlineLines, isHttpsUrl, ONGOING_HINT, str } from '../../lib/format'
 import { IMAGE_ACCEPT } from '../../lib/image'
 import { MARKDOWN_HINT } from '../../lib/markdown'
 import { isContactEmail } from '../../site'
@@ -22,9 +22,7 @@ import {
   FormKey,
   FormSection,
   FormVersion,
-  PairRows,
   PublishToggle,
-  readPairRows,
   SlugRedirects,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
@@ -199,7 +197,10 @@ const MemberForm = (props: {
   flash?: string | null
   // 1人のサイトの編集画面。一覧を通らないので、2人目を足す手をここに置く
   solo?: boolean
-  // この人の見出しが入口の大見出しになる（1人のサイト。保存すれば1人になる新しい人も）
+  /*
+    この人がサイトの持ち主として名乗る（1人のサイト。保存すれば1人になる新しい人も）。肩書きが
+    入口の大見出しの代わりになり、見出しは入口にも個人ページにも出ない
+  */
   onTop?: boolean
   // 追加のフォームの一度きりの札（newFormKey）。編集では持たない
   formKey?: string | null
@@ -309,13 +310,13 @@ const MemberForm = (props: {
             value={value('role')}
             hint={
               props.onTop
-                ? `${plates}で、氏名の下に出る。入口の題と検索エンジン向けの情報にも使う`
+                ? `${plates}で、氏名の下に出る。サイト設定の「入口で打ち替える言葉」が空なら、入口の大見出しになる。入口の題と検索エンジン向けの情報にも使う`
                 : `${plates}と Team のカードで、氏名の下に出る。検索エンジン向けの情報にも使う`
             }
           />
           {/*
-            1人のサイトでは、この見出しが入口（トップページ）の大見出しになり、個人ページには
-            出さない（CLAUDE.md「個人ページは1ページで、サイトの並びの一部」）。どこに出るかを
+            1人のサイトでは、この見出しを入口にも個人ページにも出さず、全体ページ（/all）の
+            Profile にだけ出す（入口の大見出しは職種。持ち主が一文を外した）。どこに出るかを
             欄で言わないと、直しても横の完成形（個人ページ）に何も出ず、直せていないように見える。
 
             欄は複数行（Enter で改行）。打った改行がそのまま見出しの行の変わり目になる
@@ -323,7 +324,7 @@ const MemberForm = (props: {
             後で行を改める。隣の肩書きと同じ半分の幅に置く（広げると肩書きの隣が空く）
           */}
           <Area
-            label={props.onTop ? '入口の大見出し' : 'ページの見出し'}
+            label={props.onTop ? '全体ページの見出し' : 'ページの見出し'}
             name="headline"
             value={value('headline')}
             rows={2}
@@ -331,16 +332,16 @@ const MemberForm = (props: {
             error={props.errors?.headline}
             hint={`${
               props.onTop
-                ? '入口（トップページ）の一番大きな一文。個人ページには出さない。'
+                ? '全体ページ（/all）の Profile で、名札の下に出る一文。入口と個人ページには出さない。空なら出さない。'
                 : '個人ページの一番上に出る。'
             }言い切りで · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
           />
         </FormSection>
         <FormDetails
           title="プロフィールを詳しく書く"
-          note="所在地・紹介文・大事にしていること・スキル・経歴・アバター画像（任意）"
+          note="所在地・紹介文・スキル・経歴・アバター画像（任意）"
           errors={props.errors}
-          fields={['bio', 'principlesText', 'skillsText', 'careerText', 'location', 'avatar']}
+          fields={['bio', 'skillsText', 'careerText', 'location', 'avatar']}
         >
           <Field label="所在地" name="location" value={value('location')} />
           {/* 紹介文は個人ページの About に全段落が出る。長さに上限は無い（ページは縦に読む） */}
@@ -351,21 +352,6 @@ const MemberForm = (props: {
             rows={5}
             hint={`「です・ます」で。空行で段落を分ける。「Work:」「Personal:」のように末尾が : の1行を前後の空行で挟むと小見出し · ${MARKDOWN_HINT}`}
             error={props.errors?.bio}
-          />
-          {/*
-            大事にしていること。About の紹介の段落のすぐ下に横に並ぶ（components.tsx の
-            Principles）。組ごとの2つの欄で受け、書き方（「見出し | 説明」）を覚えさせない
-          */}
-          <PairRows
-            legend="大事にしていること"
-            name="principlesText"
-            field="principle"
-            pairs={parsePairs(value('principlesText'))}
-            rows={3}
-            titlePlaceholder="見出し（例: 手作業は仕組みに）"
-            textPlaceholder="説明（例: 同じ作業を二度したら、自動化できないかを先に考えます。）"
-            hint="About の紹介の段落の下に、横に並べて出します（3つが収まりのよい数）。見出しは短い言い切り、説明は「です・ます」の1文。空なら出しません"
-            error={props.errors?.principlesText}
           />
           <Area
             label="スキル"
@@ -526,7 +512,7 @@ const MemberForm = (props: {
 }
 
 memberRoutes.get('/members/new', async (c) => {
-  // まだ誰もいなければ、この人が1人目（見出しが入口の大見出しになる）
+  // まだ誰もいなければ、この人が1人目（肩書きが入口の大見出しの代わりになる）
   const [{ total } = { total: 0 }] = await db(c).select({ total: count() }).from(schema.members)
   return c.html(
     <MemberForm account={c.get('account')} formKey={newFormKey()} onTop={total === 0} />,
@@ -625,12 +611,7 @@ export function readMemberForm(form: FormData, existing?: schema.Member) {
   const name = str(form.get('name'))
   const slug = readSlug(str(form.get('slug')), existing?.slug, name) ?? `member-${newToken(3)}`
   const sortOrder = readSortOrder(form, existing?.sortOrder)
-  // 大事にしていること（見出しと説明の組の欄。説明だけの行は公開ページで落ちるので、下書きでも止める）
-  const principles = readPairRows(form, 'principle')
-  const errors: Record<string, string> = {
-    ...sortOrder.error,
-    ...(principles.error ? { principlesText: principles.error } : {}),
-  }
+  const errors: Record<string, string> = { ...sortOrder.error }
 
   return {
     form,
@@ -649,7 +630,6 @@ export function readMemberForm(form: FormData, existing?: schema.Member) {
       bio: str(form.get('bio')),
       skillsText: str(form.get('skillsText')),
       careerText: str(form.get('careerText')),
-      principlesText: principles.text,
       github: str(form.get('github')) || null,
       email: str(form.get('email')) || null,
       sortOrder: sortOrder.value,

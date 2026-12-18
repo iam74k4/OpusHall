@@ -329,19 +329,27 @@ describe('書きながら横に完成形を置く', () => {
 })
 
 describe('見出しの欄は、どこに出るかで名前を変える', () => {
-  it('1人のサイトでは「入口の大見出し」、2人以上では「ページの見出し」', async () => {
+  /*
+    1人のサイトでは、見出しは入口にも個人ページにも出ず、全体ページ（/all）の Profile にだけ出る
+    （入口の大見出しは職種。持ち主が一文を外した）。欄の名前で言わないと、直しても横の完成形に
+    何も出ず、直せていないように見える
+  */
+  it('1人のサイトでは「全体ページの見出し」、2人以上では「ページの見出し」', async () => {
     const member = await seedMember()
     const signed = await signIn()
     const solo = await (await signed(`/admin/members/${member.id}/edit`)).text()
-    expect(solo).toContain('入口の大見出し')
-    expect(solo).toContain('入口（トップページ）の一番大きな一文。個人ページには出さない')
+    expect(solo).toContain('全体ページの見出し')
+    expect(solo).toContain('入口と個人ページには出さない')
+    // 肩書きは、打ち替える言葉が空なら入口の大見出しになる
+    expect(solo).toContain('「入口で打ち替える言葉」が空なら、入口の大見出しになる')
     // まだ誰もいないときの追加は、その人が1人目になる
     await db().delete(schema.members)
-    expect(await (await signed('/admin/members/new')).text()).toContain('入口の大見出し')
+    expect(await (await signed('/admin/members/new')).text()).toContain('全体ページの見出し')
     const again = await seedMember()
     await seedMember({ slug: 'second', name: '星野' })
     const team = await (await signed(`/admin/members/${again.id}/edit`)).text()
     expect(team).toContain('ページの見出し')
+    expect(team).not.toContain('全体ページの見出し')
     expect(team).not.toContain('入口の大見出し')
   })
 
@@ -356,7 +364,8 @@ describe('見出しの欄は、どこに出るかで名前を変える', () => {
     expect(solo).toContain('氏名（ローマ字）')
     expect(solo).toContain('左の柱と個人ページの名札で、氏名のすぐ下に出る')
     expect(solo).toContain('役割 / 肩書き')
-    expect(solo).toContain('左の柱と個人ページの名札で、氏名の下に出る。入口の題')
+    expect(solo).toContain('左の柱と個人ページの名札で、氏名の下に出る。')
+    expect(solo).toContain('入口の題と検索エンジン向けの情報にも使う')
 
     await seedMember({ slug: 'second', name: '星野' })
     const team = await (await signed(`/admin/members/${member.id}/edit`)).text()

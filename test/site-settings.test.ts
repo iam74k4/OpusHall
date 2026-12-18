@@ -37,10 +37,6 @@ const configured: SiteSettings = {
   availabilityFormat: 'オンライン',
   contactSteps:
     'ご連絡 | メールで一言いただければ十分です。\nお話し | オンラインで30分ほど伺います。',
-  musicUrl: '',
-  musicTitle: '',
-  musicArtist: '',
-  musicArt: '',
 }
 
 const plain = (html: string) => html.replace(/<[^>]*>/g, '')
@@ -82,10 +78,6 @@ describe('サイト設定', () => {
       availabilityHours: '',
       availabilityFormat: '',
       contactSteps: '',
-      musicUrl: '',
-      musicTitle: '',
-      musicArtist: '',
-      musicArt: '',
     })
     for (const path of ['/', '/all']) {
       const html = await okText(path)
@@ -279,19 +271,20 @@ describe('サイト設定', () => {
 
 /*
   入口で打ち替える言葉（サイト設定の heroRoles。Cavani の入口）。言葉は1行に1つで、
-  大見出しの下で1字ずつ打っては消す。改行させずに組むので、言葉の数と長さに上限がある
-  （src/site.ts の HERO_ROLES）。
+  入口の大見出し（h1）として1字ずつ打っては消す。2つ以上なら下に職種の一覧を並べる。
+  改行させずに組むので、言葉の数と長さに上限がある（src/site.ts の HERO_ROLES）。
 */
 describe('入口で打ち替える言葉', () => {
   const words = ['System Engineer', 'iOS / macOS Developer', 'AI Workflow Engineer']
   const withRoles = (heroRoles: string) => saveSiteSettings(db(), { ...TEST_SITE, heroRoles })
 
-  it('言葉を1字ずつの列にして大見出しの下に置き、読み上げには1行で渡す', async () => {
-    await seedMember()
+  it('言葉を1字ずつの列にして入口の大見出し（h1）にし、読み上げには1行で渡す', async () => {
+    await seedMember({ headline: 'Live a life you will remember.', location: 'Tokyo, Japan' })
     await withRoles(words.join('\r\n'))
     await touch()
     const html = await okText('/')
-    expect(html).toContain('<p class="typed" lang="en">')
+    expect(html).toContain('<h1 class="typed" lang="en">')
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
     /*
       区切りは「, 」。「 / 」でつないでいたころは、言葉の中の「/」と区別が付かず、
       3つの言葉が「System Engineer / iOS / macOS Developer / …」と4つに読めた
@@ -303,24 +296,38 @@ describe('入口で打ち替える言葉', () => {
       '<span class="typed__words typed__words--3" aria-hidden="true" style="--words: 3">',
     )
     expect(html).toContain('<span class="typed__word" style="--k: 2; --len: 20">')
-    // 大見出しのあと、リード文の前
-    expect(html.indexOf('class="typed"')).toBeGreaterThan(html.indexOf('</h1>'))
-    expect(html.indexOf('class="typed"')).toBeLessThan(html.indexOf('class="hero__lead"'))
-    // 札から肩書きを外す（打ち替える言葉の1つ目と同じ語を2度言わない）
+    /*
+      下に職種の一覧。h1 と同じ言葉なので読み上げには渡さない。印は CSS が1つ目から巡らせる
+    */
+    expect(html).toContain(
+      '<ul class="roles roles--3" lang="en" aria-hidden="true" style="--words: 3"><li style="--k: 0">System Engineer</li>',
+    )
+    // 札（名前・所在地）→ 大見出し → 一覧 → リード文
+    expect(html.indexOf('class="eyebrow"')).toBeLessThan(html.indexOf('class="typed"'))
+    expect(html.indexOf('class="typed"')).toBeLessThan(html.indexOf('class="roles'))
+    expect(html.indexOf('class="roles')).toBeLessThan(html.indexOf('class="hero__lead"'))
+    expect(html).toContain(
+      '<p class="eyebrow"><span>岡崎 昂功</span><span lang="en">Tokyo, Japan</span></p>',
+    )
+    // 札から肩書きを外す（大見出しが職種を言う）。その人の一文は入口に出さない（持ち主が外した）
     expect(html).not.toContain('<span lang="en">System Engineer</span>')
+    expect(html).not.toContain('Live a life you will remember.')
   })
 
-  it('言葉が無ければ出さず、札に肩書きを出す。1つなら打ち替えずに置くだけ', async () => {
-    await seedMember()
+  it('言葉が無ければ肩書きを打たずに大見出しへ置く。1つなら打ち替えず、一覧も出さない', async () => {
+    await seedMember({ headline: 'Live a life you will remember.' })
     const none = await okText('/')
     expect(none).not.toContain('class="typed"')
-    expect(none).toContain('<span lang="en">System Engineer</span>')
+    expect(plain(none.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '')).toBe('System Engineer')
+    expect(none).toContain('<p class="eyebrow"><span>岡崎 昂功</span></p>')
+    expect(none).not.toContain('Live a life you will remember.')
 
     await withRoles('System Engineer')
     await touch()
     const one = await okText('/')
     expect(one).toContain('<span class="typed__words" aria-hidden="true" style="--words: 1">')
     expect(one).not.toContain('typed__words--')
+    expect(one).not.toContain('class="roles')
   })
 
   it('和文を含む言葉は、読み上げの1行を「、」でつなぐ', async () => {
@@ -328,7 +335,7 @@ describe('入口で打ち替える言葉', () => {
     await withRoles('システムエンジニア\r\niOS / macOS Developer')
     await touch()
     const html = await okText('/')
-    expect(html).toContain('<p class="typed">')
+    expect(html).toContain('<h1 class="typed">')
     expect(html).toContain('<span class="sr-only">システムエンジニア、iOS / macOS Developer</span>')
   })
 
@@ -500,10 +507,6 @@ describe('受付状況と相談の流れ', () => {
       availabilityHours: '',
       availabilityFormat: '',
       contactSteps: '',
-      musicUrl: '',
-      musicTitle: '',
-      musicArtist: '',
-      musicArt: '',
     })
     await touch()
     const some = await okText('/contact')

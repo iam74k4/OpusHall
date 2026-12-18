@@ -21,8 +21,9 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
 
 /*
   画像は KV に置く。R2 が未有効なのと、画像は読むばかりで書き換えが稀なため。
-  置き場は3つ——メンバーの顔（avatars/）と作品のスクリーンショット（items/）と、柱の底の
-  音楽の札のジャケット（music/。Apple から引いたものを写す。src/lib/apple-music.ts）。
+  置くのは2つの置き場——メンバーの顔（avatars/）と作品のスクリーンショット（items/）。
+  もう1つの music/ は外した音楽の札のジャケットで、新しくは置かない（KV に残った画像を
+  片付けるまで、読む・控える・数える側だけが名前を持つ）。
   取り込みの経路と検査（種類と大きさ）は1本で、置き場の名前だけが違う。種類を決めたら、
   撮った場所などの付け足しを外してから置く（src/lib/image-metadata.ts の stripMetadata。
   外せない AVIF と動画は、位置があれば断る。並びが途中で読めず付け足しが残るものも断る）。
@@ -42,8 +43,8 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
   戻り値で「選ばれていない」と「弾いた」を区別する。同じ null にすると、
   大きすぎる画像を選んだ人に「保存しました」と出てしまう。
 */
-type ImageFolder = 'avatars' | 'items' | 'music'
-// こちらが上げた画像の URL（片付けで消してよいもの）。置き場を足すときはここにも1語
+type ImageFolder = 'avatars' | 'items'
+// こちらが上げた画像の URL（片付けで消してよいもの）。置き場を足すときはここにも1語（music は前の置き場）
 const OWN_IMAGE = /^\/images\/(avatars|items|music)\//
 export type PickedImage = SniffedImage & { bytes: ArrayBuffer }
 type Picked = { image: PickedImage | null; error?: string }
@@ -130,7 +131,7 @@ export async function putImage(
   folder: ImageFolder,
   name: string,
 ) {
-  const fallback = { avatars: 'member', items: 'item', music: 'track' }[folder]
+  const fallback = { avatars: 'member', items: 'item' }[folder]
   const key = `${folder}/${toSlug(name) || fallback}-${newToken(16)}.${image.extension}`
   // 大きさも添える（容量を数えるとき、中身を読まずに一覧の metadata だけで足せる。src/lib/media-usage.ts）
   await kv.put(key, image.bytes, {

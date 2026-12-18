@@ -51,7 +51,6 @@ import {
   isDiscordUrl,
   SITE,
   type SiteSettings,
-  shownMusic,
 } from '../site'
 import {
   DiscordIcon,
@@ -489,51 +488,6 @@ export const Hero = ({
 )
 
 /*
-  柱の底の音楽の札（サイト設定の「音楽」。曲は src/lib/apple-music.ts が Apple から引く）。
-  ジャケット（角の立った正方形）の右に、英字の小見出し「On repeat」・曲名・アーティスト名を積み、
-  押すと Apple Music の曲のページを別のタブで開く。置くのは左の柱の底（目次と行き先のあいだの
-  余り）と、900 未満の足元の頭（Layout の music。同時に見えるのは片方だけ）。
-  2曲以上は同じ場所に重ね、上から順に 4 秒ごとに横へ送る（app.css の「動き」の music-*。曲の
-  数は data-count で渡す）。動きを減らす設定では最初の曲だけが出る。
-  曲の URL・名前・KV に写したジャケットが揃った曲だけを出す（shownMusic。手で DB に入った値や
-  外の画像を指す値から描かない）。ジャケットは飾り——曲名とアーティスト名を字で持つので alt は空
-*/
-export const SiteMusic = ({
-  site,
-}: {
-  site: Pick<SiteSettings, 'musicUrl' | 'musicTitle' | 'musicArtist' | 'musicArt'>
-}) => {
-  const tracks = shownMusic(site)
-  if (!tracks.length) return null
-  return (
-    <div class="music" data-count={tracks.length}>
-      <span class="music__label" lang="en">
-        On repeat
-      </span>
-      <ul class="music__songs">
-        {tracks.map((track) => (
-          <li class="music__song" key={track.url}>
-            <a class="music__link" href={track.url} target="_blank" rel="noreferrer">
-              <span class="music__frame">
-                <img class="music__art" src={track.art} alt="" width="48" height="48" />
-              </span>
-              <span class="music__text">
-                <span class="music__title" lang={langOf(track.title)}>
-                  <span class="music__name">{track.title}</span>
-                </span>
-                <span class="music__artist" lang={langOf(track.artist)}>
-                  {track.artist}
-                </span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-/*
   文を句読点（、。！？）の直後でだけ折れるようにする。
 
   日本語は既定だとどの字の間でも折れるので、幅しだいで「置いてお / く。」や、
@@ -603,54 +557,11 @@ export const HeadlinePhrases = ({ text }: { text: string }) => (
   </>
 )
 
-/*
-  入口の大見出し。打ち替える言葉（TypedWords）と同じ打ち方で、1字ずつ打って全部そろった
-  ところで止まる（消さずに1回だけ。app.css の「動き」の .hero__char。1字の間もカーソルも
-  打ち替える言葉にそろえる。止める設定・紙では打ち終えた姿のまま）。行の切り方は
-  headlinePhrases の塊ごと（打った改行で、改行が無ければ和文の句読点で行を改める）で、
-  塊の中は1行の中で左から打つ。字の場所は初めから取ってある（透明から出す。字ごとに幅を
-  広げると、打つたびに行が組み直されて下の字が揺れる）。
-
-  読み上げには aria-label で1行に畳んだ文（headlineText）を渡し、字の span は隠す（1字ずつの
-  span は、読み上げが字ごとに区切って読むことがある）。検索エンジンと Ctrl-F は、字をつないだ
-  同じ文を読む（行の継ぎ目の空きは、塊の外の素の字。headlinePhrases の joint で、打たない）。
-  字の番号（--i）は大見出し全体の通し番号で、打つ時刻を決める（行が変わっても続きの番号）。
-  下の線・打ち替える言葉・リード文・押し手は、打ち終えるのを待たずにいつもの間で出る
-*/
-const headlineParts = (text: string) =>
-  headlinePhrases(text).map(({ part, joint }) => ({ letters: [...part], joint }))
-
-export const TypedHeadline = ({ text }: { text: string }) => {
-  const phrases = headlineParts(text)
-  // 塊ごとの、最初の字の通し番号
-  const first = phrases.map((_, p) =>
-    phrases.slice(0, p).reduce((total, { letters }) => total + letters.length, 0),
-  )
-  // lang の判定と読み上げの名前は1行に畳んだ文で（改行のままでは英字だけと見なされない）
-  const sentence = headlineText(text)
-  return (
-    <h1 lang={langOf(sentence)} aria-label={sentence}>
-      {phrases.map(({ letters, joint }, p) => (
-        <>
-          {joint}
-          <span key={`${p}`} class="phrase" aria-hidden="true">
-            {letters.map((letter, i) => (
-              <span key={`${i}`} class="hero__char" style={`--i: ${(first[p] ?? 0) + i}`}>
-                {letter}
-              </span>
-            ))}
-          </span>
-        </>
-      ))}
-    </h1>
-  )
-}
-
 // 2桁にそろえた番号（01・02 …）。Projects の件数とギャラリーの番号で同じ書き方
 const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /*
-  見出しの上に添える小さな札（入口の「名前・職種・所在地」、全体ページの頭の職種）。
+  見出しの上に添える小さな札（入口の「名前・所在地」、全体ページの頭の職種）。
   部分ごとに、英字だけなら lang="en"（読み上げの発音の印。langOf）を付ける。書体は
   どちらも本文のまま——「System Engineer」と「神奈川」を並べても、同じ字で組む。
   部分のあいだは区切りの字を置かず、間隔で分ける（app.css の .eyebrow）。
@@ -666,9 +577,10 @@ export const Eyebrow = ({ parts }: { parts: string[] }) => (
 )
 
 /*
-  打ち替える言葉（入口の大見出しの下。Cavani の入口の「I'm a Developer|」）。言葉を1字ずつ
-  打っては消し、次の言葉へ移る。JavaScript を持たないので、字を1つずつの span に分け、
-  打った字数を CSS の数（--typed、0 → 1 → 0）から決める（app.css の「動き」の typed）。
+  入口の大見出し——打ち替える言葉（サイト設定の heroRoles。Cavani の入口の「I'm a Developer|」）。
+  最初の画面の主役は職種（その人の一文 members.headline は入口に出さない。持ち主が外した）。
+  言葉を1字ずつ打っては消し、次の言葉へ移る。JavaScript を持たないので、字を1つずつの span に
+  分け、打った字数を CSS の数（--typed、0 → 1 → 0）から決める（app.css の「動き」の typed）。
 
   読み上げと検索エンジンには、言葉を読点でつないだ1行を渡し、打つ字の列は隠す
   （1字ずつの読み上げにしない）。英字だけなら「, 」、和文を含めば「、」。区切りに「/」を
@@ -680,7 +592,7 @@ export const Eyebrow = ({ parts }: { parts: string[] }) => (
 export const TypedWords = ({ words }: { words: string[] }) => {
   const lang = langOf(words.join(''))
   return (
-    <p class="typed" lang={lang}>
+    <h1 class="typed" lang={lang}>
       <span class="sr-only">{words.join(lang === 'en' ? ', ' : '、')}</span>
       <span
         class={words.length > 1 ? `typed__words typed__words--${words.length}` : 'typed__words'}
@@ -697,9 +609,31 @@ export const TypedWords = ({ words }: { words: string[] }) => {
           </span>
         ))}
       </span>
-    </p>
+    </h1>
   )
 }
+
+/*
+  入口の大見出しの下の、職種の一覧（打ち替える言葉が2つ以上のとき）。大見出しは言葉を1つずつ
+  しか見せないので、待たずに全部を読めるように並べ、いま打っている言葉に印（墨の字と下線。
+  色だけで分けない）を付ける。印は打ち替える言葉と同じ巡り・同じ時刻で移る（app.css の
+  「動き」の roles-2〜4）。止まった姿は最初の言葉に印。大見出しが読み上げに同じ言葉を1行で
+  渡しているので、この一覧は読み上げに流さない（同じ3語を2度読ませない）
+*/
+export const HeroRoles = ({ words }: { words: string[] }) => (
+  <ul
+    class={`roles roles--${words.length}`}
+    lang={langOf(words.join(''))}
+    aria-hidden="true"
+    style={`--words: ${words.length}`}
+  >
+    {words.map((word, k) => (
+      <li key={word} style={`--k: ${k}`}>
+        {word}
+      </li>
+    ))}
+  </ul>
+)
 
 /*
   押し手（入口の「Projects →」「Profile →」）。塗りはページでいちばん強い1本にだけ
@@ -1302,7 +1236,7 @@ const SideHeading = ({ level, text }: { level: 2 | 3 | 4; text: string }) =>
   )
 
 /*
-  見出しと説明の組の並び（大事にしていること・相談の流れ。src/lib/format.ts の parsePairs）。
+  見出しと説明の組の並び（Contact の相談の流れ。src/lib/format.ts の parsePairs）。
   組は並べる幅があれば横に並べ（1列が --pair-col 以上入るとき）、無ければ縦に積む。組ごとに
   上へ1本の罫線を引く——列が折り返しても、どの組も同じ形で始まる（組と組のあいだに縦の線を
   引くと、折り返した行の頭にだけ線が残った）。見出しの無い組は出さない（管理画面は保存させない。
@@ -1328,38 +1262,17 @@ const PairList = ({ pairs, numbered }: { pairs: Pair[]; numbered?: boolean }) =>
 export const shownPairs = (pairs: Pair[]) => pairs.some((pair) => pair.title)
 
 /*
-  大事にしていること（members.principles_text）。About の紹介の段落のすぐ下に置く——紹介が
-  「何をしてきたか」、この組が「どう考えて仕事をするか」で、続く Work / Personal の前に読ませる
-*/
-export const Principles = ({ pairs, level }: { pairs: Pair[]; level: 3 | 4 }) =>
-  shownPairs(pairs) ? (
-    <div class="principles">
-      <SideHeading level={level} text="Principles" />
-      <PairList pairs={pairs} />
-    </div>
-  ) : null
-
-/*
   個人ページの About（全体ページの Profile の About も同じ）。紹介の段落（小見出しの無い頭の
-  塊）→ 大事にしていること → 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
+  塊）→ 小見出しの塊（Work / Personal …）の順に積み、小見出しの塊は
   並べる幅があれば横に並べる（経歴の Experience / Education と同じ決め方。.story-parts--columns）。
   作品の Story は同じ StoryParts を縦のまま使う（上から順に読む話なので並べない）
 */
-export const AboutParts = ({
-  parts,
-  principles,
-  level,
-}: {
-  parts: StoryPart[]
-  principles: Pair[]
-  level: 3 | 4
-}) => {
+export const AboutParts = ({ parts, level }: { parts: StoryPart[]; level: 3 | 4 }) => {
   const lead = parts.filter((part) => !part.heading)
   const headed = parts.filter((part) => part.heading)
   return (
     <div class="about">
       {lead.length ? <StoryParts parts={lead} level={level} /> : null}
-      <Principles pairs={principles} level={level} />
       {headed.length ? <StoryParts parts={headed} level={level} columns /> : null}
     </div>
   )
@@ -2075,14 +1988,12 @@ export const DocumentBody = ({
 export const ProfileWhole = ({
   member,
   about,
-  principles,
   skills,
   career,
   children,
 }: {
   member: PublicMember
   about: StoryPart[]
-  principles: Pair[]
   skills: SkillGroup[]
   career: CareerGroup[]
   children?: Child
@@ -2090,16 +2001,16 @@ export const ProfileWhole = ({
   <div class="profile">
     <Nameplate member={member} />
     {member.headline ? (
-      <p class="profile__headline">
+      <p class="profile__headline" lang={langOf(headlineText(member.headline))}>
         <HeadlinePhrases text={member.headline} />
       </p>
     ) : null}
     {children}
-    {about.length || shownPairs(principles) ? (
+    {about.length ? (
       <div>
         <SectionHead title="About" sub={3} />
-        {/* About の h3 の下なので、Principles・Work / Personal の小見出しは h4 */}
-        <AboutParts parts={about} principles={principles} level={4} />
+        {/* About の h3 の下なので、Work / Personal の小見出しは h4 */}
+        <AboutParts parts={about} level={4} />
       </div>
     ) : null}
     {skills.length ? (

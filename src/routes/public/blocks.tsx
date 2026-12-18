@@ -11,10 +11,12 @@ import {
   Eyebrow,
   FilterLinks,
   Hero,
+  HeroRoles,
   HiddenHeading,
   ItemRow,
   ItemStories,
   LinkList,
+  langOf,
   MemberCardCompact,
   MemberCardWide,
   Note,
@@ -28,7 +30,6 @@ import {
   SectionHead,
   Statement,
   Timeline,
-  TypedHeadline,
   TypedWords,
 } from '../../ui/components'
 import { siteCountsOf, soloMember, type TopData } from './data'
@@ -151,28 +152,27 @@ export function renderBlock(
         }
       }
       /*
-        入口。札・大見出し・リード文（書いたときだけ）・押し手を左の軸に積む。絵も件数の帯も置かない——
-        最初の画面の主役は字で、件数（「07 Projects」「Since 2024」）は数の少なさを
-        目立たせるだけだった。
+        入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。絵も
+        件数の帯も置かない——最初の画面の主役は字で、件数（「07 Projects」「Since 2024」）は数の
+        少なさを目立たせるだけだった。
 
-        大見出しは1人のサイトならその人の大見出し（members.headline。無ければ名前）、
-        2人以上ならサイトの一言。名前を真ん中に据えた前の入口は、持ち主が「ださい。
-        Profile で出る」と外した——名前は大見出しの上の札（「名前・職種・所在地」）が
-        受ける。札は採る側が最初に探すもの。
+        大見出しは打ち替える言葉（サイト設定の heroRoles。何をする人か）。言葉が2つ以上なら、
+        下に職種の一覧を並べ、いま打っている言葉に印を付ける（待たずに全部を読める）。その人の
+        一文（members.headline）は入口に出さない（持ち主が外した）。言葉が無ければ、1人のサイトは
+        その人の肩書き（無ければ名前）、2人以上ならサイトの一言を、打たずに置く。名前を真ん中に
+        据えた前の入口は、持ち主が「ださい。Profile で出る」と外した——名前は大見出しの上の札
+        （「名前・所在地」）が受ける。札は採る側が最初に探すもの。
 
         一覧への1本は、一覧（Projects）のページがあって作品があるときだけ（data.ts の
         bandOf。0件の知らせだけのページへ送らない）。プロフィールへの1本は、1人のサイトで
         その人のページが並びにあるときだけ（data.profile）。一覧が主で、プロフィールは
         枠線だけの2本目（Cta の quiet）。
       */
-      const statement = solo ? solo.headline || solo.name : site.tagline
-      /*
-        大見出しの下で打ち替える言葉（サイト設定の heroRoles。Cavani の入口）。言葉があるときは、
-        札から肩書きを外す——打ち替える言葉の1つ目が肩書きと同じ字になり、同じ語を2度言う
-      */
       const typed = heroRoleWords(site)
+      const statement = solo ? solo.role || solo.name : site.tagline
+      // 札に肩書きは出さない（大見出しが職種を言う）。名前が大見出しになるときは名前も外す
       const eyebrow = solo
-        ? [solo.name, typed.length ? '' : solo.role, solo.location].filter(Boolean)
+        ? [typed.length || solo.role ? solo.name : '', solo.location].filter(Boolean)
         : []
       const profile = data.profile
       return {
@@ -186,12 +186,14 @@ export function renderBlock(
         node: (
           <Hero cover>
             {eyebrow.length ? <Eyebrow parts={eyebrow} /> : null}
-            {/*
-              大見出しは打ち替える言葉と同じく1字ずつ打つ（TypedHeadline）。英字だけの大見出し
-              （「Harder, Better, Faster, Stronger.」）は英語の読みで読ませる
-            */}
-            <TypedHeadline text={statement} />
-            {typed.length ? <TypedWords words={typed} /> : null}
+            {typed.length ? (
+              <TypedWords words={typed} />
+            ) : (
+              <h1 lang={langOf(statement)}>
+                <Phrases text={statement} />
+              </h1>
+            )}
+            {typed.length > 1 ? <HeroRoles words={typed} /> : null}
             {/* リード文はサイト設定で書いたときだけ（空なら大見出しの下はすぐ押し手） */}
             {site.heroLead ? (
               <p class="hero__lead">

@@ -230,16 +230,6 @@ function bio(shape) {
 }
 
 /*
-  大事にしていること（members.principles_text）は4組。見出しは長めの語、説明は2文ほど——
-  組は横に並べる（.pairs）ので、4組目が折り返して2段になる形と、長い説明の高さを測る
-*/
-function principles(id) {
-  return Array.from({ length: 4 }, (_, i) => `${words(14, id + i)} | ${text(60, id + i + 2)}`).join(
-    '\n',
-  )
-}
-
-/*
   Contact の受付状況と相談の流れ。状態は文のいちばん長い「着手は先」、ほかの3行は上限ちょうど
   （src/site.ts の SITE_SETTING_LIMITS）、相談の流れは5組（4列の画面で2段に折り返す）
 */
@@ -256,24 +246,6 @@ const contactSettings = () => {
     .join(', ')
 }
 
-/*
-  柱の底の音楽の札。2曲で、1曲目の名前は上限ちょうど（src/site.ts の MUSIC_NAME_WIDTH。
-  曲名 40・アーティスト名 24）——柱がいちばん狭い幅で札がいちばん高くなる。check:fit は入れ替わりを
-  止めて最初の曲で測る。ジャケットは検査用の画像（demo-media.mjs）
-*/
-const musicSettings = () =>
-  [
-    [
-      'site.musicUrl',
-      'https://music.apple.com/jp/album/fixture/1000000000?i=1000000001\nhttps://music.apple.com/jp/album/fixture/1000000000?i=1000000002',
-    ],
-    ['site.musicTitle', 'Concerto No. 2 in C Minor: II. Adagio so\nShort'],
-    ['site.musicArtist', 'Leopold Stokowski & Orch\nSample'],
-    ['site.musicArt', '/images/music/music-cover.png\n/images/music/music-cover-2.png'],
-  ]
-    .map(([key, value]) => `(${sql(key)}, ${sql(value)})`)
-    .join(', ')
-
 function memberRows() {
   const heavy = (id, slug, name, role, shape) => ({
     id,
@@ -287,7 +259,6 @@ function memberRows() {
     bio: bio(shape),
     skills_text: SKILLS,
     career_text: career(shape),
-    principles_text: principles(id),
     avatar_url: '/images/avatars/avatar.png',
     github: `https://github.com/${slug}`,
     email: `${slug}@example.com`,
@@ -301,13 +272,12 @@ function memberRows() {
     bio: text(80, id),
     skills_text: '',
     career_text: '',
-    principles_text: '',
     avatar_url: avatar ? '/images/avatars/avatar.png' : null,
     github: null,
     email: null,
   })
   return [
-    // 長い職種。1人のサイトでは足元に名前と並び、入口の大見出しの上の札にも出る
+    // 長い職種。名札と Team のカードで氏名の下に出る
     heavy(1, 'aoki', '青木 春香', 'シニアソフトウェアエンジニア / テックリード', 'even'),
     heavy(2, 'ishida', '石田 湊', 'Senior Software Engineer / Tech Lead', 'lump'),
     light(3, 'ueno', '上野 真央', 'Designer', true),
@@ -588,10 +558,13 @@ export function fixture({ solo = false } = {}) {
       連絡先。Contact は連絡先（メールか GitHub）があるときだけ出る（src/blocks.ts の
       blockShown）。無いと /contact が生えず、締めのページを測らないまま緑になる
     */
-    // 打ち替える言葉は上限ちょうどの1つ（1つなら動かずに置くだけなので、いつ測っても全部の字が出ている）
-    "INSERT OR REPLACE INTO settings (key, value) VALUES ('site.email', 'contact@example.com'), ('site.github', 'https://github.com/example'), ('site.heroRoles', 'Senior Software Engineer');",
+    /*
+      打ち替える言葉は上限の4つで、1つ目が上限ちょうどの長さ（測るのは止まった姿 = 1つ目を打ち
+      終えたところ。check-fit.mjs の measure は終わらない動きを外す）。下の職種の一覧も4つで、
+      電話の幅で折り返す
+    */
+    `INSERT OR REPLACE INTO settings (key, value) VALUES ('site.email', 'contact@example.com'), ('site.github', 'https://github.com/example'), ('site.heroRoles', ${sql('Senior Software Engineer\nシステムエンジニア\nTech Lead\niOS / macOS Developer')});`,
     `INSERT OR REPLACE INTO settings (key, value) VALUES ${contactSettings()};`,
-    `INSERT OR REPLACE INTO settings (key, value) VALUES ${musicSettings()};`,
   ].join('\n')
 
   const itemPath = (item) => `/${item.type === 'app' ? 'apps' : 'works'}/item/${item.slug}`

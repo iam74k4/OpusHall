@@ -52,9 +52,8 @@ export const members = sqliteTable(
     // 1行 = 「期間 | 会社・学校 | 役割・学科」（2列目が太い1行目、3列目が小さい2行目）
     careerText: text('career_text').notNull().default(''),
     /*
-      大事にしていること。1行 = 「見出し | 説明」（src/lib/format.ts の parsePairs）。個人ページの
-      About の紹介の段落のすぐ下に、横に並べて出す。管理画面は1行ずつの欄（見出しと説明の組）で
-      受け、保存するときにこの形へ畳む（src/ui/AdminForm.tsx の readPairRows）
+      前の「大事にしていること」（Principles）。持ち主が外し、もう読まない・書かない。列を落とすのは
+      次のリリース（移行は deploy より先に流れるので、前のコードが読むあいだは残す。expand → contract）
     */
     principlesText: text('principles_text').notNull().default(''),
     // /images/<key>（KV にアップロードしたもの）か /assets/...（同梱）。null なら頭文字

@@ -14,13 +14,7 @@ import * as schema from '../../db/schema'
 import { ITEM_DOCUMENTS, ITEM_KIND_KEYS, type ItemView, type KindCounts } from '../../domain'
 import type { AppEnv } from '../../env'
 import { bool, str, yearFrom } from '../../lib/format'
-import {
-  musicFields,
-  musicTracks,
-  musicWithArt,
-  SITE_SETTING_KEYS,
-  type SiteSettings,
-} from '../../site'
+import { SITE_SETTING_KEYS, type SiteSettings } from '../../site'
 import {
   Band,
   Empty,
@@ -29,7 +23,6 @@ import {
   itemHref,
   Screen,
   SectionHead,
-  SiteMusic,
   SiteSocials,
 } from '../../ui/components'
 import type { NavItem } from '../../ui/Layout'
@@ -134,8 +127,6 @@ function previewNav(saved: Snapshot): NavItem[] {
 }
 
 const footer = (saved: Snapshot) => <SiteSocials site={saved.site} />
-// 音楽の札。公開ページと同じく、全体ページ（/all）には出さない
-const music = (saved: Snapshot) => <SiteMusic site={saved.site} />
 
 function emptyBlock(block?: schema.Block) {
   const title = block ? block.title || blockType(block.type)?.label || 'プレビュー' : 'プレビュー'
@@ -228,7 +219,6 @@ function renderSnapshot(
       // 未保存の値はこの応答だけにある。移動で値が消えることを避け、目次を出さない。
       nav={options.unsaved ? [] : previewNav(saved)}
       footer={footer(saved)}
-      music={music(saved)}
       owner={soloMember(saved.members)}
       publicHref={screen === 'hero' ? '/' : `/${screen}`}
       {...options}
@@ -311,7 +301,6 @@ function memberResponse(
       draft={member.published !== 1}
       nav={options.unsaved ? [] : previewNav(saved)}
       footer={footer(memberContext)}
-      music={music(memberContext)}
       // 柱の名札も、書いている途中の内容で描く（保存済みの名前を混ぜない）
       owner={soloMember(members)}
       {...options}
@@ -351,7 +340,6 @@ function itemResponse(
       draft={item.published !== 1}
       nav={options.unsaved ? [] : previewNav(saved)}
       footer={footer(saved)}
-      music={music(saved)}
       owner={soloMember(saved.members)}
       {...options}
     >
@@ -409,7 +397,6 @@ for (const doc of ITEM_DOCUMENTS) {
         draft={item.published !== 1}
         nav={previewNav(saved)}
         footer={<SiteSocials site={saved.site} contact={page.contact} />}
-        music={music(saved)}
         owner={soloMember(saved.members)}
         editHref={`/admin/items/${id}/edit`}
       >
@@ -456,7 +443,6 @@ export async function validationFailure(
       still={live}
       nav={[]}
       footer={footer(saved)}
-      music={music(saved)}
       owner={soloMember(saved.members)}
     >
       <Screen id="preview-errors" label="入力の確認">
@@ -499,6 +485,8 @@ async function memberPreviewPost(c: Context<AppEnv>, askedId?: string) {
     id: existing?.id ?? 0,
     formKey: existing?.formKey ?? null,
     createdAt: existing?.createdAt ?? '',
+    // 前の Principles の列。もう読まない（列は次のリリースで落とす。src/db/schema.ts）
+    principlesText: '',
     ...values,
     // 保存と同じ: 選べば差し替え、「外す」なら無し、どちらでもなければいまのまま
     avatarUrl: picked.image
@@ -661,7 +649,6 @@ export async function renderBlockPreview(
       draft={options.draft ?? block.published !== 1}
       nav={options.unsaved ? [] : previewNav(saved)}
       footer={footer(saved)}
-      music={music(saved)}
       owner={soloMember(saved.members)}
     >
       {page.node}
@@ -698,25 +685,14 @@ previewRoutes.post('/preview/site', async (c) => {
     availabilityHours: '連絡のつく時間',
     availabilityFormat: '進め方',
     contactSteps: '相談の流れ',
-    musicUrl: 'Apple Music の曲の URL',
-    musicTitle: '曲名',
-    musicArtist: 'アーティスト名',
-    musicArt: 'ジャケット',
   }
   const previewErrors: Record<string, string> = {}
   for (const key of SITE_SETTING_KEYS) {
     if (errors?.[key]) previewErrors[key] = `${labels[key]}: ${errors[key]}`
   }
-  if (errors?.music) previewErrors.music = `音楽: ${errors.music}`
   if (!screen) previewErrors.previewScreen = 'プレビューする画面を選び直してください'
   if (errors || !screen) return validationFailure(c, previewErrors, '/admin/site')
   const saved = await snapshot(c)
-  /*
-    音楽の札のジャケットは、保存のときに Apple から引く（site-settings.tsx の resolveMusic）。
-    プレビューでは引かないので、保存済みの曲（同じ URL）にだけ保存済みのジャケットを重ねて描く
-    （まだ保存していない曲は札に出ない。src/site.ts の shownMusic）
-  */
-  Object.assign(site, musicFields(musicWithArt(musicTracks(site), musicTracks(saved.site))))
   return renderSnapshot(c, { ...saved, site, data: { ...saved.data, site } }, screen, {
     editHref: '/admin/site',
     unsaved: true,
