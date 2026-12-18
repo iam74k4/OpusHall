@@ -369,6 +369,14 @@ describe('名乗り', () => {
     // （iOS が同じ角丸で切り抜き、透明の角は黒く塗る。src/ui/logo.ts の iconSvg）
     expect(faviconFile).toContain(` rx="${ICON.radius}"`)
     expect(iconSvg('square')).not.toContain(' rx=')
+    // 印は入れ子の Λ。直線だけで描き（弧も曲線も持たない）、内の Λ は外の Λ の線の内側に
+    // 隙間を空けて収まる（重なると 16px のタブで1つの塊に潰れる）
+    for (const [, d = ''] of faviconFile.matchAll(/<path d="([^"]+)"/g)) {
+      expect(d).toMatch(/^[MLZ0-9 .-]+$/)
+    }
+    ICON.feet.slice(1).forEach((foot, at) => {
+      expect((ICON.feet[at] ?? 0) - ICON.width).toBeGreaterThan(foot)
+    })
     // 書き出した PNG も同じ。左上の角の画素が、favicon は透明・ホーム画面は塗り
     expect(await cornerAlpha(favicon96)).toBe(0)
     expect(await cornerAlpha(appleTouchIcon)).toBe(255)
