@@ -65,18 +65,17 @@ export function movedTo(c: Context<AppEnv>, to: string) {
   サイトのページから、その中身を直す管理画面へ。
 
   打ち込むブロックはその編集画面。決まった中身のブロックは、中身の出どころへ
-  ——Projects は項目の一覧、Team はメンバーの一覧、入口の名乗り（大見出し・肩書き・
-  足元の名前）はメンバー（1人のサイトならその人の編集）。Contact と入口のリード文は
-  サイト設定から編集する。Contact はその設定画面へ送る。
+  ——Projects は項目の一覧、Team はメンバーの一覧。入口と Contact はサイト設定（入口の
+  大見出しは打ち替える言葉、その下は職種の一覧とリード文で、どれもサイト設定の欄。札の
+  名前と所在地はプロフィールのページの入口から、その人の編集で直す）。
 */
-export const blockAdminPath = (block: schema.Block, solo?: PublicMember) => {
+export const blockAdminPath = (block: schema.Block) => {
   switch (block.type) {
     case 'projects':
       return '/admin/items'
     case 'team':
       return '/admin/members'
     case 'hero':
-      return solo ? `/admin/members/${solo.id}/edit` : '/admin/site'
     case 'contact':
       return '/admin/site'
     default:
@@ -108,8 +107,6 @@ export async function screenPage(
     */
     jsonLd?: unknown
     footer: Child
-    // 音楽の札（components.tsx の SiteMusic。src/ui/Layout.tsx の music）
-    music?: Child
     // このページの中身を直す管理画面（adminHref が、ログインしている人にだけ出す）
     adminPath: string
     // 共有カードの画像。渡さなければサイトの1枚（src/ui/Layout.tsx の OgImage）
@@ -128,7 +125,6 @@ export async function screenPage(
       jsonLd={page.jsonLd}
       nav={page.nav}
       footer={page.footer}
-      music={page.music}
       admin={await adminHref(c, page.adminPath)}
       image={page.image}
       opening={page.opening}

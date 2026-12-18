@@ -10,13 +10,13 @@ import {
   Empty,
   HeadlinePhrases,
   Hero,
+  langOf,
   Nameplate,
   Note,
   OwnSocials,
   Screen,
   SectionHead,
   SkillGroups,
-  shownPairs,
 } from '../../ui/components'
 import { describe, nameWithRole, sentences } from './meta'
 
@@ -24,7 +24,7 @@ import { describe, nameWithRole, sentences } from './meta'
   個人ページ（/members/<slug>）の中身。1ページに縦に並べる。
 
     名札・大見出し（Hero）      h1 は大見出し、無ければ名札の名前
-    About   #about              紹介文と大事にしていること（h2）
+    About   #about              紹介文（h2）
     Skills  #skills             技術（h2。塊の小見出しは h3）
     Career  #career             経歴（h2）
 
@@ -62,9 +62,9 @@ export function memberSectionHref(member: PublicMember, section: MemberSection) 
 
 // band は名札の下に置く一覧への帯（呼ぶ側が決める。1人のサイトのプロフィールでは null）
 /*
-  titled は「この人の大見出しを入口がもう出しているか」（1人のサイトのその人。入口の大見出しは
-  その人の headline）。そのときは大見出しを置かず、名札の名前を大きな h1 にする——入口と
-  個人ページの h1 が同じ一文になり、2つのページが同じ頭を持った
+  titled は「この人がサイトの持ち主として名乗るか」（1人のサイトのその人）。そのときは大見出し
+  （headline）を置かず、名札の名前を大きな h1 にする——持ち主が入口とプロフィールから一文を
+  外した（入口の大見出しは職種。src/routes/public/blocks.tsx の hero）
 */
 export function memberPage(
   member: PublicMember,
@@ -73,7 +73,7 @@ export function memberPage(
   titled = false,
 ) {
   // 開き方は src/blocks.ts の memberUnits が正（全体ページの Profile の節も同じ式を読む）
-  const { about, principles, skills, career } = memberUnits(member)
+  const { about, skills, career } = memberUnits(member)
 
   /*
     説明文は、このページに出ている大見出しと紹介文の1段落目をつないだもの（検索結果と
@@ -102,7 +102,7 @@ export function memberPage(
         */}
         <Nameplate member={member} heading={titled || !member.headline} title={titled} />
         {member.headline && !titled ? (
-          <h1 class="hero__headline">
+          <h1 class="hero__headline" lang={langOf(headlineText(member.headline))}>
             <HeadlinePhrases text={member.headline} />
           </h1>
         ) : null}
@@ -118,11 +118,11 @@ export function memberPage(
       <Screen id="about" label="About">
         <SectionHead title="About" chapter />
         {/*
-          小節の見出しが h2 なので、Principles・Work / Personal の小見出しは h3（Skills の塊と
-          同じ）。紹介文も大事にしていることも無ければ「準備中です」
+          小節の見出しが h2 なので、Work / Personal の小見出しは h3（Skills の塊と同じ）。
+          紹介文が無ければ「準備中です」
         */}
-        {about.length || shownPairs(principles) ? (
-          <AboutParts parts={about} principles={principles} level={3} />
+        {about.length ? (
+          <AboutParts parts={about} level={3} />
         ) : (
           <Note paragraphs={[]}>
             <Empty>準備中です</Empty>

@@ -184,7 +184,7 @@ describe('トップページ', () => {
 
     const page = await okText('/members/okazaki')
     expect(page).toContain(
-      '<h1 class="hero__headline"><span class="phrase">Harder, Better,</span> <span class="phrase">Faster, Stronger.</span></h1>',
+      '<h1 class="hero__headline" lang="en"><span class="phrase">Harder, Better,</span> <span class="phrase">Faster, Stronger.</span></h1>',
     )
     // 説明文は1行に畳んだ文から（改行を残すと、検索結果の文が語の途中でつながる）
     expect(page).toContain('content="Harder, Better, Faster, Stronger.')
@@ -554,79 +554,19 @@ describe('入口の画面', () => {
     expect(splitPhrases('OpusHall')).toEqual(['OpusHall'])
     expect(splitPhrases('Okazaki Takanari')).toEqual(['Okazaki Takanari'])
     expect(splitPhrases('')).toEqual([''])
-    // 欧文の約物では切らない（入口の大見出しは1行の中で語を並べる。TypedHeadline）
+    // 欧文の約物では切らない（英語は塊の中の空白で折れる。行を決めるのは打った改行だけ）
     expect(splitPhrases('Harder, Better, Faster, Stronger.')).toEqual([
       'Harder, Better, Faster, Stronger.',
     ])
   })
 
-  /*
-    入口の大見出しは打ち替える言葉と同じく1字ずつ打つ（TypedHeadline）。欧文は1行の中で
-    左から打ち（塊に切って行を改めない）、空白も1字。字の番号は大見出し全体の通し番号で、
-    打つ時刻を決める。読み上げには文を1つ渡し、字の span は隠す（字ごとに区切って読ませない）
-  */
-  it('入口の大見出しは1字ずつの span に分け、1行のまま並べ、読み上げには文を1つ渡す', async () => {
-    await seedMember({ headline: 'Harder, Better, Faster, Stronger.' })
-    const hero = heroOf(await okText('/'))
-    const h1 = hero.match(/<h1[^>]*>.*?<\/h1>/)?.[0] ?? ''
-    expect(h1).toMatch(
-      /^<h1 lang="en" aria-label="Harder, Better, Faster, Stronger."><span class="phrase" aria-hidden="true"><span class="hero__char" style="--i: 0">H<\/span>/,
-    )
-    // 塊は1つ（欧文は行を改めない）。空白も1字として打つ
-    expect(h1.match(/class="phrase"/g)).toHaveLength(1)
-    expect(h1).toContain('<span class="hero__char" style="--i: 7"> </span>')
-    expect(h1).toContain('<span class="hero__char" style="--i: 32">.</span>')
-    // 字をつなぐと同じ文（検索エンジン・Ctrl-F が読む字）
-    expect(h1.replace(/<[^>]+>/g, '')).toBe('Harder, Better, Faster, Stronger.')
-  })
-
-  it('和文の大見出しは句読点の塊ごとに行を改め、字の番号は塊をまたいで続く', async () => {
-    await seedMember({ headline: 'つくる、速くする。' })
-    const hero = heroOf(await okText('/'))
-    const h1 = hero.match(/<h1[^>]*>.*?<\/h1>/)?.[0] ?? ''
-    expect(h1.match(/class="phrase"/g)).toHaveLength(2)
-    // 2つ目の塊の頭の「速」は 4 字目（つ・く・る・、の次）
-    expect(h1).toContain(
-      '</span></span><span class="phrase" aria-hidden="true"><span class="hero__char" style="--i: 4">速</span>',
-    )
-  })
-
-  /*
-    管理画面の欄で打った改行が、入口の大見出しの行の変わり目になる（headlinePhrases）。
-    英字の大見出しは句読点の規則では1行のままで、行を決められるのは改行だけ。行の中は
-    句読点で切らない（行を決めた人の見出しを、さらに割らない）
-  */
-  it('改行を打った大見出しは、打った行ごとに塊を作る。読み上げと字は1行に畳んだ文', async () => {
-    await seedMember({ headline: 'Harder, Better,\nFaster, Stronger.' })
-    const hero = heroOf(await okText('/'))
-    const h1 = hero.match(/<h1[^>]*>.*?<\/h1>/)?.[0] ?? ''
-    // 改行のままでは英字だけと見なされず、lang="en" が落ちる——1行に畳んで判定する
-    expect(h1).toMatch(/^<h1 lang="en" aria-label="Harder, Better, Faster, Stronger.">/)
-    expect(h1.match(/class="phrase"/g)).toHaveLength(2)
-    // 2行目の頭の「F」は 15 字目。行が変わっても打つ番号は続く。継ぎ目の空きは打たない
-    expect(h1).toContain(
-      '</span></span> <span class="phrase" aria-hidden="true"><span class="hero__char" style="--i: 15">F</span>',
-    )
-    // 字をつなぐと1行の文（継ぎ目の空きは塊の外の素の字。検索エンジン・Ctrl-F が読む）
-    expect(h1.replace(/<[^>]+>/g, '')).toBe('Harder, Better, Faster, Stronger.')
-  })
-
-  it('改行を打った和文の大見出しは、行の中の句読点では切らない', async () => {
-    await seedMember({ headline: 'つくる工程そのものを、速くする。\nそれが仕事です。' })
-    const h1 = heroOf(await okText('/')).match(/<h1[^>]*>.*?<\/h1>/)?.[0] ?? ''
-    // 句読点で切れば3つ。打った行は2つ
-    expect(h1.match(/class="phrase"/g)).toHaveLength(2)
-    // 和文どうしの継ぎ目は詰める
-    expect(h1.replace(/<[^>]+>/g, '')).toBe('つくる工程そのものを、速くする。それが仕事です。')
-    expect(h1).toContain('aria-label="つくる工程そのものを、速くする。それが仕事です。"')
-  })
-
-  it('入口の大見出しは、その人の大見出し。名前は大見出しの上の札。押し手も Hero の中', async () => {
+  it('入口の大見出しは職種（肩書き）。その人の一文は出さない。名前は大見出しの上の札。押し手も Hero の中', async () => {
     /*
       名前を真ん中に据えていたころ、持ち主が「中央に自分の名前があるのはださい。
-      Profile で出る」と外した。入口の大見出しはその人の一文（members.headline）で、
-      名前は大見出しの上の小さな札（「名前・職種・所在地」）と足元（SiteIdentity）が持つ——
-      札にも名前が無かったころは、最初の画面のどこにも誰のサイトかが出ていなかった
+      Profile で出る」と外した。その人の一文（members.headline）を大見出しにした入口も、
+      持ち主が外した——入口の大見出しは何をする人か（打ち替える言葉。無ければ肩書き）で、
+      名前は大見出しの上の小さな札（「名前・所在地」）が持つ。札にも名前が無かったころは、
+      最初の画面のどこにも誰のサイトかが出ていなかった
     */
     await seedMember({
       name: '岡崎 昂功',
@@ -637,13 +577,10 @@ describe('入口の画面', () => {
     await seedItem()
 
     const hero = heroOf(await okText('/'))
-    expect(hero.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')).toBe(
-      'つくる工程そのものを、速くする。',
-    )
-    // 札は「名前・職種・所在地」。部分ごとに、英字だけのものにだけ lang="en"
-    expect(hero).toContain(
-      '<p class="eyebrow"><span>岡崎 昂功</span><span lang="en">System Engineer</span><span>神奈川</span></p>',
-    )
+    expect(hero.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')).toBe('System Engineer')
+    expect(hero).not.toContain('つくる工程そのものを')
+    // 札は「名前・所在地」。肩書きは大見出しが言うので札に重ねない
+    expect(hero).toContain('<p class="eyebrow"><span>岡崎 昂功</span><span>神奈川</span></p>')
     for (const part of splitPhrases(SITE.heroLead)) {
       expect(hero).toContain(`>${part}</span>`)
     }
@@ -654,10 +591,11 @@ describe('入口の画面', () => {
     expect(hero).not.toMatch(/<img|<svg|class="tally/)
   })
 
-  it('大見出しを書いていない人の入口は、名前を大見出しにする', async () => {
-    await seedMember({ name: '岡崎 昂功', headline: '' })
+  it('肩書きの無い人の入口は、名前を大見出しにする。札に名前を重ねない', async () => {
+    await seedMember({ name: '岡崎 昂功', role: '', headline: 'つくる工程そのものを、速くする。' })
     const hero = heroOf(await okText('/'))
     expect(hero.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '')).toBe('岡崎 昂功')
+    expect(hero).not.toContain('class="eyebrow"')
   })
 
   it('全体ページの頭は名前を目に見える h1 で置き、肩書きを添える。和文の肩書きには lang を付けない', async () => {
@@ -1027,7 +965,7 @@ describe('ページごとの見出し', () => {
     expect(html).toContain('<span class="note">金融系 · 2024 — 現在</span>')
   })
 
-  it('1人のサイトの個人ページは名前が題（h1）。大見出しは入口が出すので、2度並べない', async () => {
+  it('1人のサイトの個人ページは名前が題（h1）。その人の一文は入口にもここにも出さない', async () => {
     await seedMember({ headline: 'つくる工程そのものを、速くする。' })
 
     const html = await okText('/members/okazaki')
@@ -1035,8 +973,9 @@ describe('ページごとの見出し', () => {
     expect(html).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
     expect(mainOf(html)).not.toContain('つくる工程そのものを')
     expect(h1s(html)).toHaveLength(1)
-    // 大見出しは入口の h1
-    expect(heroOf(await okText('/'))).toContain('つくる工程そのものを')
+    // 入口の大見出しは職種（持ち主が一文を外した）。一文が残るのは全体ページの Profile だけ
+    expect(heroOf(await okText('/'))).not.toContain('つくる工程そのものを')
+    expect(await okText('/all')).toContain('class="profile__headline"')
   })
 
   it('2人以上のサイトの個人ページの h1 は大見出し。無ければ名札の名前', async () => {
@@ -2529,48 +2468,37 @@ describe('個人ページは1ページ', () => {
     expect(whole).toContain('<h4 class="side-head" lang="en">Personal</h4>')
   })
 
-  it('大事にしていること（Principles）は紹介の段落と Work / Personal のあいだ。小見出しの塊は横に並べる', async () => {
+  it('紹介の小見出しの塊（Work / Personal）は横に並べる。前の Principles の列は値があっても出さない', async () => {
     /*
-      紹介が「何をしてきたか」、大事にしていることが「どう考えて仕事をするか」。続く
-      Work / Personal の前に読ませる。Work / Personal は並べる幅があれば横に並べる
-      （.story-parts--columns。経歴の Experience / Education と同じ決め方）
+      Work / Personal は並べる幅があれば横に並べる（.story-parts--columns。経歴の
+      Experience / Education と同じ決め方）。大事にしていること（Principles）は持ち主が外した。
+      列（principles_text）は次のリリースで落とすまで残るので、値の入った行でも描かない
     */
     await seedMember({
       bio: ['紹介の段落です。', 'Work:', '仕事の話です。', 'Personal:', '個人の話です。'].join(
         '\n\n',
       ),
-      principlesText:
-        '手作業は仕組みに | 同じ作業を二度したら、自動化を考えます。\n| 見出しの無い行\n先に動くものを',
+      principlesText: '手作業は仕組みに | 同じ作業を二度したら、自動化を考えます。',
     })
     const main = mainOf(await okText('/members/okazaki'))
     const about = main.slice(
       main.indexOf('id="about"'),
       main.indexOf('</section>', main.indexOf('id="about"')),
     )
-    expect(about).toContain('<h3 class="side-head" lang="en">Principles</h3><ul class="pairs">')
-    expect(about).toContain(
-      '<li class="pairs__item"><strong class="pairs__title">手作業は仕組みに</strong><span class="pairs__text">同じ作業を二度したら、自動化を考えます。</span></li>',
-    )
-    // 説明の無い組は見出しだけ。見出しの無い行は出さない（管理画面は保存させない）
-    expect(about).toContain(
-      '<li class="pairs__item"><strong class="pairs__title">先に動くものを</strong></li>',
-    )
-    expect(about).not.toContain('見出しの無い行')
-    expect(about.indexOf('紹介の段落です。')).toBeLessThan(about.indexOf('Principles'))
-    expect(about.indexOf('Principles')).toBeLessThan(about.indexOf('>Work<'))
     expect(about).toContain('<div class="story-parts story-parts--columns">')
     // 作品の Story は縦のまま（上から順に読む話）
     expect(css).toContain('.story-parts--columns {')
-    // 全体ページは About（h3）の下なので h4
-    const whole = await okText('/all')
-    expect(whole).toContain('<h4 class="side-head" lang="en">Principles</h4>')
+    for (const html of [main, await okText('/all')]) {
+      expect(html).not.toContain('Principles')
+      expect(html).not.toContain('手作業は仕組みに')
+    }
   })
 
-  it('紹介文が無くても、大事にしていることがあれば About に出す（「準備中です」にしない）', async () => {
+  it('紹介文が無ければ、前の Principles の列に値があっても「準備中です」', async () => {
     await seedMember({ bio: '', principlesText: '先に動くものを | 試作で確かめます。' })
     const main = mainOf(await okText('/members/okazaki'))
-    expect(main).toContain('<h3 class="side-head" lang="en">Principles</h3>')
-    expect(main).not.toContain('準備中です')
+    expect(main).not.toContain('先に動くものを')
+    expect(main).toContain('準備中です')
   })
 
   it('下書きのメンバーは、ページも前の続きの URL も 404', async () => {
@@ -3294,7 +3222,8 @@ describe('管理画面への入口', () => {
     const signed = await signIn()
 
     const cases: [string, string][] = [
-      ['/', `/admin/members/${member.id}/edit`],
+      // 入口の大見出し（打ち替える言葉）・職種の一覧・リード文はサイト設定の欄
+      ['/', '/admin/site'],
       ['/projects', '/admin/items'],
       // 1人のサイトに Team のページは無い。その位置のプロフィールは、その人の編集へ
       // Contact の文言と宛先はサイト設定から編集する
@@ -3508,8 +3437,8 @@ describe('共有カードとページごとの説明文', () => {
       headline: 'Harder, Better, Faster, Stronger.',
       bio: '2024年からシステム開発に携わっています。',
     })
-    expect(await okText('/')).toContain('<h1 lang="en" aria-label=')
     await seedMember({ slug: 'hoshino', name: '星野' })
+    expect(await okText('/members/okazaki')).toContain('<h1 class="hero__headline" lang="en">')
     expect(descriptionOf(await okText('/members/okazaki'))).toBe(
       'Harder, Better, Faster, Stronger. 2024年からシステム開発に携わっています。',
     )

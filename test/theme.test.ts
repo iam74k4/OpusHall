@@ -87,7 +87,7 @@ describe('CSS の読み込み', () => {
       テストもブラウザも何も言わない。アクセントの6色を外した日、管理画面の注意の色
       （--ember）が黙って継承色になっていた。部品が style 属性で渡すものだけは除く——顔の
       大きさ（--avatar-size）と、打ち替える言葉の数・何番目の言葉か・字数・何番目の字か
-      （components.tsx の TypedWords と TypedHeadline）
+      （components.tsx の TypedWords と HeroRoles）
     */
     const fromStyle = ['--avatar-size', '--words', '--k', '--len', '--i']
     const defined = new Set([...sheets.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name))
@@ -988,21 +988,15 @@ describe('部品の作法', () => {
     */
     expect(menu?.context.join(' ')).toContain('min-width: 600px')
     /*
-      幅ではなく高さで畳むのは、柱の底の音楽の札だけ（添え物で、名乗りでも行き先でもない）。
-      背の低い窓では柱があふれないよう、ほかのどこにも出さずに畳む。畳むのは柱の中の枠
-      （.pillar__music）が狭いときだけで、足元の札は幅で畳まない
+      高さで畳むものは持たない（前は柱の底の音楽の札を、背の低い窓で畳んでいた。札は持ち主が
+      外した）。同じ中身の2組のどちらかは、いつも出ている
     */
     const heightFolds = rulesOf(sheet).filter(
       (rule) =>
         rule.context.some((one) => one.startsWith('@container') && /height/.test(one)) &&
         rule.decls.some(([name, value]) => name === 'display' && value === 'none'),
     )
-    expect(heightFolds.map((rule) => rule.selectors.join(', '))).toEqual([
-      '.pillar__music > .music',
-    ])
-    const slot = rulesOf(sheet).find((rule) => rule.selectors.join(', ') === '.pillar__music')
-    expect(slot?.context.join(' ')).toContain('min-width: 900px')
-    expect(slot?.decls).toContainEqual(['container', 'music-slot / size'])
+    expect(heightFolds).toEqual([])
     const popover = blockAt(sheet, '@supports selector(:popover-open)')
     expect(bodyOf(popover, ':where(body:not([data-whole])) .top .toc {')).toContain('display: none')
     expect(bodyOf(popover, '.menu-btn {')).toContain('display: inline-flex')
@@ -1430,8 +1424,6 @@ describe('文字の段', () => {
         '.side-head:lang(en)',
         // 公開ページの数字だけの札（見出しの件数）
         '.head__count',
-        // 音楽の札の英字だけの小見出し「On repeat」（components.tsx の SiteMusic。字は部品が持つ）
-        '.music__label',
       ].sort(),
     )
   })
@@ -1453,7 +1445,6 @@ describe('文字の段', () => {
       [
         '.head :is(h1, h2)',
         '.head__count',
-        '.music__label',
         '.nameplate__latin',
         '.pairs__number',
         '.side-head:lang(en)',
@@ -1728,12 +1719,11 @@ describe('動き', () => {
     expect(motion).toContain('@supports (animation-timeline: view())')
   })
 
-  it('終わらない動きは、入口の打ち替える言葉と、音楽の札の入れ替わりだけ', () => {
+  it('終わらない動きは、入口の打ち替える言葉と、それに合わせて移る職種の一覧の印だけ', () => {
     /*
       打ち替える言葉（言葉を打っては消す巡りと、カーソルの点滅）は、持ち主が動画で見て選んだ
-      Cavani の入口。数ごとの巡り（typed-2〜4）は animation-name だけを差し替える。音楽の札の
-      入れ替わり（ジャケットを横へ送る「めくる」）も持ち主が動画で選んだもので、曲の数ごとの
-      巡り（music-*-2〜5）を札の data-count が差し替える
+      Cavani の入口。数ごとの巡り（typed-2〜4）は animation-name だけを差し替える。職種の一覧の
+      印（roles-2〜4）は同じ長さ・同じ時刻で巡る。音楽の札の入れ替わりは、札ごと持ち主が外した
     */
     const forever = rulesOf(sheet)
       .filter((rule) =>
@@ -1744,31 +1734,32 @@ describe('動き', () => {
       [
         ':is(.typed__words--2, .typed__words--3, .typed__words--4) > .typed__word',
         ':is(.typed__words--2, .typed__words--3, .typed__words--4)::after',
-        '.music__song',
-        '.music__art',
-        '.music__text',
+        ':is(.roles--2, .roles--3, .roles--4) > li',
       ].sort(),
     )
-    // 曲の数ごとの巡り（src/site.ts の MUSIC_MAX まで）。1曲の札は巡りの名前を持たず、動かない
-    for (const n of [2, 3, 4, 5]) {
-      for (const name of ['music-shown', 'music-art', 'music-text']) {
-        expect(sheet, `${name}-${n}`).toContain(`@keyframes ${name}-${n} {`)
-      }
-      expect(bodyOf(sheet, `.music[data-count='${n}'] {`)).toContain(`--music-count: ${n}`)
+    expect(sheets).not.toMatch(/\.music|music-/)
+    // 印は打ち替える言葉と同じ巡りの長さと始まり。窓の境で切り替える（色を混ぜない）
+    const word = bodyOf(
+      sheet,
+      ':is(.typed__words--2, .typed__words--3, .typed__words--4) > .typed__word {',
+    )
+    const role = bodyOf(sheet, ':is(.roles--2, .roles--3, .roles--4) > li {')
+    for (const part of [
+      'calc(var(--typed-window) * var(--words))',
+      'calc(var(--reveal-from) + var(--stagger) * 2 + var(--typed-window) * var(--k)) infinite',
+    ]) {
+      expect(word).toContain(part)
+      expect(role).toContain(part)
     }
-    expect(sheet).not.toContain(`.music[data-count='1']`)
-    // 止まった姿（動きを減らす設定）は最初の曲だけ。2曲目からは素で隠す
-    expect(bodyOf(sheet, '.music__song + .music__song {')).toContain('visibility: hidden')
-    // 読んでいるあいだは替えない（キーボードで選ぶ・マウスを乗せると止まる）
-    expect(
-      bodyOf(sheet, '.music:focus-within :is(.music__song, .music__art, .music__text) {'),
-    ).toContain('animation-play-state: paused')
-    expect(
-      bodyOf(
-        blockAt(sheet, '@media (hover: hover)'),
-        '.music:hover :is(.music__song, .music__art, .music__text) {',
-      ),
-    ).toContain('animation-play-state: paused')
+    expect(role).toContain('steps(1, end)')
+    for (const n of [2, 3, 4]) {
+      expect(bodyOf(sheet, `.roles--${n} > li {`)).toContain(`animation-name: roles-${n}`)
+      expect(keyframesOf(`roles-${n}`)).toContain('color: var(--ink-weak)')
+    }
+    // 止まった姿（動きを減らす設定）は最初の行に印。色だけで分けず下線も
+    const first = bodyOf(sheet, '.roles > li:first-child {')
+    expect(first).toContain('color: var(--ink)')
+    expect(first).toContain('text-decoration-color: currentColor')
   })
 
   it('打ち替える言葉は、止まった姿で最初の言葉を打ち終えている。行は折らず、カーソルは刷らない', () => {
@@ -1796,45 +1787,45 @@ describe('動き', () => {
     expect(sheet).toContain('animation: chip-fill var(--dur-chip) var(--ease) both')
   })
 
-  it('入口の幕開けは1回だけ。札・大見出し・リード文・押し手が順に現れる', () => {
+  /*
+    札 → 大見出し（打ち替える言葉か肩書き）→ 下の線 → 職種の一覧 → リード文 → 押し手の順に、
+    いつもの間で1回だけ。言葉は大見出しが現れるあいだに打ち始める（打ち終えるまでほかを
+    待たせると、最初の画面が大見出しだけのまま止まって見えた）
+  */
+  it('入口の幕開けは1回だけ。札・大見出し・線・職種の一覧・リード文・押し手が順に現れる', () => {
     expect(bodyOf(sheet, '.hero--cover > .eyebrow,')).toContain(
       'animation: rise var(--dur-reveal) var(--ease) both',
     )
-    expect(
-      ruleWith(sheet, 'animation-delay: calc(var(--reveal-from) + var(--stagger) * 6)').selector,
-    ).toContain('.hero__actions')
+    // 大見出しは、打ち替える言葉（.typed）でも肩書きでも同じ h1 の規則で現れる
+    const risen = rulesOf(sheet).find(
+      (rule) =>
+        rule.selectors.includes('.hero--cover > .eyebrow') &&
+        rule.decls.some(([name]) => name === 'animation'),
+    )
+    expect(risen?.selectors).toContain('.hero--cover > h1')
+    expect(risen?.selectors).toContain('.hero--cover > .roles')
+    for (const [selector, decl] of [
+      ['.hero--cover > .eyebrow', 'animation-delay: var(--reveal-from);'],
+      ['.hero--cover > h1', 'animation-delay: calc(var(--reveal-from) + var(--stagger));'],
+      ['.hero--cover h1::after', 'calc(var(--reveal-from) + var(--stagger) * 2) both'],
+      ['.hero--cover > .roles', 'animation-delay: calc(var(--reveal-from) + var(--stagger) * 3)'],
+      [
+        '.hero--cover > .hero__lead',
+        'animation-delay: calc(var(--reveal-from) + var(--stagger) * 4)',
+      ],
+      [
+        '.hero--cover > .hero__actions',
+        'animation-delay: calc(var(--reveal-from) + var(--stagger) * 5)',
+      ],
+    ] as const) {
+      expect(ruleWith(sheet, decl).selector, selector).toBe(selector)
+    }
     expect(motion).not.toMatch(/\.hero[^{]*\{[^}]*infinite/)
-  })
-
-  /*
-    大見出しは打ち替える言葉と同じ打ち方で1字ずつ打ち、全部そろったところで止まる（消さない）。
-    字の場所は初めから取っておき（透明から出す。幅を変えると打つたびに行が組み直される）、
-    カーソルは打ち替える言葉と同じ太さ。ほかの字は打ち終えるのを待たない（大見出しを打ち
-    終えるまでほかが出ないと、最初の画面が大見出しだけのまま止まって見えた）
-  */
-  it('大見出しは1字ずつ打ち、ほかは待たせない。カーソルは打ち替える言葉と同じ', () => {
-    const char = bodyOf(sheet, '.hero__char {')
-    expect(char).toContain('animation: type-in 1ms steps(1)')
-    expect(char).toContain('var(--i) * var(--type-step)')
-    expect(char).not.toContain('infinite')
-    expect(keyframesOf('type-in')).toContain('opacity: 0')
-    const caret = bodyOf(sheet, '.hero__char::after {')
-    expect(caret).toContain('opacity: 0')
-    expect(caret).toContain('width: var(--caret-w)')
+    // 前の大見出しを1字ずつ打つ動き（TypedHeadline）は外した
+    expect(sheets).not.toMatch(/hero__char|type-in|--type-step/)
     expect(
       bodyOf(sheet, ':is(.typed__words--2, .typed__words--3, .typed__words--4)::after {'),
     ).toContain('width: var(--caret-w)')
-    for (const [selector, step] of [
-      ['.hero--cover h1::after', '4'],
-      ['.hero--cover > .typed', '4.5'],
-      ['.hero--cover > .hero__lead', '5'],
-      ['.hero--cover > .hero__actions', '6'],
-    ] as const) {
-      expect(
-        ruleWith(sheet, `calc(var(--reveal-from) + var(--stagger) * ${step})`).selector,
-        selector,
-      ).toContain(selector)
-    }
   })
 
   it('締めの幕開け（Contact）は入口と同じ rise と間で、1文 → 表の行 → 相談の流れの順に1回だけ', () => {

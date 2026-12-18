@@ -97,7 +97,7 @@ export function skillRows(skills: SkillGroup['skills']): SkillRow[] {
 }
 
 /*
-  見出しと説明の組（メンバーの「大事にしていること」と、Contact の「相談の流れ」）。1行 =
+  見出しと説明の組（Contact の「相談の流れ」）。1行 =
   「見出し | 説明」で、切るのは最初の「|」だけ——説明の中の「|」はそのまま残す（見出しに「|」は
   入れさせない。管理画面の pairRowErrors）。見出しの無い行も落とさずに返す: 管理画面が弾いた
   入力をそのまま描き直すため。公開ページは見出しのある組だけを描く（components.tsx の PairList）
