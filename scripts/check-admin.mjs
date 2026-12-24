@@ -18,14 +18,13 @@ const errors = []
 let screens = 0
 const screenshotDir = join(ROOT, 'dist', 'admin-check')
 const paths = [
-  '/admin',
   '/admin/items',
-  '/admin/items?type=work',
   '/admin/members',
   '/admin/blocks',
   '/admin/site',
   '/admin/account',
-  '/admin/items/new?type=app',
+  '/admin/items/new',
+  '/admin/items/new?type=work',
   '/admin/members/new',
   '/admin/items/1/edit',
   '/admin/members/1/edit',
@@ -194,15 +193,16 @@ try {
     )
     // 保存前の完成形はこの画像で描き直される（見ている人の「適用した」の手応え）
     await go(page, '/admin/members/1/edit')
-    // 保存済み・保存前・横の完成形を、公開と同じショーケースで操作できる。
+    // 一覧の「見る」は、下書きの行では保存済みのプレビュー。同じ画面のダイアログで開く（別タブを開かない）。
     await go(page, '/admin/items')
     const savedLink = page.locator('[data-saved-preview]').first()
+    const savedTitle = await savedLink.evaluate(
+      (node) => node.closest('li').querySelector('.row__title').textContent,
+    )
     await savedLink.click()
     const modal = page.frameLocator('#editor-preview iframe')
-    await modal.locator('.shots--showcase').waitFor()
+    await modal.locator('h1').filter({ hasText: savedTitle.trim() }).waitFor()
     assert.equal(context.pages().length, 1)
-    await modal.locator('.gallery__thumb').nth(1).click()
-    assert.equal(await modal.locator('[data-gallery-count]').textContent(), '02 / 05')
     assert.equal(
       await page.locator('#editor-preview [role=status]').textContent(),
       '保存済みの内容',
@@ -210,6 +210,7 @@ try {
     await page.keyboard.press('Escape')
     await page.locator('#editor-preview[open]').waitFor({ state: 'hidden' })
     assert.ok(await savedLink.evaluate((node) => node === document.activeElement))
+    // 保存前のプレビューと横の完成形は、公開と同じショーケースで操作できる。
     await go(page, '/admin/items/1/edit')
     const itemVersion = await page.locator('[name=_version]').inputValue()
     const live = page.frameLocator('iframe[name=live-preview]')
@@ -353,7 +354,8 @@ try {
     .getByRole('textbox', { name: '4件目のURL', exact: true })
     .fill('https://example.test/4')
   await submit(page)
-  await page.getByRole('link', { name: '項目別のリンク を編集', exact: true }).click()
+  // 編集は行の名前のリンク（行の「編集」の印は外した）
+  await page.getByRole('link', { name: '項目別のリンク', exact: true }).click()
   assert.equal(
     await page.getByRole('textbox', { name: '1件目のURL', exact: true }).inputValue(),
     'https://example.test/',

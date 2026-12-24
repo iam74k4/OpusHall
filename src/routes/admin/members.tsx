@@ -27,7 +27,7 @@ import {
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { Avatar, StatusPill } from '../../ui/components'
-import { ExternalIcon, PencilIcon, TrashIcon } from '../../ui/icons'
+import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
@@ -97,27 +97,11 @@ memberRoutes.get('/members', async (c) => {
         </div>
       ) : (
         <ul class="rows">
-          {members.map((member, index) => (
+          {members.map((member) => (
             <li class="row" key={member.id} id={`member-row-${member.id}`}>
-              {/* 並び（Team の順）を、編集を開かずに入れ替える（ページ構成・作品の一覧と同じ手） */}
-              <span class="row__move">
-                {(['up', 'down'] as const).map((dir) => (
-                  <form method="post" action={`/admin/members/${member.id}/move`} key={dir}>
-                    <input type="hidden" name="dir" value={dir} />
-                    <button
-                      class="move-btn"
-                      type="submit"
-                      disabled={dir === 'up' ? index === 0 : index === members.length - 1}
-                      aria-label={`${member.name} を${dir === 'up' ? '前へ' : '後ろへ'}`}
-                    >
-                      {dir === 'up' ? '↑' : '↓'}
-                    </button>
-                  </form>
-                ))}
-              </span>
               <Avatar src={member.avatarUrl} name={member.name} size={36} />
               <span class="row__main">
-                {/* 名前を押すと編集へ（右端の「編集」と同じ行き先） */}
+                {/* 名前を押すと編集へ */}
                 <a class="row__title" href={`/admin/members/${member.id}/edit`}>
                   {member.name}
                 </a>
@@ -126,18 +110,10 @@ memberRoutes.get('/members', async (c) => {
               <span class="row__col">{member.role}</span>
               <StatusPill published={member.published} />
               <span class="row__actions">
-                <a
-                  class="icon-btn"
-                  href={`/admin/preview/members/${member.id}`}
-                  data-saved-preview=""
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${member.name} の保存済み内容をプレビュー`}
-                >
-                  <ExternalIcon />
-                  <span class="icon-btn__text">プレビュー</span>
-                </a>
-                {/* 下書きの人のページは 404 なので、公開中のときだけ出す */}
+                {/*
+                  見る手は1つ——公開中はその人のページ、下書き（ページは 404）は保存済みのプレビュー。
+                  編集は名前のリンク、削除は編集画面の足元
+                */}
                 {member.published ? (
                   <a
                     class="icon-btn"
@@ -149,7 +125,19 @@ memberRoutes.get('/members', async (c) => {
                     <ExternalIcon />
                     <span class="icon-btn__text">公開ページ</span>
                   </a>
-                ) : null}
+                ) : (
+                  <a
+                    class="icon-btn"
+                    href={`/admin/preview/members/${member.id}`}
+                    data-saved-preview=""
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${member.name} の保存済み内容をプレビュー`}
+                  >
+                    <ExternalIcon />
+                    <span class="icon-btn__text">プレビュー</span>
+                  </a>
+                )}
                 {/* 公開と下書きの切り替え。公開にするほうは編集フォームと同じ関門を通る */}
                 <form
                   class="row__publish"
@@ -165,22 +153,6 @@ memberRoutes.get('/members', async (c) => {
                     {member.published ? '下書きにする' : '公開する'}
                   </button>
                 </form>
-                <a
-                  class="icon-btn"
-                  href={`/admin/members/${member.id}/edit`}
-                  aria-label={`${member.name} を編集`}
-                >
-                  <PencilIcon />
-                  <span class="icon-btn__text">編集</span>
-                </a>
-                <a
-                  class="icon-btn icon-btn--danger"
-                  href={`/admin/members/${member.id}/delete`}
-                  aria-label={`${member.name} を削除`}
-                >
-                  <TrashIcon />
-                  <span class="icon-btn__text">削除</span>
-                </a>
               </span>
             </li>
           ))}
@@ -245,25 +217,28 @@ const MemberForm = (props: {
     >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">プロフィール / {member ? '編集' : '追加'}</span>
+          {/* 1人のサイトは一覧を通らない（/admin/members がこの画面へ送る）ので、戻る手を出さない */}
+          {props.solo ? null : (
+            <a
+              class="crumbs"
+              href={member ? `/admin/members#member-row-${member.id}` : '/admin/members'}
+            >
+              ← プロフィール
+            </a>
+          )}
           <h1>{member ? member.name : '新しいメンバー'}</h1>
         </div>
-        {member ? (
+        {/*
+          見る手は公開ページだけ（保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
+          同じものを描く）。1人のサイトは一覧を通らないので、2人目を足す手をここに置く
+        */}
+        {member && (props.solo || member.published) ? (
           <div class="admin-head__actions">
             {props.solo ? (
               <a class="btn btn--ghost" href="/admin/members/new">
                 ＋ メンバーを追加
               </a>
             ) : null}
-            <a
-              class="btn btn--ghost"
-              href={`/admin/preview/members/${member.id}`}
-              data-saved-preview=""
-              target="_blank"
-              rel="noreferrer"
-            >
-              保存済み内容をプレビュー
-            </a>
             {member.published ? (
               <a
                 class="btn btn--ghost"
@@ -278,7 +253,6 @@ const MemberForm = (props: {
         ) : null}
       </div>
       {props.publishBlocked ? <p class="banner banner--error">{PUBLISH_BLOCKED}</p> : null}
-      <p class="form-note">入力中の内容は、保存前にプレビューで確認できます。</p>
 
       <form
         method="post"
@@ -565,46 +539,6 @@ memberRoutes.post('/members/:id/publish', async (c) => {
     .set({ published, updatedAt: nextUpdatedAt(member.updatedAt) })
     .where(eq(schema.members.id, id))
   return c.redirect(`/admin/members?saved=${savedParam(published)}#member-row-${id}`, 303)
-})
-
-/*
-  上下に1つ動かす。並び順は 10 刻みで振り直す（同じ値が並んで「動かしたのに順番が変わらない」
-  を起こさない）。数が変わる行だけを書く
-*/
-memberRoutes.post('/members/:id/move', async (c) => {
-  const id = parseId(c.req.param('id'))
-  if (!id) return c.notFound()
-  const database = db(c)
-  const rows = await database.query.members.findMany({
-    orderBy: [asc(schema.members.sortOrder), asc(schema.members.id)],
-    columns: { id: true, sortOrder: true, updatedAt: true },
-  })
-  const index = rows.findIndex((row) => row.id === id)
-  const moving = rows[index]
-  if (!moving) return c.notFound()
-  const dir = str((await c.req.formData()).get('dir'))
-  if (dir !== 'up' && dir !== 'down') return c.text('動かす向きが分かりません', 400)
-  const swap = dir === 'up' ? index - 1 : index + 1
-  const other = rows[swap]
-  if (other) {
-    const order = rows.slice()
-    order[index] = other
-    order[swap] = moving
-    const writes = order.flatMap((row, position) => {
-      const sortOrder = (position + 1) * 10
-      return row.sortOrder === sortOrder
-        ? []
-        : [
-            database
-              .update(schema.members)
-              .set({ sortOrder, updatedAt: nextUpdatedAt(row.updatedAt) })
-              .where(eq(schema.members.id, row.id)),
-          ]
-    })
-    const [first, ...rest] = writes
-    if (first) await database.batch([first, ...rest])
-  }
-  return c.redirect(`/admin/members#member-row-${id}`, 303)
 })
 
 export function readMemberForm(form: FormData, existing?: schema.Member) {
@@ -941,7 +875,7 @@ memberRoutes.get('/members/:id/delete', async (c) => {
           {member.avatarUrl ? (
             <>
               <br />
-              画像の控えは90日間残り、概要の「外した画像」から保存し直せます。
+              画像の控えは90日間残り、サイト設定の「画像と容量」から保存し直せます。
             </>
           ) : null}
           <br />

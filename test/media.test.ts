@@ -431,12 +431,12 @@ describe('全体の容量', () => {
       metadata: { contentType: 'image/png' },
     })
     const signed = await signIn()
-    const html = await (await signed('/admin')).text()
-    expect(html).toContain('画像と動画の容量')
+    const html = await (await signed('/admin/media')).text()
+    expect(html).toContain('<h2 id="usage-title">容量</h2>')
     expect(html).toContain('<strong>0.3MB</strong> / 300.0MB')
   })
 
-  it('概要に使っている容量と、数えない控えを出す', async () => {
+  it('「画像と容量」に使っている容量と、数えない控えを出す', async () => {
     await env.MEDIA.put('items/a-dddd4444.png', 'x', {
       metadata: { contentType: 'image/png', size: 120_000_000 },
     })
@@ -447,7 +447,7 @@ describe('全体の容量', () => {
       metadata: { contentType: 'image/png', size: 7_500_000 },
     })
     const signed = await signIn()
-    const html = await (await signed('/admin')).text()
+    const html = await (await signed('/admin/media')).text()
     expect(html).toContain('<strong>123.0MB</strong> / 300.0MB（41%）')
     expect(html).toContain('外した画像の控えが 7.5MB')
     expect(html).not.toContain('残りわずか')
@@ -567,15 +567,16 @@ describe('外した画像の控え', () => {
     expect(await archived()).toEqual([`archive/items/${name}`])
 
     const list = await (await signed('/admin/media')).text()
-    expect(list).toContain('<h1>外した画像</h1>')
+    expect(list).toContain('<h1>画像と容量</h1>')
+    expect(list).toContain('<h2 id="usage-archive-title">外した画像</h2>')
     expect(list).toContain(`<strong>${name}</strong>`)
     expect(list).toContain('作品の画像')
     expect(list).toContain(`src="/admin/media/file/items/${name}"`)
     expect(list).toContain(`href="/admin/media/file/items/${name}?download=1"`)
     expect(list).toMatch(/\d{4}-\d{2}-\d{2} に外した/)
     expect(list).toMatch(/\d{4}-\d{2}-\d{2} に消える/)
-    // 概要と削除の確認から辿れる
-    expect(await (await signed('/admin')).text()).toContain('href="/admin/media"')
+    // サイト設定の足元と削除の確認から辿れる
+    expect(await (await signed('/admin/site')).text()).toContain('href="/admin/media"')
     expect(await (await signed(`/admin/items/${item?.id}/delete`)).text()).not.toContain(
       '復元用コピー',
     )
@@ -646,7 +647,7 @@ describe('外した音楽の札の残り', () => {
     }
   })
 
-  it('残りがあれば概要に節が出て、押すと設定を消し、ジャケットを控えへ移す（ほかには触らない）', async () => {
+  it('残りがあれば「画像と容量」に節が出て、押すと設定を消し、ジャケットを控えへ移す（ほかには触らない）', async () => {
     const others = await settingKeys()
     await env.DB.prepare(
       "INSERT INTO settings (key, value) VALUES ('site.musicUrl', 'https://music.apple.com/jp/album/x/1?i=2'), ('site.musicTitle', 'High on Life'), ('site.musicArt', ?)",
@@ -658,14 +659,14 @@ describe('外した音楽の札の残り', () => {
       metadata: { contentType: 'image/png' },
     })
     const signed = await signIn()
-    const before = await (await signed('/admin')).text()
-    expect(before).toContain('<h2 id="dashboard-music-title">外した音楽の札を片付ける</h2>')
-    expect(before).toContain('音楽の札は外しましたが、その設定と、ジャケット 1 枚が残っています。')
+    const before = await (await signed('/admin/media')).text()
+    expect(before).toContain('<h2 id="usage-music-title">外した音楽の札を片付ける</h2>')
+    expect(before).toContain('その設定と、ジャケット 1 枚が残っています。')
     expect(before).toContain('<form method="post" action="/admin/media/music">')
 
     const cleared = await signed('/admin/media/music', { method: 'POST', body: form({}) })
     expect(cleared.status).toBe(303)
-    expect(cleared.headers.get('location')).toBe('/admin?music=1')
+    expect(cleared.headers.get('location')).toBe('/admin/media?music=1')
     // D1 → 控え → 原本の順。設定はほかの行を残し、ジャケットは控えにだけ残る
     expect(await settingKeys()).toEqual(others)
     expect(await env.MEDIA.get(JACKET)).toBeNull()
@@ -677,33 +678,31 @@ describe('外した音楽の札の残り', () => {
     expect(copy.metadata?.originalKey).toBe(JACKET)
     expect(await env.MEDIA.get('items/live-0123abcd.png')).not.toBeNull()
 
-    const after = await (await signed('/admin?music=1')).text()
+    const after = await (await signed('/admin/media?music=1')).text()
     expect(after).toContain(
       '外した音楽の札を片付けました。ジャケット 1 枚は外した画像の控えへ移しました（90日で消えます）',
     )
-    expect(after).not.toContain('dashboard-music-title')
-    expect(await (await signed('/admin')).text()).not.toContain('dashboard-music-title')
+    expect(after).not.toContain('usage-music-title')
+    expect(await (await signed('/admin/media')).text()).not.toContain('usage-music-title')
     // 控えは「外した画像」に、置き場の名前で出る
     expect(await (await signed('/admin/media')).text()).toContain('音楽のジャケット')
   })
 
   it('設定の行だけ・ジャケットだけでも、残っている方を言う。無ければ節を出さない', async () => {
     const signed = await signIn()
-    expect(await (await signed('/admin')).text()).not.toContain('dashboard-music-title')
+    expect(await (await signed('/admin/media')).text()).not.toContain('usage-music-title')
 
     await env.MEDIA.put(JACKET, png(), { metadata: { contentType: 'image/png' } })
-    expect(await (await signed('/admin')).text()).toContain(
-      '音楽の札は外しましたが、ジャケット 1 枚が残っています。',
-    )
+    expect(await (await signed('/admin/media')).text()).toContain('ジャケット 1 枚が残っています。')
     await env.MEDIA.delete(JACKET)
 
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('site.musicUrl', 'x')").run()
-    expect(await (await signed('/admin')).text()).toContain(
-      '音楽の札は外しましたが、その設定が残っています。',
-    )
+    expect(await (await signed('/admin/media')).text()).toContain('その設定が残っています。')
     const cleared = await signed('/admin/media/music', { method: 'POST', body: form({}) })
-    expect(cleared.headers.get('location')).toBe('/admin?music=0')
-    expect(await (await signed('/admin?music=0')).text()).toContain('外した音楽の札を片付けました')
+    expect(cleared.headers.get('location')).toBe('/admin/media?music=0')
+    expect(await (await signed('/admin/media?music=0')).text()).toContain(
+      '外した音楽の札を片付けました',
+    )
   })
 
   it('ログインしていなければ片付けられない', async () => {

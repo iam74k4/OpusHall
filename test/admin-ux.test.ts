@@ -13,7 +13,7 @@ const details = (html: string, title: string) =>
 describe('管理フォームの入力とプレビュー導線', () => {
   it('共通ナビを飛ばし、管理内容へキーボードのフォーカスを移せる入口を先頭に置く', async () => {
     const signed = await signIn()
-    for (const path of ['/admin', '/admin/members/new', '/admin/site']) {
+    for (const path of ['/admin/items', '/admin/members/new', '/admin/site']) {
       const response = await signed(path)
       expect(response.status).toBe(200)
       const html = await response.text()
@@ -56,7 +56,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
           expect(input).toContain(`inputmode="${mode}"`)
         }
       }
-      expect(html).toContain('保存前にプレビューで')
+      expect(html).toContain('保存前にプレビュー')
       expect(html).toContain(
         `formaction="/admin/preview/${firstField === 'name' ? 'members' : 'items'}"`,
       )
@@ -66,7 +66,12 @@ describe('管理フォームの入力とプレビュー導線', () => {
     }
   })
 
-  it('下書きにも保存済みプレビューを出し、公開中の項目には公開ページを別のリンクとして出す', async () => {
+  /*
+    見る手は1つにする。一覧の行は、公開中なら公開ページ、下書きなら保存済みのプレビュー（2つ並べると、
+    公開中の行では同じものが2回開いた）。編集画面は公開ページだけ——保存済みの内容は、開いた直後の
+    横の完成形と「保存前にプレビュー」が同じものを描く
+  */
+  it('一覧の「見る」は、公開中は公開ページ・下書きは保存済みのプレビュー。編集画面は保存前プレビュー', async () => {
     const member = await seedMember({ published: 0, slug: 'draft-member' })
     const item = await seedItem({ published: 0, slug: 'draft-app' })
     const publicMember = await seedMember({ name: '公開メンバー', slug: 'public-member' })
@@ -79,49 +84,33 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const list = await signed(`/admin/${kind}`)
       expect(list.status).toBe(200)
       const html = await list.text()
-      expect(html).toContain(`href="/admin/preview/${kind}/${draft.id}"`)
-      expect(html).toContain(`href="/admin/preview/${kind}/${published.id}"`)
+      // 下書きの行: 同じダイアログで開く保存済みのプレビュー（JavaScript が無ければ別タブ）
+      expect(html).toContain(
+        `href="/admin/preview/${kind}/${draft.id}" data-saved-preview="" target="_blank" rel="noreferrer"`,
+      )
+      expect(html).not.toContain(`href="/admin/preview/${kind}/${published.id}"`)
       expect(html).toContain(`href="${publicHref}"`)
       expect(html).not.toContain(
         `href="${kind === 'members' ? '/members/draft-member' : '/apps/item/draft-app'}"`,
       )
-      const edit = await signed(`/admin/${kind}/${draft.id}/edit`)
-      expect(edit.status).toBe(200)
-      const formHtml = await edit.text()
-      expect(formHtml).toContain(`href="/admin/preview/${kind}/${draft.id}"`)
-      expect(formHtml).toContain('保存済み内容をプレビュー')
-      expect(formHtml).toContain(`formaction="/admin/preview/${kind}/${draft.id}"`)
-      expect(formHtml).toContain('保存前にプレビューで')
+      for (const [row, live] of [
+        [draft, false],
+        [published, true],
+      ] as const) {
+        const formHtml = await (await signed(`/admin/${kind}/${row.id}/edit`)).text()
+        expect(formHtml).toContain(`formaction="/admin/preview/${kind}/${row.id}"`)
+        expect(formHtml).not.toContain('保存済み内容をプレビュー')
+        expect(formHtml.includes('公開ページを見る ↗')).toBe(live)
+      }
     }
-  })
-
-  /*
-    同じ「保存済みの内容を見る」手が、作品はダイアログ（矢印なし）、メンバーとブロックは別タブ（↗）で、
-    文言も「保存済み内容を…」「保存済みを…」の2通りだった。どこでも同じ名前で、同じダイアログに開く
-    （admin-behavior.ts が a[data-saved-preview] を拾う。JavaScript が無ければ別タブ）
-  */
-  it('保存済みのプレビューは、作品・メンバー・ブロックのどこでも同じ名前・同じ開き方', async () => {
-    const member = await seedMember()
-    await seedMember({ slug: 'second', name: '星野', sortOrder: 20 })
-    const item = await seedItem()
+    // ブロックの編集画面も同じ（保存前プレビューの1つ）
     const [block] = await db()
       .insert(schema.blocks)
       .values({ type: 'note', title: 'メモ', body: '本文', published: 1 })
       .returning()
-    const signed = await signIn()
-    for (const [list, kind, id] of [
-      ['/admin/items', 'items', item.id],
-      ['/admin/members', 'members', member.id],
-      ['/admin/blocks', 'blocks', block?.id],
-    ] as const) {
-      const href = `href="/admin/preview/${kind}/${id}" data-saved-preview=""`
-      expect(await (await signed(list)).text(), list).toContain(href)
-      const edit = await (await signed(`/admin/${kind}/${id}/edit`)).text()
-      expect(edit, kind).toMatch(
-        new RegExp(`${href} target="_blank" rel="noreferrer">\\s*保存済み内容をプレビュー\\s*</a>`),
-      )
-      expect(edit, kind).not.toContain('保存済みをプレビュー')
-    }
+    const blockForm = await (await signed(`/admin/blocks/${block?.id}/edit`)).text()
+    expect(blockForm).toContain(`formaction="/admin/preview/blocks/${block?.id}"`)
+    expect(blockForm).not.toContain('data-saved-preview=""')
   })
 
   /*
@@ -136,7 +125,10 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const html = await response.text()
       expect(html, path).toContain('<aside class="admin-nav">')
       expect(html, path).toContain('<h1>ページが見つかりません</h1>')
-      expect(html, path).toContain('href="/admin"')
+      // 戻る手は作品の一覧（管理画面の入口。概要の画面は無い）
+      expect(html, path).toMatch(
+        /<a class="btn btn--primary" href="\/admin\/items">\s*作品の一覧へ/,
+      )
       expect(html.match(/<h1\b/g), path).toHaveLength(1)
       // 目次のどの行にも「いまのページ」の印を付けない
       expect(html, path).not.toContain('aria-current="page"')
@@ -211,7 +203,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
     }
   })
 
-  it('サイト設定には保存前プレビューと、保存せず確認する説明がある', async () => {
+  it('サイト設定には保存前プレビューがあり、確かめる画面を頭で選べる', async () => {
     const signed = await signIn()
     for (const name of ['site']) {
       const response = await signed(`/admin/${name}`)
@@ -221,8 +213,6 @@ describe('管理フォームの入力とプレビュー導線', () => {
       expect(html).toContain(`formaction="/admin/preview/${name}"`)
       expect(html).toContain('formtarget="_blank"')
       expect(html).toContain('formnovalidate')
-      expect(html).toContain('プレビューは保存されません')
-      expect(html).toContain('保存すると公開中のサイトに反映')
       expect(html).toContain('name="previewScreen"')
       for (const screen of ['hero', 'projects', 'contact', 'all']) {
         expect(html).toContain(`value="${screen}"`)

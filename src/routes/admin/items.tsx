@@ -11,7 +11,6 @@ import {
   ITEM_STATUSES,
   type ItemDocumentKey,
   type ItemKind,
-  isItemKind,
   isItemStatus,
   KIND_LABEL,
   readKind,
@@ -50,7 +49,7 @@ import {
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { itemDocumentHref, itemHref, Shot, StatusPill } from '../../ui/components'
-import { ExternalIcon, PencilIcon, TrashIcon } from '../../ui/icons'
+import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
@@ -92,99 +91,57 @@ export const itemRoutes = new Hono<AppEnv>()
 
 /*
   管理画面の呼び名は公開ページにそろえる（src/domain.ts の ITEM_KINDS。
-  「個人開発 / 業務」）。公開ページでは1つの一覧（Projects）だが、入力欄の一部は区分
-  ごとに違う（個人開発はプラットフォーム、業務は業界）ので、タブは区分ごと。本文の
-  テンプレート（STORY_SECTIONS）と実績値は、どちらの区分も同じ欄。
+  「個人開発 / 業務」）。公開ページでは1つの一覧（Projects）なので、ここも区分で分けない
+  1つの一覧——区分は行の札で言う。入力欄の一部だけが区分ごとに違う（個人開発はプラット
+  フォーム、業務は業界）ので、区分は追加と編集のフォームの中で選ぶ。
 */
-// 一覧の見方。query の type が区分ならその区分だけ、無ければ全部（公開ページと同じ混ぜた並び）
-const viewOf = (value: string | null | undefined): ItemKind | null =>
-  value && isItemKind(value) ? value : null
-const listHref = (view: ItemKind | null) => (view ? `/admin/items?type=${view}` : '/admin/items')
-
 itemRoutes.get('/items', async (c) => {
-  const view = viewOf(c.req.query('type'))
   /*
     並びは公開ページと同じ（年の新しい順 → 並び順 → 作った順。queries.ts の
     itemOrder）。並び順だけで並べていたころは、ここで先頭に見えている作品が
     公開ページでは年に負けて後ろにいて、公開の並びをどこでも確かめられなかった。
 
-    初めに開くのは全部を混ぜた並び（公開ページの Projects と同じ順）。区分のタブしか
-    無かったころは、個人開発と業務が混ざった公開の並びを管理画面のどこでも見られず、
-    並び順は1件ずつ編集を開いて数字を打つしかなかった。同じ年の中の入れ替え（↑↓）は
-    この全部の並びでだけ出す——区分で絞ると、隣の行が公開ページの隣とは限らない
+    同じ年の中の順は、編集画面の「並び順」の数で決める（一覧の ↑↓ は外した——同じ数を
+    2か所から変えられ、行ごとに押し手が2つ増えていた）
   */
   const rows = await db(c).query.items.findMany({
-    where: view ? eq(schema.items.type, view) : undefined,
     orderBy: itemOrder,
     with: { member: true, platform: true, shots: { orderBy: shotOrder, limit: 1 } },
   })
-  const blocked = c.req.query('move') === 'blocked'
+  const live = rows.filter((row) => row.published === 1).length
+  // 担当が2人以上に分かれているか（1人のサイトでは、どの行も同じ名前が並ぶだけ）
+  const shared = new Set(rows.map((row) => row.memberId)).size > 1
 
   return c.html(
     <AdminLayout title="作品" active="items" account={c.get('account')} flash={flashFor(c)}>
       <div class="admin-head">
         <div class="admin-head__title">
           <h1>作品</h1>
-          <div class="tabs">
-            <a href="/admin/items" aria-current={view === null ? 'page' : undefined}>
-              すべて
-            </a>
-            {ITEM_KINDS.map((kind) => (
-              <a
-                key={kind.key}
-                href={`/admin/items?type=${kind.key}`}
-                aria-current={view === kind.key ? 'page' : undefined}
-              >
-                {kind.label}
-              </a>
-            ))}
-          </div>
+          <span class="crumbs">
+            公開 {live} 件 · 下書き {rows.length - live} 件
+          </span>
         </div>
-        {/* 押す手の言葉は日本語（CLAUDE.md「文言」。空の一覧の「＋ 最初の作品を追加」と同じ言い方） */}
-        {view ? (
-          <a class="btn btn--primary" href={`/admin/items/new?type=${view}`}>
-            ＋ 作品を追加
-          </a>
-        ) : (
-          <div class="admin-head__actions">
-            {ITEM_KINDS.map((kind, index) => (
-              <a
-                key={kind.key}
-                class={index === 0 ? 'btn btn--primary' : 'btn btn--ghost'}
-                href={`/admin/items/new?type=${kind.key}`}
-              >
-                ＋ {kind.label}を追加
-              </a>
-            ))}
-          </div>
-        )}
+        {/* 押す手の言葉は日本語（CLAUDE.md「文言」）。区分はフォームの中で選ぶ */}
+        <a class="btn btn--primary" href="/admin/items/new">
+          ＋ 作品を追加
+        </a>
       </div>
-      {blocked ? (
-        <p class="banner banner--error">
-          年の違う作品とは入れ替えられません（一覧は年の新しい順が先）。年を変えるには編集を開きます
-        </p>
-      ) : null}
 
-      {/*
-        公開ページでは区分を混ぜた1つの一覧。並びの規則を1文で言っておく
-      */}
       <p class="form-note">
-        {view
-          ? `公開ページでは${ITEM_KINDS.map((kind) => kind.label).join('と')}を1つの一覧に混ぜて並べます。並びを見る・入れ替えるのは「すべて」のタブで。`
-          : '公開ページと同じ並びです（年の新しい順 → 並び順 → 作った順）。同じ年の中は ↑↓ で入れ替えられます。'}{' '}
-        {view === 'work' ? null : <a href="/admin/platforms">プラットフォームの選択肢を直す →</a>}
+        公開ページと同じ並びです（年の新しい順 → 並び順）。{' '}
+        <a href="/admin/platforms">プラットフォームの選択肢を直す →</a>
       </p>
 
       {rows.length === 0 ? (
         <div class="empty-state">
-          <p>{view ? `${KIND_LABEL[view]} はまだありません` : '作品はまだありません'}</p>
-          <a class="btn btn--primary" href={`/admin/items/new?type=${view ?? ITEM_KINDS[0].key}`}>
+          <p>作品はまだありません</p>
+          <a class="btn btn--primary" href="/admin/items/new">
             ＋ 最初の作品を追加
           </a>
         </div>
       ) : (
         <ul class="rows">
-          {rows.map((item, index) => {
+          {rows.map((item) => {
             /*
               見本はアイコンを先に（作品の印。画像を持つ作品と持たない作品で、行ごとに見本の種類が
               変わらない）。アイコンが無ければ絵——動画は <img> に描けないので、ほかの画像の先頭が
@@ -193,28 +150,8 @@ itemRoutes.get('/items', async (c) => {
             const thumb = item.iconUrl
               ? null
               : (item.imageUrl ?? item.shots.find((shot) => !isVideoUrl(shot.url))?.url)
-            // 入れ替えられるのは、同じ年（year_from）の隣だけ
-            const sameYear = (other: (typeof rows)[number] | undefined) =>
-              other !== undefined && other.yearFrom === item.yearFrom
             return (
               <li class="row row--project" key={item.id} id={`item-row-${item.id}`}>
-                {view === null ? (
-                  <span class="row__move">
-                    {(['up', 'down'] as const).map((dir) => (
-                      <form method="post" action={`/admin/items/${item.id}/move`} key={dir}>
-                        <input type="hidden" name="dir" value={dir} />
-                        <button
-                          class="move-btn"
-                          type="submit"
-                          disabled={!sameYear(rows[dir === 'up' ? index - 1 : index + 1])}
-                          aria-label={`${item.title} を${dir === 'up' ? '前へ' : '後ろへ'}`}
-                        >
-                          {dir === 'up' ? '↑' : '↓'}
-                        </button>
-                      </form>
-                    ))}
-                  </span>
-                ) : null}
                 {item.iconUrl ? (
                   <img
                     class="row__thumb row__thumb--icon"
@@ -241,36 +178,28 @@ itemRoutes.get('/items', async (c) => {
                   <span class="row__thumb row__thumb--empty" aria-hidden="true" />
                 )}
                 <span class="row__main">
-                  {/* 名前を押すと編集へ（右端の「編集」と同じ行き先。押す的を広くする） */}
+                  {/* 名前を押すと編集へ */}
                   <a class="row__title" href={`/admin/items/${item.id}/edit`}>
                     {item.title}
                   </a>
                   {/*
-                  恒久リンクをここに出す。貼るための URL なので、探しに行かずに
-                  読めるところに置く。slug の無い行（列より前からある作品）も、
-                  黙っていると気づけないので名指しで出す
-                */}
-                  <span class="row__sub">
-                    {item.member?.name ?? '担当なし'} ·{' '}
-                    {itemHref(item) ?? '恒久リンクなし（保存すると付く）'}
-                  </span>
+                    2行目は、言わないと気づけないことだけ——担当は2人以上で分かれているとき、
+                    恒久リンクは無いとき（列より前からある作品。URL そのものは編集画面に出る）
+                  */}
+                  {shared && item.member ? <span class="row__sub">{item.member.name}</span> : null}
+                  {itemHref(item) ? null : (
+                    <span class="row__sub">恒久リンクなし（保存すると付く）</span>
+                  )}
                 </span>
-                {view === null ? <span class="row__col">{KIND_LABEL[item.type]}</span> : null}
+                <span class="row__col">{KIND_LABEL[item.type]}</span>
                 <span class="row__col">{item.platform?.label ?? item.category}</span>
                 <span class="row__col">{item.year}</span>
                 <StatusPill published={item.published} />
                 <span class="row__actions">
-                  <a
-                    class="icon-btn"
-                    href={`/admin/preview/items/${item.id}`}
-                    data-saved-preview=""
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${item.title} の保存済み内容をプレビュー`}
-                  >
-                    <ExternalIcon />
-                    <span class="icon-btn__text">プレビュー</span>
-                  </a>
+                  {/*
+                    見る手は1つ——公開中は公開ページ、下書きは保存済みのプレビュー（2つ並べると、
+                    公開中の行では同じものが2回開いた）。編集は題のリンク、削除は編集画面の足元
+                  */}
                   {item.published && itemHref(item) ? (
                     <a
                       class="icon-btn"
@@ -282,7 +211,19 @@ itemRoutes.get('/items', async (c) => {
                       <ExternalIcon />
                       <span class="icon-btn__text">公開ページ</span>
                     </a>
-                  ) : null}
+                  ) : (
+                    <a
+                      class="icon-btn"
+                      href={`/admin/preview/items/${item.id}`}
+                      data-saved-preview=""
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${item.title} の保存済み内容をプレビュー`}
+                    >
+                      <ExternalIcon />
+                      <span class="icon-btn__text">プレビュー</span>
+                    </a>
+                  )}
                   {/*
                     公開と下書きを、編集フォームを開かずに切り替える（ページ構成の一覧と同じ手）。
                     公開にするほうは編集フォームと同じ関門を通る（止めたらその作品の編集画面へ）
@@ -293,7 +234,6 @@ itemRoutes.get('/items', async (c) => {
                     action={`/admin/items/${item.id}/publish`}
                   >
                     <input type="hidden" name="published" value={item.published ? '' : '1'} />
-                    <input type="hidden" name="view" value={view ?? ''} />
                     <button
                       class="icon-btn icon-btn--wide"
                       type="submit"
@@ -302,22 +242,6 @@ itemRoutes.get('/items', async (c) => {
                       {item.published ? '下書きにする' : '公開する'}
                     </button>
                   </form>
-                  <a
-                    class="icon-btn"
-                    href={`/admin/items/${item.id}/edit`}
-                    aria-label={`${item.title} を編集`}
-                  >
-                    <PencilIcon />
-                    <span class="icon-btn__text">編集</span>
-                  </a>
-                  <a
-                    class="icon-btn icon-btn--danger"
-                    href={`/admin/items/${item.id}/delete`}
-                    aria-label={`${item.title} を削除`}
-                  >
-                    <TrashIcon />
-                    <span class="icon-btn__text">削除</span>
-                  </a>
                 </span>
               </li>
             )
@@ -351,12 +275,8 @@ itemRoutes.post('/items/:id/publish', async (c) => {
     .update(schema.items)
     .set({ published, updatedAt: nextUpdatedAt(item.updatedAt) })
     .where(eq(schema.items.id, id))
-  const view = viewOf(str(form.get('view')))
   // 押した行へ戻す
-  return c.redirect(
-    `${listHref(view)}${view ? '&' : '?'}saved=${savedParam(published)}#item-row-${id}`,
-    303,
-  )
+  return c.redirect(`/admin/items?saved=${savedParam(published)}#item-row-${id}`, 303)
 })
 
 // 保存済みの作品が、いま公開の関門を通るか（一覧の「公開する」と、止めたあとの編集画面が読む）
@@ -369,54 +289,6 @@ const itemPublishBlock = (item: schema.Item & { shots: schema.ItemShot[] }) =>
     hasImage: item.imageUrl !== null,
     shots: item.shots.map((shot, index) => ({ alt: shot.alt, name: `${index + 1} 枚目` })),
   })
-
-/*
-  同じ年の中で、上下に1つ動かす。並びは年（year_from）が先に効くので、入れ替えられるのは
-  同じ年の隣だけ（年の違う行とは入れ替えず、そう知らせる）。その年の並び順を 10 刻みで
-  振り直す——同じ値が並んで「動かしたのに順番が変わらない」ことが起きない。ほかの年の
-  作品の数は変えない（並びは年が先なので、年をまたいだ数の大小は効かない）
-*/
-itemRoutes.post('/items/:id/move', async (c) => {
-  const id = parseId(c.req.param('id'))
-  if (!id) return c.notFound()
-  const database = db(c)
-  const rows = await database.query.items.findMany({
-    orderBy: itemOrder,
-    columns: { id: true, yearFrom: true, sortOrder: true, updatedAt: true },
-  })
-  const index = rows.findIndex((row) => row.id === id)
-  const moving = rows[index]
-  if (!moving) return c.notFound()
-  const dir = str((await c.req.formData()).get('dir'))
-  // 'up' 以外を全部「下へ」にすると、打ち間違いの POST でも並びが変わる
-  if (dir !== 'up' && dir !== 'down') return c.text('動かす向きが分かりません', 400)
-  const target = rows[dir === 'up' ? index - 1 : index + 1]
-  if (!target || target.yearFrom !== moving.yearFrom) {
-    return c.redirect(`/admin/items?move=blocked#item-row-${id}`, 303)
-  }
-  const year = rows.filter((row) => row.yearFrom === moving.yearFrom)
-  const at = year.findIndex((row) => row.id === id)
-  const swap = dir === 'up' ? at - 1 : at + 1
-  const order = year.slice()
-  order[at] = target
-  order[swap] = moving
-  // 数が変わる行だけを書く（変わらない行の更新時刻を動かさない）
-  const writes = order.flatMap((row, position) => {
-    const sortOrder = (position + 1) * 10
-    return row.sortOrder === sortOrder
-      ? []
-      : [
-          database
-            .update(schema.items)
-            .set({ sortOrder, updatedAt: nextUpdatedAt(row.updatedAt) })
-            .where(eq(schema.items.id, row.id)),
-        ]
-  })
-  const [first, ...rest] = writes
-  if (first) await database.batch([first, ...rest])
-  // 動かした行へ戻す
-  return c.redirect(`/admin/items#item-row-${id}`, 303)
-})
 
 type ItemFormData = {
   account: string
@@ -874,37 +746,39 @@ const ItemForm = (props: ItemFormData) => {
     >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">
-            作品 / {KIND_LABEL[props.type]} / {item ? '編集' : '追加'}
-          </span>
+          <a class="crumbs" href={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}>
+            ← 作品
+          </a>
           <h1>{item ? item.title : '新しい作品'}</h1>
         </div>
-        {item ? (
-          <div class="admin-head__actions">
-            <a
-              class="btn btn--ghost"
-              href={`/admin/preview/items/${item.id}`}
-              data-saved-preview=""
-              target="_blank"
-              rel="noreferrer"
-            >
-              保存済み内容をプレビュー
-            </a>
-            {item.published && itemHref(item) ? (
-              <a
-                class="btn btn--ghost"
-                href={itemHref(item) ?? ''}
-                target="_blank"
-                rel="noreferrer"
-              >
-                公開ページを見る ↗
-              </a>
-            ) : null}
-          </div>
+        {/*
+          見る手は公開ページだけ。保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
+          同じものを描くので、押し手を別に持たない
+        */}
+        {item?.published && itemHref(item) ? (
+          <a class="btn btn--ghost" href={itemHref(item) ?? ''} target="_blank" rel="noreferrer">
+            公開ページを見る ↗
+          </a>
         ) : null}
       </div>
       {props.publishBlocked ? <p class="banner banner--error">{PUBLISH_BLOCKED}</p> : null}
-      <p class="form-note">入力中の内容と選んだ画像は、保存前にプレビューで確認できます。</p>
+      {/*
+        区分は追加のときにここで選ぶ（欄の一部が区分で変わるので、選ぶと欄ごと描き直す）。
+        編集では下の「詳細設定」で変えられる
+      */}
+      {item ? null : (
+        <nav class="tabs" aria-label="区分">
+          {ITEM_KINDS.map((kind) => (
+            <a
+              key={kind.key}
+              href={`/admin/items/new?type=${kind.key}`}
+              aria-current={props.type === kind.key ? 'page' : undefined}
+            >
+              {kind.label}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {/* 画像を受け取るので multipart。アバターのフォーム（MemberForm）と同じ */}
       <form
@@ -913,7 +787,6 @@ const ItemForm = (props: ItemFormData) => {
         enctype="multipart/form-data"
         class="form"
       >
-        {/* 区分は、追加ではタブが決める。編集では下の「詳細設定」で変えられる */}
         {item ? null : <input type="hidden" name="type" value={props.type} />}
         <FormKey value={props.formKey} />
         <FormVersion value={props.version ?? item?.updatedAt ?? 'new'} />
@@ -1780,7 +1653,7 @@ async function placeImages(
 
   1本ずつ await すると、途中で落ちたときに半分だけ書かれる——子の総入れ替えは
   DELETE が先なので、INSERT が落ちると前のタグとリンクだけが消える（束縛変数の
-  上限でタグの INSERT が落ちて、実際にそうなった）。構成の並べ替え（queries.ts の
+  上限でタグの INSERT が落ちて、実際にそうなった）。構成の並びの振り直し（queries.ts の
   reorderBlocks）が batch なのと同じ理由。
 
   新しく作るときは親の id がまだ無い。そこで子の行は親を slug で引く
@@ -2261,7 +2134,7 @@ itemRoutes.get('/items/:id/delete', async (c) => {
           {images ? (
             <>
               <br />
-              画像の控えは90日間残り、概要の「外した画像」から保存し直せます。
+              画像の控えは90日間残り、サイト設定の「画像と容量」から保存し直せます。
             </>
           ) : null}
           <br />

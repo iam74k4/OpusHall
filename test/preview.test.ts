@@ -269,15 +269,13 @@ describe('保存前のサイト設定・見た目', () => {
     },
   )
 
-  it('サイト設定にProfile / Teamと表示人数の説明を出す', async () => {
+  it('サイト設定の確かめる画面に Profile / Team を選べる', async () => {
     const fetch = await signIn()
     for (const path of ['/admin/site']) {
       const response = await fetch(path)
       expect(response.status).toBe(200)
       const html = await response.text()
       expect(html).toContain('<option value="team">Profile / Team</option>')
-      expect(html).toContain('公開中のメンバーが1人ならプロフィール、複数ならメンバー一覧です')
-      expect(html).toContain('画面の選択は設定として保存されません')
     }
   })
 

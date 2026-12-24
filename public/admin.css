@@ -215,10 +215,18 @@
   flex: 1 1 auto;
 }
 
-/* 「Projects / 個人開発 / 編集」。和文が入るので本文の書体 */
+/* 見出しの上の小さな1行（件数、または「← 作品」のような戻る手）。和文が入るので本文の書体 */
 .crumbs {
   font-size: var(--fs-meta);
   color: var(--ink-weak);
+}
+
+/* 戻る手のときは押す的を持つ（列の幅いっぱいに伸ばさない） */
+a.crumbs {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--tap);
 }
 
 .tabs {
@@ -229,7 +237,7 @@
 .tabs a {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: var(--tap);
   padding: var(--sp-1) var(--sp-4);
   color: var(--ink-weak);
   font-size: var(--fs-sm);
@@ -317,7 +325,7 @@
   border: 1px solid var(--line);
 }
 
-/* 動かした・直した行。戻ってきたときに、どれを触ったかが分かるように */
+/* 切り替えた・直した行。戻ってきたときに、どれを触ったかが分かるように */
 .row:target {
   border-color: var(--accent);
 }
@@ -497,63 +505,48 @@
   font-size: var(--fs-sm);
 }
 
-/* --- 概要。未登録・下書き・既定を文字で区別し、公開の必須条件と混同させない --- */
-
-.dashboard-preview,
-.dashboard-next {
+/*
+  サイト設定の足元の入口（ページ構成・画像と容量）。たまにしか開かない画面なので目次に並べず、
+  ここから入る。押す的は --tap
+*/
+.more-links {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  padding: var(--sp-5);
-  border: 1px solid var(--line-strong);
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
 }
 
-.dashboard-preview h2,
-.dashboard-next h2,
-.dashboard-settings h2 {
+.more-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+}
+
+/* --- 画像と容量（src/routes/admin/media.tsx）。容量と、外した音楽の札の片付け --- */
+
+.usage h2 {
   font-size: var(--fs-md);
   font-weight: 600;
 }
 
-.dashboard-preview p,
-.dashboard-next p,
-.dashboard-settings__head p,
-.dashboard-card p {
+.usage__head p {
   margin-top: var(--sp-2);
   color: var(--ink-weak);
   font-size: var(--fs-sm);
   line-height: 1.7;
 }
 
-.dashboard-preview__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-
-.dashboard-preview__actions .btn {
-  flex: 1 1 auto;
-}
-
-.dashboard-next {
-  border-color: var(--line-strong);
-}
-
-.dashboard-next__label {
-  display: block;
-  margin-bottom: var(--sp-2);
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-.dashboard-settings {
+.usage {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
 }
 
-/* 画像と動画の容量（概要。AdminDashboard の容量の節）。数字は桁をそろえる */
-.dashboard-storage__usage {
+/* 画像と動画の容量。数字は桁をそろえる */
+.usage__figure {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -562,98 +555,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard-storage__usage strong {
+.usage__figure strong {
   font-size: var(--fs-md);
   font-weight: 600;
 }
 
-.dashboard-storage__note {
+.usage__note {
   color: var(--ink-weak);
   font-size: var(--fs-meta);
 }
 
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-4);
-}
-
-.dashboard-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-3);
-  min-width: 0;
-  padding: var(--sp-5);
-  border: 1px solid var(--line);
-  color: var(--ink);
-}
-
-.dashboard-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-2);
-  width: 100%;
-}
-
-.dashboard-card h3 {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.dashboard-card p {
-  margin-top: 0;
-}
-
-.dashboard-state {
+.usage__state {
   display: inline-block;
   padding: 2px var(--sp-2);
   border: 1px solid var(--line-strong);
   color: var(--ink-weak);
   font-size: var(--fs-meta);
-}
-
-.dashboard-counts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-  font-size: var(--fs-meta);
-}
-
-.dashboard-card__status {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-.dashboard-card__action {
-  margin-top: auto;
-  padding-top: var(--sp-2);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-}
-
-.dashboard-projects {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  width: 100%;
-}
-
-.dashboard-projects > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-4);
-}
-
-.dashboard-projects dt {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-
-.dashboard-projects dd {
-  margin: 0;
 }
 
 /* --- フォーム --- */
@@ -726,8 +643,7 @@
   border: 0;
 }
 
-.form-details__summary:focus-visible,
-.dashboard-card:focus-visible {
+.form-details__summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -1034,19 +950,6 @@
   text-wrap: pretty;
 }
 
-/* 概要の「受付状況」（AdminDashboard.tsx）。保存の手は欄の下に並べる */
-.dashboard-availability {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-
-.dashboard-availability__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
-}
-
 /*
   作品のほかの画像の1行（src/routes/admin/items.tsx の ShotFields）。いまある画像は
   見本・代替テキスト・並び順・外す、足す欄はファイルと代替テキストの組。600 未満は
@@ -1332,35 +1235,7 @@
   margin-top: var(--sp-2);
 }
 
-/* --- 構成: 並べ替えと、置けるもののカタログ --- */
-
-.row__move {
-  display: flex;
-  gap: var(--sp-1);
-}
-
-.row__move form {
-  display: contents;
-}
-
-.move-btn {
-  width: var(--tap);
-  min-height: var(--tap);
-  border: 1px solid var(--line-strong);
-  background: var(--bg);
-  color: var(--ink-mid);
-  font-family: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease),
-    scale var(--dur-spring) var(--ease-spring);
-}
-
-.move-btn:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
+/* --- 構成: 置けるもののカタログ --- */
 
 .form-note {
   color: var(--ink-mid);
@@ -1419,33 +1294,6 @@
 /* ============================================================ 600px 以上 */
 
 @media (min-width: 600px) {
-  .admin-nav__links {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  /*
-    設定する場所のカード（サイト設定・Members・Projects・構成の4枚）は 600 以上で2列。
-    900 以上も3列にしない——3列だと最後の1枚だけが次の行に余った
-  */
-  .dashboard-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-next {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .dashboard-next > div {
-    flex: 1;
-  }
-
-  .dashboard-next > .btn {
-    flex-shrink: 0;
-  }
-
-  .dashboard-preview__actions .btn,
   .admin-head__actions .btn {
     flex: 0 0 auto;
   }
@@ -1742,19 +1590,6 @@ html:has(.admin-shell) {
 .icon-btn {
   gap: var(--sp-2);
 }
-.placement-hint {
-  border-left: var(--rule-bold) solid var(--accent);
-  padding: var(--sp-4);
-}
-.placement-hint > span {
-  font-weight: 600;
-  font-size: var(--fs-sm);
-}
-.placement-hint p {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-  margin-top: var(--sp-3);
-}
 .block-illustration {
   display: flex;
   align-items: center;
@@ -1879,65 +1714,10 @@ html:has(.admin-shell) {
   color: var(--ink-weak);
   font-variant-numeric: tabular-nums;
 }
-.dashboard-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.dashboard-metrics dt {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-.dashboard-metrics dd {
-  font-size: var(--fs-display-sm);
-  font-variant-numeric: tabular-nums;
-}
-.dashboard-metrics small {
-  font-size: var(--fs-meta);
-  margin-left: var(--sp-3);
-}
-.dashboard-recent__grid {
-  display: grid;
-  gap: var(--sp-3);
-  margin-top: var(--sp-4);
-}
-.dashboard-recent__item {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  border-bottom: 1px solid var(--line);
-  padding-block: var(--sp-4);
-}
-.dashboard-recent__item img {
-  width: var(--admin-thumb-width);
-  height: var(--admin-thumb-height);
-  object-fit: contain;
-}
-.dashboard-recent__item > span:first-of-type {
-  flex: 1;
-  min-width: 0;
-}
-.dashboard-recent__item strong {
-  display: block;
-  font-size: var(--fs-base);
-}
-.dashboard-recent__item small {
-  display: block;
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
-}
-.dashboard-card {
-  min-height: 0;
-  padding: var(--sp-4);
-  gap: var(--sp-3);
-}
 @media (min-width: 600px) {
   .block-fields__row {
     grid-template-columns: auto repeat(3, minmax(0, 1fr));
     align-items: center;
-  }
-  .dashboard-recent__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--sp-6);
   }
 }
 /* ============================================================ 900px 以上 */
@@ -1998,7 +1778,6 @@ html:has(.admin-shell) {
 /* 量と曲線は公開ページと同じ（app.css の「押す・選ぶ」の列。--press と素の transition） */
 .btn:active,
 .icon-btn:active,
-.move-btn:not(:disabled):active,
 .tabs a:active {
   scale: var(--press);
 }
@@ -2011,8 +1790,7 @@ html:has(.admin-shell) {
   }
 
   /* 線の押し手は線と字を墨に上げる（面は塗らない） */
-  .icon-btn:not(.icon-btn--danger):hover,
-  .move-btn:not(:disabled):hover {
+  .icon-btn:not(.icon-btn--danger):hover {
     border-color: var(--ink);
     color: var(--ink);
   }

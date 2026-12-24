@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { settingsVersion } from '../src/db/edit'
 import { loadSiteSettings, saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { parsePairs } from '../src/lib/format'
@@ -465,8 +464,8 @@ describe('Discord', () => {
 
 /*
   Contact の受付状況（Availability）と相談の流れ（How it works）。どちらもサイト設定で書いた
-  ときだけ出す。受付の状態は選ぶだけで、文は src/site.ts の AVAILABILITY が決める。状態は
-  よく変わるので、概要の「受付状況」から受付状況の4つの欄だけを1回で保存できる
+  ときだけ出す。受付の状態は選ぶだけで、文は src/site.ts の AVAILABILITY が決める。書く口は
+  サイト設定の1つだけ（概要にあった受付状況だけの保存は、概要ごと外した）
 */
 describe('受付状況と相談の流れ', () => {
   it('書いた行だけを、連絡先の表の横（受付状況）と下（相談の流れ）に出す', async () => {
@@ -580,7 +579,12 @@ describe('受付状況と相談の流れ', () => {
     expect(page.match(/data-preview-screen="contact"/g)).toHaveLength(3)
     // 替えるのは管理画面の補助（許可したハッシュの1本）。補助が動かなければ頭の選択で選ぶ
     expect(ADMIN_BEHAVIOR).toContain("document.querySelectorAll('[data-preview-screen]')")
-    expect(page).toContain('欄に触れると、その欄が出る画面に切り替わります')
+    // 画面を自分のことで説明する箱（「表示される場所」）と、公開サイトへの重ねた押し手は置かない
+    expect(page).not.toContain('placement-hint')
+    expect(page).not.toContain('公開中のサイトを見る')
+    // たまにしか開かない画面は、ナビではなく足元から
+    expect(page).toContain('<a href="/admin/blocks">ページ構成 →</a>')
+    expect(page).toContain('<a href="/admin/media">画像と容量 →</a>')
   })
 
   it('組の説明の欄は2行。打った改行は文の継ぎ目に畳んで1組1行で持つ', async () => {
@@ -602,76 +606,15 @@ describe('受付状況と相談の流れ', () => {
     expect(page).toMatch(/<textarea class="input input--area" name="stepText" rows="2"/)
   })
 
-  it('概要の「受付状況」から、受付状況の4つの欄だけを1回で保存できる', async () => {
-    await saveSiteSettings(db(), configured)
-    await touch()
-    const signed = await signIn()
-    const dashboard = await (await signed('/admin')).text()
-    expect(dashboard).toContain('<form method="post" action="/admin/site/availability"')
-    expect(dashboard).toMatch(/<input type="radio" name="availability" value="open" checked=""\/>/)
-    expect(dashboard).toContain(AVAILABILITY.closed.text)
-
-    const response = await signed('/admin/site/availability', {
-      method: 'POST',
-      body: form({
-        availability: 'closed',
-        availabilityReply: '1週間以内',
-        availabilityHours: '',
-        availabilityFormat: 'オンライン',
-      }),
-    })
-    expect(response.status).toBe(303)
-    // 頭の知らせ（保存しました）が見えるよう、節へは飛ばさない（節は概要の2つ目で、頭のすぐ下）
-    expect(response.headers.get('location')).toBe('/admin?availability=saved')
-    // 受付状況の欄だけが変わる（ほかの欄は送っていないが消えない）
-    expect(await loadSiteSettings(db())).toEqual({
-      ...configured,
-      availability: 'closed',
-      availabilityReply: '1週間以内',
-      availabilityHours: '',
-    })
-    // 公開ページの写しの版も上がる（管理画面の書き込み。touchSiteOnWrite）
-    const contact = await okText('/contact')
-    expect(contact).toContain('availability__dot--closed')
-    expect(contact).toContain(AVAILABILITY.closed.text)
-    expect(contact).not.toContain('平日の夜と土日')
-    expect(await (await signed('/admin?availability=saved')).text()).toContain(
-      '受付状況を保存しました',
-    )
-  })
-
-  it('概要で受付状況を変えたあと、開いたままのサイト設定は上書きせず競合を返す', async () => {
-    await saveSiteSettings(db(), configured)
-    const signed = await signIn()
-    const opened = await settingsVersion(db(), 'site.')
-    await signed('/admin/site/availability', {
-      method: 'POST',
-      body: form({ ...emptyAvailability, availability: 'closed' }),
-    })
-    const stale = await signed('/admin/site', {
-      method: 'POST',
-      body: (() => {
-        const body = siteForm(configured)
-        body.set('_version', opened)
-        return body
-      })(),
-    })
-    expect(stale.status).toBe(409)
-    expect((await loadSiteSettings(db())).availability).toBe('closed')
-  })
-
-  it('知らない状態を概要から送ると、サイト設定の画面で欄を示して返し、何も書かない', async () => {
+  it('受付状況だけを書く口は無い（書くのはサイト設定の1か所）', async () => {
     await saveSiteSettings(db(), configured)
     const before = await loadSiteSettings(db())
     const signed = await signIn()
     const response = await signed('/admin/site/availability', {
       method: 'POST',
-      body: form({ ...emptyAvailability, availability: 'busy' }),
+      body: form({ ...emptyAvailability, availability: 'closed' }),
     })
-    expect(response.status).toBe(400)
-    const page = await response.text()
-    expect(page).toContain('受付の状態を選び直してください')
-    expect(page).toContain('action="/admin/site"')
+    expect(response.status).toBe(404)
     expect(await loadSiteSettings(db())).toEqual(before)
   })
 })

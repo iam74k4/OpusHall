@@ -141,28 +141,34 @@ describe('認証', () => {
   2行にしていたころは、どれが名前か分からなかった。一覧の行の名前は編集画面へのリンク
 */
 describe('管理画面の並びと一覧', () => {
-  it('タブは日本語の1行。画面の見出しもタブと同じ名前', async () => {
+  it('タブは日本語の3つ。画面の見出しもタブと同じ名前で、入口は作品の一覧へ送る', async () => {
     await seedMember()
     await seedMember({ slug: 'second', name: '星野' })
     const signed = await signIn()
-    const html = await (await signed('/admin')).text()
+    const html = await (await signed('/admin/items')).text()
     const nav = html.slice(html.indexOf('<nav class="admin-nav__links">'), html.indexOf('</nav>'))
+    // よく開く3つだけ。概要は外し、ページ構成と「画像と容量」はサイト設定の足元から開く
     expect([...nav.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((found) => found[1]?.trim())).toEqual([
-      '概要',
-      'プロフィール',
       '作品',
-      'ページ構成',
+      'プロフィール',
       'サイト設定',
     ])
     expect(html).not.toContain('admin-nav__note')
-    for (const [path, heading] of [
-      ['/admin/members', 'プロフィール'],
-      ['/admin/items', '作品'],
-      ['/admin/blocks', 'ページ構成'],
-      ['/admin/site', 'サイト設定'],
+    for (const [path, heading, current] of [
+      ['/admin/members', 'プロフィール', '/admin/members'],
+      ['/admin/items', '作品', '/admin/items'],
+      ['/admin/site', 'サイト設定', '/admin/site'],
+      ['/admin/blocks', 'ページ構成', '/admin/site'],
+      ['/admin/media', '画像と容量', '/admin/site'],
     ] as const) {
-      expect(await (await signed(path)).text(), path).toContain(`<h1>${heading}</h1>`)
+      const page = await (await signed(path)).text()
+      expect(page, path).toContain(`<h1>${heading}</h1>`)
+      expect(page, path).toContain(`<a href="${current}" aria-current="page">`)
     }
+    // 管理画面の入口は、いちばん開く作品の一覧へ送る（概要は無い）
+    const top = await signed('/admin')
+    expect(top.status).toBe(302)
+    expect(top.headers.get('location')).toBe('/admin/items')
   })
 
   it('一覧の行の名前を押すと、その行の編集画面へ', async () => {
@@ -1039,7 +1045,7 @@ describe('Items — アイコンとほかの画像', () => {
     return [...gallery.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)].map((m) => [m[1], m[2]])
   }
 
-  it('一覧と概要の見本はアイコンを先に出し、無ければ絵（作品ごとに見本の種類を変えない）', async () => {
+  it('一覧の見本はアイコンを先に出し、無ければ絵（作品ごとに見本の種類を変えない）', async () => {
     // 絵もアイコンも持つ作品（AppMixer の形）と、アイコンだけの作品と、絵だけの作品
     await seedItem({
       slug: 'both',
@@ -1061,10 +1067,7 @@ describe('Items — アイコンとほかの画像', () => {
     })
     await touch()
     const signed = await signIn()
-    for (const html of [
-      await (await signed('/admin/items')).text(),
-      await (await signed('/admin')).text(),
-    ]) {
+    for (const html of [await (await signed('/admin/items')).text()]) {
       expect(html).toContain(
         'class="row__thumb row__thumb--icon" src="/images/items/both-icon-bbbb2222.png"',
       )
@@ -2022,7 +2025,7 @@ describe('Items — 恒久リンクの slug', () => {
 
     const signed = await signIn()
     // 一覧には「恒久リンクなし」と出ているので、放置されたことに気づける
-    expect(await (await signed('/admin/items?type=app')).text()).toContain('恒久リンクなし')
+    expect(await (await signed('/admin/items')).text()).toContain('恒久リンクなし')
 
     // 編集画面を開いて、slug の欄に何も足さずに保存し直すだけ
     await signed(`/admin/items/${item.id}`, {
@@ -2114,19 +2117,17 @@ describe('構成 — 公開ページに出るかを見せる', () => {
   })
 
   /*
-    置いたものを通しで見る手を構成にも置く。「サイトを見る ↗」は入口（/）に
-    着くだけで、そこから全部を見るには目次をたどるしかない——並べ替えたあとに
-    確かめるのは全体のほう。
+    通しで見る手（全体プレビュー・公開サイト）はどの画面でもナビの足元にある。ページ構成の頭に
+    同じ2つを重ねて置かない
   */
-  it('構成から保存済みの全体プレビューを開ける', async () => {
+  it('構成から全体プレビューを開く手は、ナビの1つだけ', async () => {
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })
 
     const html = await (await signed('/admin/blocks')).text()
-    expect(html).toContain('href="/admin/preview"')
-    expect(html).toContain('保存済みの全体をプレビュー ↗')
-    // 入口への1本も残す。読む人が着くのはこちら
-    expect(html).toContain('href="/"')
+    expect(html.match(/href="\/admin\/preview"/g)).toHaveLength(1)
+    expect(html).not.toContain('保存済みの全体をプレビュー')
+    expect(html).not.toContain('サイトを見る ↗')
   })
 
   it('1人のサイトの Team の行は、プロフィールに置き換わると言う', async () => {

@@ -402,9 +402,7 @@ export function readPairRows(form: FormData, field: string): { text: string; err
 }
 
 /*
-  受付状況の4つの欄（Contact の Availability）。置くのはサイト設定と、概要の「受付状況」の
-  2か所——状態はよく変わるので、概要から1回の保存で変えられるようにした
-  （src/routes/admin/dashboard.tsx・src/routes/admin/site-settings.tsx の /site/availability）。
+  受付状況の4つの欄（Contact の Availability。サイト設定に置く）。
   状態は選ぶだけで、公開ページの文は状態ごとに決まっている（src/site.ts の AVAILABILITY）。
   押して選べるよう、選択肢は並べて見せ（ラジオ）、それぞれに公開ページに出る文を添える
 */

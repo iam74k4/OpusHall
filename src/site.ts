@@ -45,8 +45,7 @@ export const SITE = {
 
 /*
   受付状況の状態。公開ページの文はここで決め、管理画面では選ぶだけにする——状態は
-  よく変わるので、変えるたびに文を書き直させない（概要の「受付状況」から1回の保存で
-  変えられる。src/routes/admin/dashboard.tsx）。label は管理画面の選択肢、text は公開
+  よく変わるので、変えるたびに文を書き直させない。label は管理画面の選択肢、text は公開
   ページの文。状態は字で言う（点の形だけで分けない）
 */
 export const AVAILABILITY = {
@@ -61,7 +60,7 @@ export type AvailabilityState = keyof typeof AVAILABILITY
 export const isAvailabilityState = (value: string): value is AvailabilityState =>
   Object.hasOwn(AVAILABILITY, value)
 
-// 受付状況の欄（概要の「受付状況」が保存するのはこの4つだけ）
+// 受付状況の欄
 export const AVAILABILITY_KEYS = [
   'availability',
   'availabilityReply',
@@ -90,20 +89,6 @@ export const SITE_SETTING_KEYS = [
 ] as const
 export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number]
 
-/*
-  あとから足した欄（入口の打ち替える言葉・Instagram・X・Discord・受付状況・相談の流れ）。既定は空（出さない）なので、行がまだ無くても管理画面の
-  概要では「保存済み」に数える——欄を足した日に、保存済みのサイトが「一部保存済み」に戻らない
-  ように（src/routes/admin/dashboard.tsx）
-*/
-export const SITE_SETTING_LATER_KEYS: readonly SiteSettingKey[] = [
-  'heroRoles',
-  'instagram',
-  'x',
-  'discord',
-  'discordUrl',
-  ...AVAILABILITY_KEYS,
-  'contactSteps',
-]
 export type SiteSettings = Record<SiteSettingKey, string>
 
 // 大きな見出しと表紙の文は、管理画面から変えても既存のレイアウトに収まる長さにする。

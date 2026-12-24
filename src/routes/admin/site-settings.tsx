@@ -1,10 +1,9 @@
 import { Hono } from 'hono'
 import { EDIT_CONFLICT, isEditConflict, settingsVersion } from '../../db/edit'
-import { loadSiteSettings, saveSiteSettings, saveSiteSettingValues } from '../../db/queries'
+import { loadSiteSettings, saveSiteSettings } from '../../db/queries'
 import type { AppEnv } from '../../env'
 import { parsePairs, str } from '../../lib/format'
 import {
-  AVAILABILITY_KEYS,
   SITE_SETTING_KEYS,
   SITE_SETTING_LIMITS,
   type SiteSettings,
@@ -22,7 +21,6 @@ import {
   Select,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
-import { PlacementHint } from '../../ui/AdminVisuals'
 import { db } from './request'
 
 export const siteSettingsRoutes = new Hono<AppEnv>()
@@ -64,17 +62,8 @@ const SiteSettingsPage = (props: {
     live
   >
     <div class="admin-head">
-      <div class="admin-head__title">
-        <span class="crumbs">サイト全体</span>
-        <h1>サイト設定</h1>
-      </div>
-      <a class="btn btn--ghost" href="/" target="_blank" rel="noreferrer">
-        公開中のサイトを見る ↗
-      </a>
+      <h1>サイト設定</h1>
     </div>
-    <p class="form-note">
-      公開する文章と連絡先を編集します。保存前にプレビューで表示位置を確認できます。保存すると公開中のサイトに反映されます。プレビューは保存されません。
-    </p>
     <form method="post" action="/admin/site" class="form">
       <FormVersion value={props.version} />
       {/*
@@ -92,12 +81,7 @@ const SiteSettingsPage = (props: {
           { value: 'contact', label: 'Contact' },
           { value: 'all', label: '全体' },
         ]}
-        hint="欄に触れると、その欄が出る画面に切り替わります。Profile / Team は、公開中のメンバーが1人ならプロフィール、複数ならメンバー一覧です。画面の選択は設定として保存されません"
       />
-      <PlacementHint label="表示される場所">
-        入口の紹介文 → トップページ ／ Contact の案内文・受付状況・相談の流れ → お問い合わせ ／
-        GitHub・Instagram・X・Discord・Mail → ページ下部
-      </PlacementHint>
       <FormSection
         title="サイトの紹介"
         note="入口の文章と、サイト全体の短い紹介を設定します。"
@@ -200,11 +184,7 @@ const SiteSettingsPage = (props: {
           error={props.errors?.discordUrl}
         />
       </FormSection>
-      <FormSection
-        title="受付状況"
-        note="Contact の連絡先の表の横に出します。状態は概要の画面からも変えられます。"
-        preview="contact"
-      >
+      <FormSection title="受付状況" note="Contact の連絡先の表の横に出します。" preview="contact">
         <AvailabilityFields site={props.site} errors={props.errors} />
       </FormSection>
       <FormSection
@@ -226,6 +206,13 @@ const SiteSettingsPage = (props: {
       </FormSection>
       <FormActions cancelHref="/admin/site" previewAction="/admin/preview/site" />
     </form>
+    {/*
+      たまにしか開かない2つの画面への入口。目次には並べない（目次は毎回使う3つだけ）
+    */}
+    <nav class="more-links" aria-label="そのほかの設定">
+      <a href="/admin/blocks">ページ構成 →</a>
+      <a href="/admin/media">画像と容量 →</a>
+    </nav>
   </AdminLayout>
 )
 
@@ -259,37 +246,4 @@ siteSettingsRoutes.post('/site', async (c) => {
     throw error
   }
   return c.redirect('/admin/site?saved=1', 303)
-})
-
-/*
-  概要の「受付状況」（src/ui/AdminDashboard.tsx）。受付状況の4つの欄だけを書く——状態はよく
-  変わるので、サイト設定を開かずに1回の保存で変えられるようにした。検査はサイト設定と同じ
-  1本（いまの設定に重ねてから siteSettingsErrors）。弾いたときは、直す欄のあるサイト設定の
-  画面を、送った受付状況のまま描き直す
-*/
-siteSettingsRoutes.post('/site/availability', async (c) => {
-  const form = await c.req.formData()
-  const sent = Object.fromEntries(AVAILABILITY_KEYS.map((key) => [key, str(form.get(key))]))
-  const site = { ...(await loadSiteSettings(db(c))), ...sent }
-  const errors = siteSettingsErrors(site)
-  const ours = errors
-    ? Object.fromEntries(
-        Object.entries(errors).filter(([key]) =>
-          (AVAILABILITY_KEYS as readonly string[]).includes(key),
-        ),
-      )
-    : {}
-  if (Object.keys(ours).length) {
-    return c.html(
-      <SiteSettingsPage
-        account={c.get('account')}
-        site={site}
-        version={await settingsVersion(db(c), 'site.')}
-        errors={ours}
-      />,
-      400,
-    )
-  }
-  await saveSiteSettingValues(db(c), sent)
-  return c.redirect('/admin?availability=saved', 303)
 })

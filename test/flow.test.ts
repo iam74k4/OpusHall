@@ -207,20 +207,6 @@ describe('ログインの戻り先', () => {
 })
 
 describe('構成', () => {
-  it('↑↓ のあとは、動かした行へ戻る', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const team = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.type, 'team') })
-    if (!team) throw new Error('team が無い')
-
-    const response = await signed(`/admin/blocks/${team.id}/move`, {
-      method: 'POST',
-      body: form({ dir: 'up' }),
-    })
-    expect(response.headers.get('location')).toBe(`/admin/blocks#block-${team.id}`)
-    expect(await (await signed('/admin/blocks')).text()).toContain(`id="block-${team.id}"`)
-  })
-
   it('足したものは Contact の手前に入り、その行へ戻る', async () => {
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })

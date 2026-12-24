@@ -1,24 +1,20 @@
-import { asc, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_CHARS } from '../src/blocks'
-import { itemOrder } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { db, form, resetDb, seedItem, seedMember, signIn } from './helpers'
 
 beforeEach(resetDb)
 
-const titles = async () =>
-  (await db().query.items.findMany({ orderBy: itemOrder })).map((item) => item.title)
-
 /*
-  作品の一覧から、並べ替えと公開の切り替えをする（src/routes/admin/items.tsx）。
+  作品の一覧（src/routes/admin/items.tsx）。公開ページと同じ1つの並びで、区分は行の札が言う。
 
-  一覧は区分のタブで割れていて、公開ページの混ぜた並びを管理画面のどこでも見られなかった。
-  並び順は1件ずつ編集を開いて数字を打ち、公開の切り替えも編集を開くしかなかった（ページ構成の
-  一覧には、どちらの手もあった）
+  区分のタブ・区分ごとの「追加」・↑↓ は外した——5件の一覧に見方が3つあり、同じ並び順を
+  一覧と編集画面の2か所から変えられ、行ごとに押し手が7つ並んでいた。並び順は編集画面の数、
+  区分は追加のフォームの中で選ぶ
 */
 describe('作品の一覧', () => {
-  it('初めに開くのは全部を混ぜた公開の並び。区分の札を出し、区分のタブでは絞る', async () => {
+  it('1つの一覧に公開の並びで出し、区分は行の札で言う。足す手は1つで、区分はフォームで選ぶ', async () => {
     await seedItem({ title: '古い個人開発', year: '2024', sortOrder: 10 })
     await seedItem({
       title: '業務の作品',
@@ -26,11 +22,11 @@ describe('作品の一覧', () => {
       year: '2026',
       sortOrder: 20,
       category: '金融',
+      published: 0,
     })
     await seedItem({ title: '新しい個人開発', year: '2026', sortOrder: 10 })
     const signed = await signIn()
     const all = await (await signed('/admin/items')).text()
-    expect(all).toContain('<a href="/admin/items" aria-current="page">すべて</a>')
     const order = ['新しい個人開発', '業務の作品', '古い個人開発'].map((title) =>
       all.indexOf(`>${title}<`),
     )
@@ -38,67 +34,57 @@ describe('作品の一覧', () => {
     expect(order.every((at) => at > 0)).toBe(true)
     expect(all).toContain('<span class="row__col">個人開発</span>')
     expect(all).toContain('<span class="row__col">業務</span>')
-    // 足す手は区分ごと
-    expect(all).toContain('href="/admin/items/new?type=app"')
-    expect(all).toContain('href="/admin/items/new?type=work"')
-    // 区分で絞った一覧には、入れ替えの手を出さない（隣が公開ページの隣とは限らない）
+    expect(all).toContain('公開 2 件 · 下書き 1 件')
+    // 区分の query を付けても同じ一覧（前のタブの URL を開いても絞らない）
     const apps = await (await signed('/admin/items?type=app')).text()
-    expect(apps).not.toContain('>業務の作品<')
-    expect(apps).not.toContain('class="move-btn"')
-    expect(all).toContain('class="move-btn"')
+    expect(apps).toContain('>業務の作品<')
+    // 足す手は1つ。区分のタブ・↑↓ は無い
+    expect(all.match(/href="\/admin\/items\/new[^"]*"/g)).toEqual(['href="/admin/items/new"'])
+    expect(all).not.toContain('class="tabs"')
+    expect(all).not.toContain('/move"')
+    // 区分は追加のフォームで選ぶ（選ぶと、区分ごとの欄に描き直す）
+    const fresh = await (await signed('/admin/items/new')).text()
+    expect(fresh).toContain('<a href="/admin/items/new?type=app" aria-current="page">個人開発</a>')
+    expect(fresh).toContain('<a href="/admin/items/new?type=work">業務</a>')
+    const work = await (await signed('/admin/items/new?type=work')).text()
+    expect(work).toContain('<a href="/admin/items/new?type=work" aria-current="page">業務</a>')
+    expect(work).toContain('<input type="hidden" name="type" value="work"')
   })
 
-  it('↑↓ は同じ年の中だけ。動かすと、その年の並び順を 10 刻みで振り直す', async () => {
-    const a = await seedItem({ title: 'A', year: '2026', sortOrder: 10 })
-    const b = await seedItem({ title: 'B', type: 'work', year: '2026', sortOrder: 10 })
-    const c = await seedItem({ title: 'C', year: '2026 — 現在', sortOrder: 30 })
-    const old = await seedItem({ title: 'OLD', year: '2025', sortOrder: 5 })
-    expect(await titles()).toEqual(['A', 'B', 'C', 'OLD'])
+  it('行の手は「見る」と公開の切り替えの2つ。見る先は公開中なら公開ページ、下書きはプレビュー', async () => {
+    const live = await seedItem({ title: '公開中', slug: 'live-one' })
+    const draft = await seedItem({ title: '下書き中', slug: 'draft-one', published: 0 })
     const signed = await signIn()
-    const move = (id: number, dir: string) =>
-      signed(`/admin/items/${id}/move`, { method: 'POST', body: form({ dir }) })
-
-    const up = await move(c.id, 'up')
-    expect(up.status).toBe(303)
-    expect(up.headers.get('location')).toBe(`/admin/items#item-row-${c.id}`)
-    expect(await titles()).toEqual(['A', 'C', 'B', 'OLD'])
-    const orders = async () =>
-      Object.fromEntries(
-        (await db().select().from(schema.items)).map((item) => [item.title, item.sortOrder]),
-      )
-    // 同じ数（A と B の 10）が並んでいても、動かしたあとは 10 刻み。ほかの年の数は変えない
-    expect(await orders()).toEqual({ A: 10, C: 20, B: 30, OLD: 5 })
-
-    // 年の違う隣とは入れ替えない（年が先に効く）。そう知らせて、何も変えない
-    const stopped = await move(old.id, 'up')
-    expect(stopped.status).toBe(303)
-    expect(stopped.headers.get('location')).toBe(`/admin/items?move=blocked#item-row-${old.id}`)
-    expect(await titles()).toEqual(['A', 'C', 'B', 'OLD'])
-    expect(await (await signed('/admin/items?move=blocked')).text()).toContain(
-      '年の違う作品とは入れ替えられません',
-    )
-    // 一覧の手も、年の端では押せない
     const html = await (await signed('/admin/items')).text()
     const row = (id: number) =>
       html.slice(html.indexOf(`id="item-row-${id}"`)).split('</li>')[0] ?? ''
-    expect(row(a.id)).toMatch(/disabled=""[^>]*aria-label="A を前へ"/)
-    expect(row(b.id)).toMatch(/disabled=""[^>]*aria-label="B を後ろへ"/)
-    expect(row(old.id).match(/disabled=""/g)).toHaveLength(2)
-    expect(row(c.id)).not.toContain('disabled')
-
-    expect((await move(a.id, 'sideways')).status).toBe(400)
-    expect((await move(99999, 'up')).status).toBe(404)
-    // 動かしていない行の更新時刻は変えない（開いている編集画面を競合にしない）
-    const kept = await db().query.items.findFirst({ where: eq(schema.items.id, a.id) })
-    expect(kept?.updatedAt).toBe(a.updatedAt)
+    expect(row(live.id)).toContain('aria-label="公開中 の公開ページを見る"')
+    expect(row(live.id)).not.toContain('data-saved-preview')
+    expect(row(draft.id)).toContain(`href="/admin/preview/items/${draft.id}"`)
+    expect(row(draft.id)).not.toContain('公開ページを見る')
+    // 編集は題のリンク、削除は編集画面の足元（行には置かない）
+    for (const id of [live.id, draft.id]) {
+      expect(row(id)).toContain(`<a class="row__title" href="/admin/items/${id}/edit">`)
+      expect(row(id)).not.toContain('/delete')
+      expect(row(id).match(/class="icon-btn[ "]/g)).toHaveLength(2)
+    }
+    expect(await (await signed(`/admin/items/${live.id}/edit`)).text()).toContain(
+      `href="/admin/items/${live.id}/delete?from=edit"`,
+    )
+    // 動かす口は無い
+    const moved = await signed(`/admin/items/${live.id}/move`, {
+      method: 'POST',
+      body: form({ dir: 'up' }),
+    })
+    expect(moved.status).toBe(404)
   })
 
   it('一覧から下書きにできる。公開にするほうは関門を通し、止めたら編集画面で理由を出す', async () => {
     const ready = await seedItem({ title: '説明あり', summary: '説明。', published: 0 })
     const bare = await seedItem({ title: '説明なし', summary: '', published: 0 })
     const signed = await signIn()
-    const toggle = (id: number, published: string, view = '') =>
-      signed(`/admin/items/${id}/publish`, { method: 'POST', body: form({ published, view }) })
+    const toggle = (id: number, published: string) =>
+      signed(`/admin/items/${id}/publish`, { method: 'POST', body: form({ published }) })
     const stateOf = async (id: number) =>
       (await db().query.items.findFirst({ where: eq(schema.items.id, id) }))?.published
 
@@ -110,11 +96,8 @@ describe('作品の一覧', () => {
     expect(shown.status).toBe(303)
     expect(shown.headers.get('location')).toBe(`/admin/items?saved=1#item-row-${ready.id}`)
     expect(await stateOf(ready.id)).toBe(1)
-    // 絞ったタブから押したら、そのタブへ戻す
-    const hidden = await toggle(ready.id, '', 'app')
-    expect(hidden.headers.get('location')).toBe(
-      `/admin/items?type=app&saved=draft#item-row-${ready.id}`,
-    )
+    const hidden = await toggle(ready.id, '')
+    expect(hidden.headers.get('location')).toBe(`/admin/items?saved=draft#item-row-${ready.id}`)
     expect(await stateOf(ready.id)).toBe(0)
 
     const blocked = await toggle(bare.id, '1')
@@ -132,7 +115,7 @@ describe('作品の一覧', () => {
 })
 
 describe('メンバーの一覧', () => {
-  it('↑↓ で並びを入れ替え、一覧から公開と下書きを切り替える', async () => {
+  it('一覧から公開と下書きを切り替える。前後に動かす手は無い（Team の順は編集画面の並び順）', async () => {
     const first = await seedMember({ slug: 'a', name: '青木', sortOrder: 10 })
     const second = await seedMember({ slug: 'b', name: '石田', sortOrder: 10, published: 0 })
     const third = await seedMember({
@@ -143,25 +126,21 @@ describe('メンバーの一覧', () => {
       headline: 'あ'.repeat(MAX_CHARS.memberHeadline + 1),
     })
     const signed = await signIn()
-    const names = async () =>
-      (
-        await db().query.members.findMany({
-          orderBy: [asc(schema.members.sortOrder), asc(schema.members.id)],
-        })
-      ).map((member) => member.name)
     const html = await (await signed('/admin/members')).text()
-    expect(html).toContain(`action="/admin/members/${first.id}/move"`)
+    expect(html).not.toContain('/move"')
     expect(html).toContain('aria-label="石田 を公開する"')
-
+    // 見る手は1つ: 公開中はその人のページ、下書きは保存済みのプレビュー
+    const row = (id: number) =>
+      html.slice(html.indexOf(`id="member-row-${id}"`)).split('</li>')[0] ?? ''
+    expect(row(first.id)).toContain('href="/members/a"')
+    expect(row(first.id)).not.toContain('data-saved-preview')
+    expect(row(second.id)).toContain(`href="/admin/preview/members/${second.id}"`)
+    expect(row(second.id)).not.toContain('/delete')
     const moved = await signed(`/admin/members/${third.id}/move`, {
       method: 'POST',
       body: form({ dir: 'up' }),
     })
-    expect(moved.headers.get('location')).toBe(`/admin/members#member-row-${third.id}`)
-    expect(await names()).toEqual(['青木', '上野', '石田'])
-    // 端では動かない（何も変えずに戻る）
-    await signed(`/admin/members/${first.id}/move`, { method: 'POST', body: form({ dir: 'up' }) })
-    expect(await names()).toEqual(['青木', '上野', '石田'])
+    expect(moved.status).toBe(404)
 
     const shown = await signed(`/admin/members/${second.id}/publish`, {
       method: 'POST',

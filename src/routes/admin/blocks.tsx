@@ -41,7 +41,7 @@ import {
 import { AdminLayout } from '../../ui/AdminLayout'
 import { BlockIllustration } from '../../ui/AdminVisuals'
 import { StatusPill } from '../../ui/components'
-import { ExternalIcon, PencilIcon, TrashIcon } from '../../ui/icons'
+import { TrashIcon } from '../../ui/icons'
 import { blockAdminPath } from '../public/page'
 import {
   asValues,
@@ -62,7 +62,8 @@ export const findAdminBlock = (database: Db, id: number) =>
   database.query.blocks.findFirst({ where: eq(schema.blocks.id, id) })
 
 /*
-  公開ページの並び。置く・外す・前後に動かす、の3つだけ。
+  公開ページの並び。置く・外すの2つだけ（前後に動かす手は外した——決まった4ページの順を
+  入れ替える用が無く、行ごとに押し手が2つ増えていた。足したページは Contact の手前に入る）。
   部品の見た目はここからは変えられない（見た目はサイトに1つで、選ぶ口を持たない）。
 
   ブロック1つが公開ページの1ページ。行に出す「出る / 出ない」は、公開にしたのに
@@ -105,27 +106,13 @@ const BlocksPage = (props: {
   const total = shown.filter(Boolean).length
 
   return (
-    <AdminLayout title="ページ構成" active="blocks" account={props.account} flash={props.flash}>
+    <AdminLayout title="ページ構成" active="site" account={props.account} flash={props.flash}>
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">トップページ</span>
+          <a class="crumbs" href="/admin/site">
+            ← サイト設定
+          </a>
           <h1>ページ構成</h1>
-        </div>
-        {/*
-          「見る」は2つある。入口（/）は読む人が着くところで、節ごとのページを
-          目次で行き来する姿そのもの。全体プレビューは公開中の内容を縦に並べ、
-          この一覧が「合計 N ページ」と言っている中身を通しで確認できる。
-
-          入れ物は .form-actions__right（横並び・同じ幅）を借りる。管理画面で
-          ボタンを2つ並べる形はこれ1つで、新しい見た目を増やさない。
-        */}
-        <div class="form-actions__right">
-          <a class="btn btn--ghost" href="/" target="_blank" rel="noreferrer">
-            サイトを見る ↗
-          </a>
-          <a class="btn btn--ghost" href="/admin/preview" target="_blank" rel="noreferrer">
-            保存済みの全体をプレビュー ↗
-          </a>
         </div>
       </div>
 
@@ -160,32 +147,8 @@ const BlocksPage = (props: {
             {props.rows.map((block, index) => {
               const type = blockType(block.type)
               return (
-                // id は「動かした・直した行」へ戻ってくるための着地点
+                // id は「切り替えた・直した行」へ戻ってくるための着地点
                 <li class="row" id={`block-${block.id}`} key={block.id}>
-                  <span class="row__move">
-                    <form method="post" action={`/admin/blocks/${block.id}/move`}>
-                      <input type="hidden" name="dir" value="up" />
-                      <button
-                        class="move-btn"
-                        type="submit"
-                        disabled={index === 0}
-                        aria-label={`${blockLabel(block)} を前へ`}
-                      >
-                        ↑
-                      </button>
-                    </form>
-                    <form method="post" action={`/admin/blocks/${block.id}/move`}>
-                      <input type="hidden" name="dir" value="down" />
-                      <button
-                        class="move-btn"
-                        type="submit"
-                        disabled={index === props.rows.length - 1}
-                        aria-label={`${blockLabel(block)} を後ろへ`}
-                      >
-                        ↓
-                      </button>
-                    </form>
-                  </span>
                   <span class="row__main">
                     {/* 名前を押すと編集へ（右端の「編集」と同じ行き先） */}
                     <a class="row__title" href={`/admin/blocks/${block.id}/edit`}>
@@ -222,17 +185,6 @@ const BlocksPage = (props: {
                   <span class="row__col">{shown[index] ? '出る' : '出ない'}</span>
                   <StatusPill published={block.published} />
                   <span class="row__actions">
-                    <a
-                      class="icon-btn"
-                      href={`/admin/preview/blocks/${block.id}`}
-                      data-saved-preview=""
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`${blockLabel(block)} の保存済み内容をプレビュー`}
-                    >
-                      <ExternalIcon />
-                      <span class="icon-btn__text">プレビュー</span>
-                    </a>
                     {/*
                       公開と下書きを、編集フォームを通らずに切り替える。
                       フォームを通ると本文の検査に当たるので、上限より前に
@@ -258,14 +210,6 @@ const BlocksPage = (props: {
                       </button>
                     </form>
                     <a
-                      class="icon-btn"
-                      href={`/admin/blocks/${block.id}/edit`}
-                      aria-label={`${blockLabel(block)} を編集`}
-                    >
-                      <PencilIcon />
-                      <span class="icon-btn__text">編集</span>
-                    </a>
-                    <a
                       class="icon-btn icon-btn--danger"
                       href={`/admin/blocks/${block.id}/delete`}
                       aria-label={`${blockLabel(block)} を外す`}
@@ -285,7 +229,7 @@ const BlocksPage = (props: {
         <section class="catalog">
           <h2 class="catalog__title">
             足す
-            <span>Contact の手前に入る。置いてから前後に動かす</span>
+            <span>Contact の手前に入る</span>
           </h2>
           <ul class="catalog__grid">
             {available.map((type) => (
@@ -359,7 +303,7 @@ const BlockForm = (props: {
   return (
     <AdminLayout
       title={type.label}
-      active="blocks"
+      active="site"
       account={props.account}
       errors={props.errors}
       latestHref={block ? `/admin/blocks/${block.id}/edit` : undefined}
@@ -367,24 +311,14 @@ const BlockForm = (props: {
     >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">ページ構成 / {block ? '編集' : '追加'}</span>
+          <a class="crumbs" href={block ? `/admin/blocks#block-${block.id}` : '/admin/blocks'}>
+            ← ページ構成
+          </a>
           <h1>{type.label}</h1>
         </div>
-        {block ? (
-          <a
-            class="btn btn--ghost"
-            href={`/admin/preview/blocks/${block.id}`}
-            data-saved-preview=""
-            target="_blank"
-            rel="noreferrer"
-          >
-            保存済み内容をプレビュー
-          </a>
-        ) : null}
       </div>
 
       {props.notice ? <p class="banner banner--error">{props.notice}</p> : null}
-      <p class="form-note">保存前にプレビューで、ページの完成形を確認できます。</p>
 
       <form
         method="post"
@@ -615,7 +549,7 @@ blockRoutes.post('/blocks', async (c) => {
 
   /*
     足す先は Contact の手前。並びのいちばん後ろに付けると締めの連絡先の後ろに
-    来てしまい、↑ を何度も押して運ぶことになる
+    来てしまう（前後に動かす手は持たないので、置く位置はここで決める）
   */
   const contact = current.findIndex((row) => row.type === 'contact')
   if (contact >= 0) {
@@ -760,43 +694,6 @@ blockRoutes.post('/blocks/:id/publish', async (c) => {
 })
 
 /*
-  上下に1つ動かす。並び順は毎回 10 刻みで振り直すので、同じ値が並んで
-  「動かしたのに順番が変わらない」ことが起きない
-*/
-blockRoutes.post('/blocks/:id/move', async (c) => {
-  const id = parseId(c.req.param('id'))
-  if (!id) return c.notFound()
-  const rows = await listBlocks(db(c))
-  const index = rows.findIndex((row) => row.id === id)
-  if (index < 0) return c.notFound()
-
-  const form = await c.req.formData()
-  const dir = str(form.get('dir'))
-  // 'up' 以外を全部「下へ」にすると、打ち間違いの POST でも並びが変わる
-  if (dir !== 'up' && dir !== 'down') {
-    return c.html(
-      <BlocksPage
-        account={c.get('account')}
-        rows={rows}
-        counts={await siteCounts(db(c))}
-        error="動かす向きが分かりません"
-      />,
-      400,
-    )
-  }
-
-  const target = dir === 'up' ? index - 1 : index + 1
-  const ids = rows.map((row) => row.id)
-  if (target >= 0 && target < ids.length) {
-    const [moved] = ids.splice(index, 1)
-    if (moved !== undefined) ids.splice(target, 0, moved)
-    await reorderBlocks(db(c), ids)
-  }
-  // 動かした行へ戻す。ページの頭に戻すと、続けて動かすたびに行を探し直すことになる
-  return c.redirect(`/admin/blocks#block-${id}`, 303)
-})
-
-/*
   外すのに種類は要らない。blocks.ts から種類を1つ減らしたとき、その行が
   編集も削除もできずに一覧へ残り続けるのを避けるため（読む側は既に無視している）
 */
@@ -808,7 +705,7 @@ blockRoutes.get('/blocks/:id/delete', async (c) => {
   const type = blockType(block.type)
 
   return c.html(
-    <AdminLayout title="外す" active="blocks" account={c.get('account')}>
+    <AdminLayout title="外す" active="site" account={c.get('account')}>
       <Confirm
         title={`「${blockLabel(block)}」をトップから外しますか？`}
         detail={

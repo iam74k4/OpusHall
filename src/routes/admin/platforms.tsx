@@ -101,18 +101,14 @@ async function page(
     >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">作品 / プラットフォーム</span>
-          <h1>プラットフォーム</h1>
-        </div>
-        <div class="admin-head__actions">
-          <a class="btn btn--ghost" href="/admin/items">
-            作品の一覧へ
+          <a class="crumbs" href="/admin/items">
+            ← 作品
           </a>
+          <h1>プラットフォーム</h1>
         </div>
       </div>
       <p class="form-note">
-        個人開発の作品に付ける札の選択肢です（一覧の行と作品のページに出ます）。作品のフォームには、並び順の小さい順に並びます。
-        表示名を直すと、その札の作品すべてに反映されます。
+        個人開発の作品に付ける札の選択肢です。表示名を直すと、その札の作品すべてに反映されます。
       </p>
 
       {platforms.length === 0 ? (

@@ -227,8 +227,8 @@ app.notFound((c) => {
         </div>
         <div class="empty-state">
           <p>消したあとか、URL が変わったのかもしれません。</p>
-          <a class="btn btn--primary" href="/admin">
-            概要へ戻る
+          <a class="btn btn--primary" href="/admin/items">
+            作品の一覧へ
           </a>
         </div>
       </AdminLayout>,
