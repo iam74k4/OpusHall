@@ -1191,6 +1191,21 @@ describe('部品の作法', () => {
     expect(step * 2).toBeGreaterThanOrEqual(44 - 15)
   })
 
+  it('管理画面の一覧の行の名前は、行の高さを変えずに的を --tap まで広げる', () => {
+    /*
+      編集へ入る手は行の名前だけ（「編集」の印は外した）。字の高さのままだと指の姿で 22px しか
+      無かった。::after を上下へ広げる——min-height にすると一覧が行の数だけ伸びる。
+      min の 0px は、2行に折り返して --tap より高くなった名前の的を縮めないため
+    */
+    const reach = ruleWith(adminSheet, 'inset: min(0px, (100% - var(--tap)) / 2) 0')
+    expect(reach.selector).toContain('.row__title::after')
+    expect(reach.selector).toContain('a.row__sub::after')
+    expect(reach.body).toContain('position: absolute')
+    // 広げる先（::after）の基準は名前そのもの
+    expect(bodyOf(adminSheet, '.row__title,\na.row__sub {')).toContain('position: relative')
+    expect(bodyOf(adminSheet, '.row__title {')).not.toContain('min-height')
+  })
+
   it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
     /*
       目次は右のぼかしのぶん負の margin で右の余白へはみ出す。後ろに入口が続くときも

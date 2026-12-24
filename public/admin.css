@@ -373,8 +373,8 @@ a.crumbs {
 }
 
 /*
-  一覧の行の名前は編集画面へのリンク（右端の「編集」と同じ行き先）。字の色は名前のまま、
-  触ったときに下線で押せることを見せる。的の高さは行が持つ（行の高さは --tap より高い）
+  一覧の行の名前は編集画面へのリンクで、編集へ入る手はこれだけ。字の色は名前のまま、
+  触ったときに下線で押せることを見せる。
 */
 .row__title {
   align-self: flex-start;
@@ -383,6 +383,23 @@ a.crumbs {
   text-decoration-color: transparent;
   text-underline-offset: 0.2em;
   transition: text-decoration-color var(--dur-fast) var(--ease);
+}
+
+/*
+  名前の的は字の高さ（22px ほど）では足りない。::after を字の上下へ --tap まで広げる——
+  行の高さは変えない（min-height にすると、一覧が行の数だけ伸びる）。2行に折り返した名前は
+  もう --tap より高いので広げない（min の 0px）。ブロックの行の「中身を編集 →」も同じ
+*/
+.row__title,
+a.row__sub {
+  position: relative;
+}
+
+.row__title::after,
+a.row__sub::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, (100% - var(--tap)) / 2) 0;
 }
 
 .row__title:focus-visible {

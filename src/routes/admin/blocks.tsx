@@ -150,7 +150,7 @@ const BlocksPage = (props: {
                 // id は「切り替えた・直した行」へ戻ってくるための着地点
                 <li class="row" id={`block-${block.id}`} key={block.id}>
                   <span class="row__main">
-                    {/* 名前を押すと編集へ（右端の「編集」と同じ行き先） */}
+                    {/* 名前を押すと編集へ（編集へ入る手はこれだけ） */}
                     <a class="row__title" href={`/admin/blocks/${block.id}/edit`}>
                       {blockLabel(block)}
                     </a>
