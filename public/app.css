@@ -3673,6 +3673,20 @@ body[data-site] > .frame {
   :root {
     --tap: 44px;
   }
+
+  /*
+    絞り込みの手は字が短い（All は幅 15px ほど）。高さだけ --tap にしても、指では幅が
+    足りずに隣を押す。字の左右に空きを足して的の幅も --tap に届かせ、手のあいだは
+    その空きが作る（gap は外す）。先頭の字は左の軸のまま——空きのぶん、帯ごと左へ引く
+  */
+  .filters {
+    column-gap: 0;
+    margin-inline-start: calc(var(--sp-5) * -1);
+  }
+
+  .filters a {
+    padding-inline: var(--sp-5);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

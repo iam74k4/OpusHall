@@ -1174,6 +1174,23 @@ describe('部品の作法', () => {
     expect(bodyOf(blockAt(sheet, '@media (pointer: coarse)'), ':root {')).toContain('--tap: 44px')
   })
 
+  it('絞り込みの手は、指では幅も --tap に届く', () => {
+    /*
+      字の手は高さだけ --tap にしても、短い字（All は 15px ほど）の幅が足りない。指の括りで
+      左右に空きを足す——空きは2つで --tap の残り（44 − 15）を超える段。手のあいだは空きが
+      作るので gap を外し、先頭の字が左の軸から動かないよう、帯を同じだけ左へ引く
+    */
+    const coarse = blockAt(sheet, '@media (pointer: coarse)')
+    expect(bodyOf(coarse, '.filters a {')).toContain('padding-inline: var(--sp-5)')
+    const band = bodyOf(coarse, '.filters {')
+    expect(band).toContain('column-gap: 0')
+    expect(band).toContain('margin-inline-start: calc(var(--sp-5) * -1)')
+    const step = Number.parseFloat(
+      bodyOf(sheet, ':root {').match(/--sp-5:\s*([\d.]+)px/)?.[1] ?? '0',
+    )
+    expect(step * 2).toBeGreaterThanOrEqual(44 - 15)
+  })
+
   it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
     /*
       目次は右のぼかしのぶん負の margin で右の余白へはみ出す。後ろに入口が続くときも
