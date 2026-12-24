@@ -27,11 +27,11 @@
 サイトから書体を読まない。ライセンスは `public/assets/poppins-OFL.txt`）。和文の字は持たない
 ので、同じ指定のまま和文はヒラギノに落ちる。本文は `--font-sans` のまま。
 
-**大文字にする札と数字の札はロゴと同じ字**（OpusHall Display。`--font-caps`。節と章の見出し・
+**大文字にする札と数字の札はロゴと同じ字**（OpusMeum Display。`--font-caps`。節と章の見出し・
 英字の小見出し・連絡先の札・ADMIN・件数）。形は `src/ui/letters.ts`、組むのは
 `scripts/font/build.mjs`。小文字も大文字の形で出すので、大文字にしない見出し（`.head--ja`・
 `.head--item`）は `--font-display` に戻す。矢印（→ ← ↗ ↑ ↓）もこの字（`--font-sans` の先頭の
-`OpusHall Arrows`）。
+`OpusMeum Arrows`）。
 
 **和文の最小は `--fs-meta`（12）。** `--fs-label`（11）は和文が入らない英大文字の小見出し
 と数字の札（Skills・Story・About の英字の小見出し・ADMIN・404 の番号・見出しの件数）だけ。
@@ -262,7 +262,7 @@ Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ
   `/members/<slug>/about`・`/skills`・`/career`（と `/<n>`）は `/members/<slug>#about` などへ、
   `…/item/<slug>/story` は `#story` へ（どちらも行き先が中身しだいなので `movedTo` の no-cache。
   小節が無くなっていればページの頭へ）。sitemap には転送元を載せない。前の名前のドメイン
-  （`astlog.dev`。`src/site.ts` の `LEGACY_HOSTS`）も同じ Worker で受け、同じパスと query のまま
+  （`opushall.dev`・`astlog.dev`。`src/site.ts` の `LEGACY_HOSTS`）も同じ Worker で受け、同じパスと query のまま
   公開先へ素の 301（`src/index.tsx`。写しより外側。`wrangler.toml` の routes と組で足す・外す）
 - **件数や字数でページを割らない。** 1画面に収めるための数は外した。残した数は名前と目録の文の
   長さ（`MAX_CHARS`。下の「よくある変更」）だけ
@@ -308,7 +308,7 @@ Projects・Profile・Contact・打ち込むブロックがそれぞれ1ページ
 
 ### 足元と個人ページ
 
-**足元は著作権表示とサイトの行き先だけ**（「© 年 OpusHall」と、GitHub → Instagram → X → Discord → Mail の
+**足元は著作権表示とサイトの行き先だけ**（「© 年 OpusMeum」と、GitHub → Instagram → X → Discord → Mail の
 順の行き先。アイコンだけで、名前は読み上げに渡す。`src/ui/components.tsx` の `SiteSocials`）。
 名前・職種・一言と
 `/all` への1本は置かない——`/all` は sitemap と管理画面の全体プレビューから開く。
@@ -374,9 +374,9 @@ HTML に絵・件数の帯は置かない。札から押し手までを本文の
 **Contact は見える h1・誘いの1文・連絡先の表、あれば受付状況と相談の流れ**。1文（`contactLead`）は description
 にも使う。表は `dt` / `dd` で行き先は字（印刷に残る）。札の頭に足元の印。
 
-**ロゴは字で組む OPUSHΛLL**（横棒の無い A。線の太さをそろえた幾何の大文字）。帯・ログイン・
-幕・共有カード・素材は同じ1つの形で、大きさで形を変えない。印だけのとき（favicon）は入れ子の Λ
-（3つ）を墨の地に白（`ICON`）。直線だけで、絵も動きも持たない。字の形は `src/ui/letters.ts`、並び・印・色は
+**ロゴは字で組む OPUSMEUM**（M は Λ を2つ。線の太さをそろえた幾何の大文字）。帯・ログイン・
+幕・共有カード・素材は同じ1つの形で、大きさで形を変えない。印だけのとき（favicon）は絵——壁に
+掛けた額と右下の落款を墨の地に白（`ICON`。M の1字にしない）。直線と釘の正円だけ。字の形は `src/ui/letters.ts`、並び・印・色は
 `src/ui/logo.ts` が正。ページは `Wordmark` が直に描き、素材は `scripts/logo/export.mjs` が書く。
 
 ## 文言
@@ -589,7 +589,7 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
   `/robots.txt`・最後の語に「.」を含む URL（`/sitemap.xml` を除く）。置くのは 200・301・302・404
   だけで、**`set-cookie` と `private` / `no-store` を持つ応答は置かない**（ログイン中の応答を
   写しに置かない約束はこれが守る）。`no-cache` の応答は置き、返すときに付け直す。写しの印は訪問者に
-  出さない（出すのは `x-opushall-cache` だけ）
+  出さない（出すのは `x-opusmeum-cache` だけ）
 
 **`/images/*` は KV をそのまま読む。** キーの形の検査（`src/routes/public/images.ts` の
 `IMAGE_KEY`）は外さない・緩めない——この URL は KV のキーを外に開く口で、同じ KV に置いた別の

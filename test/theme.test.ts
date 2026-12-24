@@ -1338,7 +1338,7 @@ describe('一覧の行', () => {
 /*
   天体の飾りは持たない。前は名前（AstLog = astro ＋ log）に合わせて、経歴の星座と四芒星・
   個人ページの顔の軌道の輪と衛星・読み込みの幕で回るロゴの O を CSS で描いていたが、
-  名前を OpusHall に替えたときに持ち主が外した。規則や段が残ると、使われない飾りの決まりが
+  名前を OpusMeum に替えたときに持ち主が外した。規則や段が残ると、使われない飾りの決まりが
   残り続ける。
 */
 describe('天体の飾りを持たない', () => {
@@ -1432,11 +1432,11 @@ describe('文字の段', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し
       と英字の書体が1ページに2つ並んだ。いまは字を大文字にする札と数字だけの札を、ロゴの
-      OPUSHΛLL と同じ字（OpusHall Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
+      OPUSMEUM と同じ字（OpusMeum Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
     */
     expect(sheets).not.toContain('--font-mono')
     expect(bodyOf(sheet, ':root {')).toContain(
-      "--font-caps: 'OpusHall Display', var(--font-latin);",
+      "--font-caps: 'OpusMeum Display', var(--font-latin);",
     )
     const caps = rules
       .filter((rule) => /font-family:\s*var\(--font-caps\)/.test(rule.body))
@@ -1470,21 +1470,21 @@ describe('文字の段', () => {
     }
   })
 
-  it('矢印はどの書体の中でもロゴの字の矢印（--font-sans の先頭の OpusHall Arrows）', () => {
+  it('矢印はどの書体の中でもロゴの字の矢印（--font-sans の先頭の OpusMeum Arrows）', () => {
     /*
       本文・目次・押し手・管理画面の矢印（→ ← ↗ ↑ ↓）は、それぞれの書体の細い矢印だった。
-      矢印だけを拾う面（unicode-range）を本文の書体の先頭に置き、ファイルは OpusHall Display と
+      矢印だけを拾う面（unicode-range）を本文の書体の先頭に置き、ファイルは OpusMeum Display と
       同じものを読む（別のファイルにすると、名前を書き換え忘れた片方が古い字のまま残る）
     */
-    expect(bodyOf(sheet, ':root {')).toMatch(/--font-sans:\s*'OpusHall Arrows',/)
+    expect(bodyOf(sheet, ':root {')).toMatch(/--font-sans:\s*'OpusMeum Arrows',/)
     const faces = [...sheet.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((found) => found[1] ?? '')
     const src = (family: string, weight: number) =>
       faces
         .filter((face) => face.includes(`font-family: '${family}'`))
         .find((face) => face.includes(`font-weight: ${weight}`))
     for (const weight of [500, 700]) {
-      const arrows = src('OpusHall Arrows', weight)
-      const caps = src('OpusHall Display', weight)
+      const arrows = src('OpusMeum Arrows', weight)
+      const caps = src('OpusMeum Display', weight)
       expect(arrows, `${weight}`).toContain('unicode-range: U+2190-2199')
       expect(arrows?.match(/url\('([^']+)'\)/)?.[1], `${weight}`).toBe(
         caps?.match(/url\('([^']+)'\)/)?.[1],

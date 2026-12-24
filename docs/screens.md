@@ -30,7 +30,7 @@ Worker を通らない `public/` のファイル（`/app.css`・`/admin.css`・`
 前の本文の画面）は `Cache-Control: no-cache` で、
 ブラウザに覚えさせない（写しから返すときも付け直す）。写しから返すほかの応答（200・302・404）は
 `Last-Modified` を外し、ルートが付けていなければ `Cache-Control: no-cache`（ブラウザに推測で
-使い回させない。素の 301 はそのまま）。応答の `x-opushall-cache` が `hit` / `miss` / `stale`。
+使い回させない。素の 301 はそのまま）。応答の `x-opusmeum-cache` が `hit` / `miss` / `stale`。
 
 ## 公開側
 
@@ -40,8 +40,8 @@ Worker を通らない `public/` のファイル（`/app.css`・`/admin.css`・`
 骨格は **上の帯・本文・足元**（`src/ui/Layout.tsx`）。900 以上では、本文の左に**左の柱**が立つ——
 名札（1人のサイトの持ち主の顔・名前・肩書き）・目次・サイトの行き先・著作権表示を縦に積み、帯の下に貼り付く
 （そのあいだ、上の帯の目次・足元（行き先と著作権表示。足元ごと）・入口の札・個人ページの頭の名札は畳む。同じ中身を2つ
-見せない。`/all` と 404 / 500 には立てない）。上の帯はロゴ（OPUSHΛLL。入口へ）と目次と、
-ログイン中だけ「管理画面」の入口（600 未満は鉛筆の印だけ）。600 未満の目次は帯の右端の3本線のボタン（字は持たず、名前「Menu」は読み上げに渡す）で、帯の下に行き先を縦に並べたパネルを開く（`popover`。知らないブラウザでは横に送る帯のまま）。足元は著作権表示「© 年 OpusHall」と、サイトの行き先（GitHub →
+見せない。`/all` と 404 / 500 には立てない）。上の帯はロゴ（OPUSMEUM。入口へ）と目次と、
+ログイン中だけ「管理画面」の入口（600 未満は鉛筆の印だけ）。600 未満の目次は帯の右端の3本線のボタン（字は持たず、名前「Menu」は読み上げに渡す）で、帯の下に行き先を縦に並べたパネルを開く（`popover`。知らないブラウザでは横に送る帯のまま）。足元は著作権表示「© 年 OpusMeum」と、サイトの行き先（GitHub →
 Instagram → X → Discord → メール。サイト設定にあるものだけ。Discord は開く URL（`discordUrl`。プロフィールか招待リンク）があればそこへ外へ出し、無ければ Contact の Discord の行へ送る）。900 未満では、目次は上の帯、行き先・著作権表示は足元が受ける。
 
 公開ページは**節ごとに1ページ**（入口・Projects・Profile・Contact と打ち込むブロック）で、
@@ -103,8 +103,8 @@ params も、D1 が受け取れない型の値を文に添えたものも落と�
 言葉で書く（404 は「URL が変わったか、打ち間違えているかもしれません。」）——
 `slug` のような管理画面の言葉は、ここに着いた人には読めない。
 
-前の名前のドメイン（`astlog.dev`。`src/site.ts` の `LEGACY_HOSTS`）への要求は、どのルートにも
-届く前に `src/index.tsx` のミドルウェアが、同じパスと query のまま `https://opushall.dev` へ
+前の名前のドメイン（`opushall.dev`・`astlog.dev`。`src/site.ts` の `LEGACY_HOSTS`）への要求は、どのルートにも
+届く前に `src/index.tsx` のミドルウェアが、同じパスと query のまま `https://opusmeum.dev` へ
 素の 301 で送る（管理画面も。写しには置かない）。
 
 登録順は散文だけでなくテストが守っている（`test/public.test.ts` の「URL の登録順」が
@@ -133,16 +133,16 @@ Projects の行き先にも同じものが付いて（目次から一覧へ戻�
 先頭のページは `/` と `/<slug>`（`/hero`）の2つで開ける。canonical は `/` に
 そろえ、2つ目からはそのページの URL が正。題も説明文もページごとに変える（同じ題の URL が
 並ぶと、履歴から選び直せない）。`<title>` の組み方は `src/routes/public/meta.ts` の
-`pageTitle` 1本で、ページの名前を「 · 」でつなぎ、最後に「 — OpusHall」:
+`pageTitle` 1本で、ページの名前を「 · 」でつなぎ、最後に「 — OpusMeum」:
 
 | ページ | `<title>` |
 | --- | --- |
-| 入口 | 1人のサイトなら「岡崎 昂功（System Engineer） — OpusHall」（肩書きが空なら名前だけ。「（）」を出さない） |
-| 節 | 「Projects — OpusHall」。割っていたころの数え方（「2 / 4」）はもう無い |
+| 入口 | 1人のサイトなら「岡崎 昂功（System Engineer） — OpusMeum」（肩書きが空なら名前だけ。「（）」を出さない） |
+| 節 | 「Projects — OpusMeum」。割っていたころの数え方（「2 / 4」）はもう無い |
 | 名前の無いページ | ひとことは一文の頭、見出しを空けたメモは最初の段落の頭（30 字で切る） |
-| 個人ページ | 「岡崎 昂功 — OpusHall」 |
-| 作品1件 | 「AppMixer — OpusHall」 |
-| 全体ページ | 「岡崎 昂功（System Engineer） · 全体 — OpusHall」（入口と同じ題にしない） |
+| 個人ページ | 「岡崎 昂功 — OpusMeum」 |
+| 作品1件 | 「AppMixer — OpusMeum」 |
+| 全体ページ | 「岡崎 昂功（System Engineer） · 全体 — OpusMeum」（入口と同じ題にしない） |
 
 以前は題を節の名前だけから作っていて、ひとことのページは入口と同じ題だった。
 **サイトの名乗りの構造化データ（JSON-LD）は並びの先頭のページにだけ載せる**——同じ
@@ -170,7 +170,7 @@ Contact はページに出ている誘いの1文（サイト設定の `contactLe
 共有カードの画像（`og:image`）は、作品のページで画像があればその作品の画像
 （絶対 URL。種類は経路の拡張子から、寸法は上げたときに読んだ `items.image_width` /
 `image_height`。分からないものは名乗らない。AVIF は貼り先が読まないのでサイトの1枚に
-戻す）、それ以外はサイトの1枚（`/assets/opushall-card.png`、1200x630 PNG。墨の地に白いワードマーク。
+戻す）、それ以外はサイトの1枚（`/assets/opusmeum-card.png`、1200x630 PNG。墨の地に白いワードマーク。
 `scripts/logo/export.mjs` が書く）。`twitter:card` は画像の寸法で決め、横長で 300x157 以上なら
 `summary_large_image`、それ以外（縦長・寸法が分からない）は `summary`。
 
@@ -394,7 +394,7 @@ Team のページは作らず、その位置にこの人のページが並ぶ。
 - 構造化データは `CreativeWork`（name / url / description、画像があれば image を
   絶対 URL で）。名乗りではないので、どの作品のページにも載る（名乗りは並びの
   先頭だけ）。description（`<meta>` も）は説明（summary）のまま。`<title>` と
-  `og:title` は「&lt;作品名&gt; — OpusHall」、canonical と `og:url` は自分の URL。
+  `og:title` は「&lt;作品名&gt; — OpusMeum」、canonical と `og:url` は自分の URL。
   `og:image` は画像があればその作品の画像（上の「共有カード」の段落）
 - 行き先（`LinkRow`）は部品の中で `isSafeUrl` を通し、通らない行（`javascript:`・
   頭を省いた相対 URL）は描かない。全部落ちたら行ごと出さない。保存でも弾いているが、
@@ -416,7 +416,7 @@ Team のページは作らず、その位置にこの人のページが並ぶ。
 `GET /<区分>/item/<slug>/privacy`（プライバシーポリシー）と `GET /<区分>/item/<slug>/support`
 （サポート）。販売するアプリのバイナリ（「問題を報告する」）と App Store Connect（プライバシー
 ポリシー URL・サポート URL）に登録する URL なので、**形を変えない**。AppMixer なら
-`https://opushall.dev/apps/item/appmixer/privacy` と `…/support`。文書の一覧と見出しは
+`https://opusmeum.dev/apps/item/appmixer/privacy` と `…/support`。文書の一覧と見出しは
 `src/domain.ts` の `ITEM_DOCUMENTS` が正で、ルート・URL（`itemDocumentHref`）・管理画面の欄は
 そこから作る。
 
@@ -439,7 +439,7 @@ Team のページは作らず、その位置にこの人のページが並ぶ。
   `ContactList`。サイト設定のメール・GitHub・X・Instagram・Discord）を必ず置く。App Store の
   審査はサポートの URL に連絡手段を求める。表を置いたページは足元に同じ行き先を出さない。
   連絡先が1つも無いサイトでは表も見出しも置かない（管理画面の欄が知らせる）
-- `<title>` は「&lt;作品名&gt; · Privacy Policy — OpusHall」、説明文は「&lt;作品名&gt; の
+- `<title>` は「&lt;作品名&gt; · Privacy Policy — OpusMeum」、説明文は「&lt;作品名&gt; の
   プライバシーポリシーです。」、canonical は文書の URL 自身。構造化データは載せない（作品の
   `CreativeWork` は作品のページが1つだけ持つ）。共有カードは作品の画像
 - sitemap には書いた文書のページだけを載せる。写し（Cache API）・CSP（script なし）は
@@ -608,7 +608,7 @@ Worker より先に配られる（`public/`）。
 | `/app.css` | 全画面のスタイル。公開ページ・404 はこれだけを読む（`?v=` は中身の版。配り手は見ない） |
 | `/admin.css` | 管理画面だけの規則。管理画面は `/app.css` のあとにこれを読む |
 | `/preview.css` | 管理者専用プレビューの案内だけの規則。公開ページの `/app.css` と一緒に読む |
-| `/assets/…` | favicon（`favicon.svg`・`favicon-32.png`・検索結果の印の `favicon-96.png`・`apple-touch-icon.png`）、ページの外で使うワードマーク（`opushall-wordmark.svg`）、サイトの `og:image`（`opushall-card.png`。1200×630。画像がある作品はその作品の画像）。どれも `scripts/logo/export.mjs` が `src/ui/logo.ts` から書き、版を持たないので既定のキャッシュのまま（favicon の4つはページから読む URL に印の形の版 `?v=` を付ける。Google が URL ごとに前の印を覚え続けたため。ファイルの名前と配り方は変えない）。作品・プロフィールの検査素材は本番には同梱せず、ローカル KV に入れる |
+| `/assets/…` | favicon（`favicon.svg`・`favicon-32.png`・検索結果の印の `favicon-96.png`・`apple-touch-icon.png`）、ページの外で使うワードマーク（`opusmeum-wordmark.svg`）、サイトの `og:image`（`opusmeum-card.png`。1200×630。画像がある作品はその作品の画像）。どれも `scripts/logo/export.mjs` が `src/ui/logo.ts` から書き、版を持たないので既定のキャッシュのまま（favicon の4つはページから読む URL に印の形の版 `?v=` を付ける。Google が URL ごとに前の印を覚え続けたため。ファイルの名前と配り方は変えない）。作品・プロフィールの検査素材は本番には同梱せず、ローカル KV に入れる |
 
 **ここに `robots.txt` や `sitemap.xml` を置かないこと。** どちらも Worker が
 公開ページと同じ式から組み立てていて、`public/` に同じ名前のファイルを置いた瞬間に

@@ -1,5 +1,5 @@
 /*
-  OpusHall — 公開ページと管理画面の共通スタイル。
+  OpusMeum — 公開ページと管理画面の共通スタイル。
 
   値を決めるのはこのファイルの :root だけ。各セレクタに生の色やサイズを
   書かないこと。値が散ると、差に意味があるのか後から分からなくなる。
@@ -60,47 +60,47 @@
 }
 
 /*
-  英大文字の見出しと札の書体 OpusHall Display（ロゴと同じ字。src/ui/letters.ts から
+  英大文字の見出しと札の書体 OpusMeum Display（ロゴと同じ字。src/ui/letters.ts から
   scripts/font/build.mjs が組む）。500 はロゴと同じ線の太さで、700 は節の見出しと小さな札。
   名前に中身の版を持つ（Poppins と同じく1年・immutable で配る）
 */
 @font-face {
-  font-family: 'OpusHall Display';
+  font-family: 'OpusMeum Display';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'OpusHall Display';
+  font-family: 'OpusMeum Display';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
 }
 
 /*
-  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusHall Display の字で出す面。--font-sans の先頭に
+  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusMeum Display の字で出す面。--font-sans の先頭に
   置くので、本文・目次・押し手・管理画面のどの書体の中の矢印も、この面が先に拾う（字の
   書体の矢印は細い線の別の形で、ロゴの字と並ばなかった）。unicode-range なので矢印の無い
-  ページでは取りに行かない。ファイルは上の OpusHall Display と同じ（同じ URL を2度取らない）
+  ページでは取りに行かない。ファイルは上の OpusMeum Display と同じ（同じ URL を2度取らない）
 */
 @font-face {
-  font-family: 'OpusHall Arrows';
+  font-family: 'OpusMeum Arrows';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
 @font-face {
-  font-family: 'OpusHall Arrows';
+  font-family: 'OpusMeum Arrows';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
@@ -119,11 +119,11 @@
   --admin-sample-height: 100px;
 
   --font-sans:
-    'OpusHall Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
+    'OpusMeum Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
     sans-serif;
   /*
     等幅の書体は持たない。英字だけの札（技術の英大文字の小見出し・見出しの件数・
-    管理画面の ADMIN）は節の見出しと同じ OpusHall Display（--font-caps）で組む——前は等幅で、
+    管理画面の ADMIN）は節の見出しと同じ OpusMeum Display（--font-caps）で組む——前は等幅で、
     1ページに英字の札の書体が2つ並んだ。打ち込んだ文字が入る札は、日本語を1字も含まない
     ときだけ lang="en" が付き（components.tsx の langOf）、英大文字の札の書体はその
     :lang(en) にだけ掛ける。年と期間は「2024 — 現在」と和文を含む書き方に決めた
@@ -145,14 +145,14 @@
   --font-display: var(--font-latin);
 
   /*
-    英大文字の見出しと札の書体（上の @font-face の OpusHall Display。ロゴの OPUSHΛLL と同じ字で、
+    英大文字の見出しと札の書体（上の @font-face の OpusMeum Display。ロゴの OPUSMEUM と同じ字で、
     A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
     掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
     連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
     だけ——目次・押し手・作品名のように大文字と小文字で組むものは --font-display のまま。
     持たない字（& など）は後ろの Poppins に落ちる。読み上げと検索には書いた字のまま渡る
   */
-  --font-caps: 'OpusHall Display', var(--font-latin);
+  --font-caps: 'OpusMeum Display', var(--font-latin);
 
   /* 節の見出し（Cavani の字間の広い大文字）の字間。和文の見出しは -ja（広げすぎると語に読めない） */
   --track-label: 0.42em;
@@ -267,12 +267,12 @@
   --top-clear: calc(var(--top-h) + var(--sp-5));
 
   /*
-    上の帯のロゴ（ワードマーク OPUSHΛLL）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
-    （15px で 111px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
+    上の帯のロゴ（ワードマーク OPUSMEUM）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
+    （15px で 122px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
     突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）
   */
   --brand-h: 15px;
-  --wordmark-ratio: 7.379;
+  --wordmark-ratio: 8.155;
   /*
     帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
     test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
@@ -793,7 +793,7 @@ body[data-site] > .frame {
 }
 
 /*
-  ワードマーク（OPUSHΛLL。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
+  ワードマーク（OPUSMEUM。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
   大きさを決め、幅は縦横比から。字の色を継ぐ（currentColor）
 */
 .brand__word {

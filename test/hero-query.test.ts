@@ -24,7 +24,7 @@ async function uncachedHero(query = '') {
   })
   const ctx = createExecutionContext()
   const response = await app.fetch(
-    new Request(`https://opushall.test/${query}`),
+    new Request(`https://opusmeum.test/${query}`),
     uncachedEnv({ DB: database }),
     ctx,
   )

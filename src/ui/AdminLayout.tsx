@@ -26,7 +26,7 @@ const AdminHead = ({ title }: { title: string }) => (
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <ColorSchemeMeta />
     <meta name="robots" content="noindex" />
-    <title>{title} — OpusHall Admin</title>
+    <title>{title} — OpusMeum Admin</title>
     <FaviconLinks />
     <Stylesheets admin />
   </head>

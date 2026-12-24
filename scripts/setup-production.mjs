@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
-const repository = 'iam74k4/OpusHall'
+const repository = 'iam74k4/OpusMeum'
 const api = async (path, method = 'GET', body) => {
   const args = ['api', `repos/${repository}/${path}`, '-X', method]
   if (body) args.push('--input', '-')

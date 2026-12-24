@@ -25,10 +25,10 @@ const configured: SiteSettings = {
   heroRoles: 'System Engineer\niOS Developer',
   contactLead: '開発に関するご相談をお待ちしています。',
   email: 'hello@example.test',
-  github: 'https://github.com/opushall-example',
-  instagram: 'https://www.instagram.com/opushall.example',
-  x: 'https://x.com/opushall_example',
-  discord: 'opushall_example',
+  github: 'https://github.com/opusmeum-example',
+  instagram: 'https://www.instagram.com/opusmeum.example',
+  x: 'https://x.com/opusmeum_example',
+  discord: 'opusmeum_example',
   discordUrl: 'https://discord.com/users/123456789012345678',
   availability: 'open',
   availabilityReply: '2日以内',
@@ -218,8 +218,8 @@ describe('サイト設定', () => {
         tagline: 'あ'.repeat(SITE_SETTING_LIMITS.tagline + 1),
         email: 'hello@example.test?bcc=other@example.test',
         github: 'javascript:alert(1)',
-        instagram: 'instagram.com/opushall',
-        x: 'http://x.com/opushall',
+        instagram: 'instagram.com/opusmeum',
+        x: 'http://x.com/opusmeum',
       }),
     })
     expect(response.status).toBe(400)
@@ -424,11 +424,11 @@ describe('Discord', () => {
   })
 
   it('URL だけでも Contact のページを作り、表には URL の頭を落として出す', async () => {
-    await saveSiteSettings(db(), { ...SITE, discordUrl: 'https://discord.gg/opushall' })
+    await saveSiteSettings(db(), { ...SITE, discordUrl: 'https://discord.gg/opusmeum' })
     await touch()
     expect(await okText('/')).toContain('href="/contact"')
     expect(await okText('/contact')).toContain(
-      '<span class="contact-list__to">discord.gg/opushall</span>',
+      '<span class="contact-list__to">discord.gg/opusmeum</span>',
     )
   })
 
@@ -438,7 +438,7 @@ describe('Discord', () => {
       'https://example.com/users/123456789012345678',
       'http://discord.com/users/123456789012345678',
       'https://discord.com/users/iam74k4',
-      'https://discord.gg/opushall?x=1',
+      'https://discord.gg/opusmeum?x=1',
       'https://discord.com.evil.test/users/123456789012345678',
     ]) {
       const response = await signed('/admin/site', {
@@ -450,8 +450,8 @@ describe('Discord', () => {
     }
     for (const discordUrl of [
       'https://discord.com/users/123456789012345678',
-      'https://discord.gg/opushall',
-      'https://discord.com/invite/opushall',
+      'https://discord.gg/opusmeum',
+      'https://discord.com/invite/opusmeum',
     ]) {
       const response = await signed('/admin/site', {
         method: 'POST',

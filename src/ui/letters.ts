@@ -1,7 +1,7 @@
 /*
-  OpusHall の字の形（ここが正）。ロゴ（src/ui/logo.ts）と、英字の見出し・札の書体
-  OpusHall Display（scripts/font/build.mjs が public/assets に書き出す）が、同じ字をここから描く。
-  ロゴの O・P・U・S・Λ・H・L は、この字を線の太さ 2.6 で並べたもの。
+  OpusMeum の字の形（ここが正）。ロゴ（src/ui/logo.ts）と、英字の見出し・札の書体
+  OpusMeum Display（scripts/font/build.mjs が public/assets に書き出す）が、同じ字をここから描く。
+  ロゴの O・P・U・S・M・E は、この字を線の太さ 2.6 で並べたもの。
 
   決まりは4つで、どの字もこれだけで組む——
   - 線の太さは字の中で一定（s）。曲線は正円の弧（S だけは上下2つの楕円）
@@ -129,7 +129,7 @@ export const lambdaShape = (s: number, x = 0, width = LAMBDA.width, flip = false
 const stems = (s: number, x: number, width: number) => [x + s / 2, x + width - s / 2] as const
 
 /*
-  字。幅は外形の幅（線の太さを変えても同じ）。ロゴの字（O P U S H Λ L）は、ロゴの
+  字。幅は外形の幅（線の太さを変えても同じ）。ロゴの字（O P U S M E）は、ロゴの
   並べ方の数（字の芯の位置）から、外形の左端を引いた形で描いている
 */
 const O: Letter = {
@@ -909,7 +909,7 @@ const macron = (base: Letter): Letter => ({
   },
 })
 
-export const LETTERS = { O, P, U, S, H, L, A } as const
+export const LETTERS = { O, P, U, S, M, E } as const
 
 /*
   書体に入れる字。小文字は大文字と同じ形にする（この書体は大文字だけの書体で、

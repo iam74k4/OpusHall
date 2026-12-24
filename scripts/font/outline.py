@@ -1,5 +1,5 @@
 """
-OpusHall Display の woff2 を組む（scripts/font/build.mjs が呼ぶ）。
+OpusMeum Display の woff2 を組む（scripts/font/build.mjs が呼ぶ）。
 
 字の形は src/ui/letters.ts が正で、build.mjs がそこから描いた骨組み（線の path と塗りの
 path、字の箱）を JSON で標準入力に渡す。ここは輪郭にして書体の形にするだけで、形を決めない。

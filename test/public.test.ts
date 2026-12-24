@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import faviconFile from 'virtual:asset:favicon.svg'
-import wordmarkFile from 'virtual:asset:opushall-wordmark.svg'
+import wordmarkFile from 'virtual:asset:opusmeum-wordmark.svg'
 import appleTouchIcon from 'virtual:asset-base64:apple-touch-icon.png'
 import favicon96 from 'virtual:asset-base64:favicon-96.png'
 import assetFiles from 'virtual:assets'
@@ -265,7 +265,7 @@ describe('名乗り', () => {
     const html = await okText('/')
     expect(html).toContain('"@type":"Organization"')
     // 中の member の列はそのまま。Team ブロックも members テーブルも生きている
-    expect(html).toContain('"url":"https://opushall.dev/members/hoshino"')
+    expect(html).toContain('"url":"https://opusmeum.dev/members/hoshino"')
   })
 
   it('Team の見出しに添えを置かない。訳語も人数も', async () => {
@@ -308,7 +308,7 @@ describe('名乗り', () => {
 
     const profile = await okText('/members/okazaki')
     expect(profile).toContain('<span class="nameplate__latin" lang="en">Okazaki Takanari</span>')
-    expect(profile).toContain('<title>岡崎 昂功（Okazaki Takanari） — OpusHall</title>')
+    expect(profile).toContain('<title>岡崎 昂功（Okazaki Takanari） — OpusMeum</title>')
     expect(ld(await okText('/')).alternateName).toBe('Okazaki Takanari')
     // 全体ページの Profile の名札にも出る
     expect(await okText('/all')).toContain('class="nameplate__latin"')
@@ -318,7 +318,7 @@ describe('名乗り', () => {
     await seedMember()
     const profile = await okText('/members/okazaki')
     expect(profile).not.toContain('nameplate__latin')
-    expect(profile).toContain('<title>岡崎 昂功 — OpusHall</title>')
+    expect(profile).toContain('<title>岡崎 昂功 — OpusMeum</title>')
     expect(await okText('/')).not.toContain('alternateName')
   })
 
@@ -365,18 +365,18 @@ describe('名乗り', () => {
     for (const file of [wordmarkFile, faviconFile]) {
       expect(file).not.toMatch(/<image|data:|href=/)
     }
-    // favicon は Projects の OpusHall のアイコンと同じく角を丸め、iPhone のホーム画面は丸めない
+    // favicon は Projects の OpusMeum のアイコンと同じく角を丸め、iPhone のホーム画面は丸めない
     // （iOS が同じ角丸で切り抜き、透明の角は黒く塗る。src/ui/logo.ts の iconSvg）
     expect(faviconFile).toContain(` rx="${ICON.radius}"`)
     expect(iconSvg('square')).not.toContain(' rx=')
-    // 印は入れ子の Λ。直線だけで描き（弧も曲線も持たない）、内の Λ は外の Λ の線の内側に
-    // 隙間を空けて収まる（重なると 16px のタブで1つの塊に潰れる）
+    // 印は壁に掛けた額と落款の絵。直線（額・紐・落款）と、釘の正円1つだけで描く（弧も曲線も持たない）
     for (const [, d = ''] of faviconFile.matchAll(/<path d="([^"]+)"/g)) {
-      expect(d).toMatch(/^[MLZ0-9 .-]+$/)
+      expect(d).toMatch(/^[MLHVZ0-9 .-]+$/)
     }
-    ICON.feet.slice(1).forEach((foot, at) => {
-      expect((ICON.feet[at] ?? 0) - ICON.width).toBeGreaterThan(foot)
-    })
+    expect(faviconFile.match(/<circle /g)).toHaveLength(1)
+    // 紐は額の幅より狭い（幅いっぱいに張ると屋根に見えて、家の絵になる）。落款は額の内側に収まる
+    expect(ICON.wire.half * 2).toBeLessThan(ICON.frame.width / 2)
+    expect(ICON.seal.size + ICON.seal.gap).toBeLessThan(ICON.frame.width / 2 - ICON.frame.border)
     // 書き出した PNG も同じ。左上の角の画素が、favicon は透明・ホーム画面は塗り
     expect(await cornerAlpha(favicon96)).toBe(0)
     expect(await cornerAlpha(appleTouchIcon)).toBe(255)
@@ -414,7 +414,7 @@ describe('名乗り', () => {
       'favicon-32.png',
       'favicon-96.png',
       'apple-touch-icon.png',
-      'opushall-card.png',
+      'opusmeum-card.png',
     ]) {
       expect(read, file).toContain(file)
     }
@@ -424,8 +424,8 @@ describe('名乗り', () => {
       'poppins-500',
       'poppins-600',
       'poppins-700',
-      'opushall-display-500',
-      'opushall-display-700',
+      'opusmeum-display-500',
+      'opusmeum-display-700',
     ]) {
       expect(
         [...read].some((file) => file?.startsWith(`${face}.`)),
@@ -435,7 +435,7 @@ describe('名乗り', () => {
     for (const file of read) expect(assetFiles, file).toContain(file)
     const OUTSIDE = new Set([
       // ページの外で使うワードマーク（ページはインラインの SVG で描く）
-      'opushall-wordmark.svg',
+      'opusmeum-wordmark.svg',
       // 同梱した書体（Poppins）に添えるライセンス（SIL OFL は書体と一緒に配ることを求める）
       'poppins-OFL.txt',
     ])
@@ -487,11 +487,11 @@ describe('名乗り', () => {
     expect([...marks]).toHaveLength(1)
     expect([...marks][0]).toContain(`viewBox="${WORDMARK.viewBox}"`)
     /*
-      上の帯・ログイン・共有カード・素材で同じ1つの形（大きさで形を変えない）。どれも Λ の塗りと、
+      上の帯・ログイン・共有カード・素材で同じ1つの形（大きさで形を変えない）。どれも M の塗りと、
       ほかの字の線の2つの path だけで、絵も飾りも持たない
     */
     for (const mark of [[...marks][0] ?? '', wordmarkFile, cardSvg()]) {
-      expect(mark).toContain(`d="${WORDMARK.lambda}"`)
+      expect(mark).toContain(`d="${WORDMARK.fills}"`)
       expect(mark).toContain(`d="${WORDMARK.strokes}"`)
       expect(mark.match(/<path /g)).toHaveLength(2)
     }
@@ -499,7 +499,7 @@ describe('名乗り', () => {
 
   it('上の帯のロゴはワードマークと、リンクの名前の字。絵は読み上げに出さない', async () => {
     /*
-      ワードマーク（OPUSHΛLL）は aria-hidden なので、リンクの名前は .sr-only の
+      ワードマーク（OPUSMEUM）は aria-hidden なので、リンクの名前は .sr-only の
       字が持つ——名前の無いリンクにならない（WCAG 4.1.2）
     */
     const top = topOf(await okText('/'))
@@ -529,22 +529,22 @@ describe('名乗り', () => {
     const home = await okText('/')
     // 1人：サイト自身がその人。url はサイトの origin
     expect(home).toContain(`"@type":"Person","name":"${solo.name}"`)
-    expect(home).toContain('"url":"https://opushall.dev"')
-    expect(home).not.toContain('"url":"https://opushall.dev/members/okazaki"')
+    expect(home).toContain('"url":"https://opusmeum.dev"')
+    expect(home).not.toContain('"url":"https://opusmeum.dev/members/okazaki"')
 
     // 2人目が公開されると器に戻り、member[] の中では各自の URL を名乗る
     await seedMember({ slug: 'hoshino', name: '星野' })
     const org = await okText('/')
     expect(org).toContain('"@type":"Organization"')
-    expect(org).toContain('"url":"https://opushall.dev/members/okazaki"')
-    expect(org).toContain('"url":"https://opushall.dev/members/hoshino"')
+    expect(org).toContain('"url":"https://opusmeum.dev/members/okazaki"')
+    expect(org).toContain('"url":"https://opusmeum.dev/members/hoshino"')
 
     /*
       個人ページ：その人の URL。1人のサイトの個人ページは並びの途中なので
       名乗り自体を載せない（上の「名乗りは入口のページだけ」）。見るのは2人以上のとき
     */
     const mine = await okText('/members/okazaki')
-    expect(mine).toContain('"url":"https://opushall.dev/members/okazaki"')
+    expect(mine).toContain('"url":"https://opusmeum.dev/members/okazaki"')
   })
 })
 
@@ -559,7 +559,7 @@ describe('入口の画面', () => {
       '置いておく。',
     ])
     // 句読点が無ければ1つの塊のまま（英語は塊の中の空白で折れる）
-    expect(splitPhrases('OpusHall')).toEqual(['OpusHall'])
+    expect(splitPhrases('OpusMeum')).toEqual(['OpusMeum'])
     expect(splitPhrases('Okazaki Takanari')).toEqual(['Okazaki Takanari'])
     expect(splitPhrases('')).toEqual([''])
     // 欧文の約物では切らない（英語は塊の中の空白で折れる。行を決めるのは打った改行だけ）
@@ -660,7 +660,7 @@ describe('足元', () => {
       '/all',
     ]) {
       const foot = footOf(await okText(path))
-      expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusHall<\/p>/)
+      expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusMeum<\/p>/)
       expect(foot, path).not.toContain('岡崎 昂功')
       expect(foot, path).not.toContain('System Engineer')
       expect(foot, path).not.toContain(SITE.tagline)
@@ -686,7 +686,7 @@ describe('足元', () => {
 
     for (const path of ['/', '/projects', '/team', '/members/okazaki', '/contact', '/all']) {
       const foot = footOf(await okText(path))
-      expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusHall<\/p>/)
+      expect(foot, path).toMatch(/<p class="foot__meta">© \d{4} OpusMeum<\/p>/)
       expect(foot, path).not.toContain('星野')
     }
   })
@@ -713,7 +713,7 @@ describe('足元', () => {
     await seedItem()
 
     const html = await okText('/')
-    expect(html).toContain('<title>岡崎 昂功（System Engineer） — OpusHall</title>')
+    expect(html).toContain('<title>岡崎 昂功（System Engineer） — OpusMeum</title>')
     expect(html).toContain('content="岡崎 昂功（System Engineer）のポートフォリオ。')
   })
 })
@@ -2403,7 +2403,7 @@ describe('個人ページは1ページ', () => {
 
   it('経歴の行は書いた期間のまま並べ、いまの行にも印を付けない', async () => {
     /*
-      前は期間が「現在」で終わる行に四芒星を付けていた（天体の飾り）。名前を OpusHall に
+      前は期間が「現在」で終わる行に四芒星を付けていた（天体の飾り）。名前を OpusMeum に
       替えたときに飾りごと外した。どの行も同じ形で描く
     */
     await seedMember({
@@ -3302,7 +3302,7 @@ describe('共有カードとページごとの説明文', () => {
     const html = await okText('/')
 
     expect(html).toContain(
-      `<meta property="og:image" content="${SITE.origin}/assets/opushall-card.png"/>`,
+      `<meta property="og:image" content="${SITE.origin}/assets/opusmeum-card.png"/>`,
     )
     // サイトの1枚は横長（1200×630）なので、貼り先では大きい札になる
     expect(html).toContain('<meta property="og:image:width" content="1200"/>')
@@ -3335,7 +3335,7 @@ describe('共有カードとページごとの説明文', () => {
     expect(html).toContain('<meta property="og:image:alt" content="音量ミキサーの画面"/>')
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image"/>')
     // サイトの1枚は出さない（og:image は1つ）
-    expect(html).not.toContain('/assets/opushall-card.png"/>')
+    expect(html).not.toContain('/assets/opusmeum-card.png"/>')
     expect(html.match(/property="og:image"/g) ?? []).toHaveLength(1)
   })
 
@@ -3377,7 +3377,7 @@ describe('共有カードとページごとの説明文', () => {
     })
     const avifPage = await okText('/apps/item/avif')
     expect(avifPage).toContain(
-      `<meta property="og:image" content="${SITE.origin}/assets/opushall-card.png"/>`,
+      `<meta property="og:image" content="${SITE.origin}/assets/opusmeum-card.png"/>`,
     )
   })
 
@@ -3403,7 +3403,7 @@ describe('共有カードとページごとの説明文', () => {
     for (const path of ['/apps/item/appmixer', '/projects', '/all']) {
       const html = await okText(path)
       expect(html, path).toContain(
-        `<meta property="og:image" content="${SITE.origin}/assets/opushall-card.png"/>`,
+        `<meta property="og:image" content="${SITE.origin}/assets/opusmeum-card.png"/>`,
       )
       expect(html, path).toContain('<meta name="twitter:card" content="summary_large_image"/>')
     }
@@ -3664,7 +3664,7 @@ describe('左の柱', () => {
         行き先だけを移して足元に1行残していたころは、その1行のぶんだけ短いページが縦に送れた）
       */
       const mark = footOf(html).match(/<p class="foot__meta">[^<]*<\/p>/)?.[0]
-      expect(mark, path).toMatch(/© \d{4} OpusHall/)
+      expect(mark, path).toMatch(/© \d{4} OpusMeum/)
       expect(pillar.split('<div class="pillar__foot">')[1], path).toContain(mark)
     }
   })
@@ -3772,7 +3772,7 @@ describe('読み込みの幕', () => {
     const mark = top.slice(top.indexOf('<svg class="opening__mark"'))
     const svg = mark.slice(0, mark.indexOf('</svg>'))
     expect(svg).toContain(`viewBox="${WORDMARK.viewBox}"`)
-    expect(svg).toContain(`d="${WORDMARK.lambda}"`)
+    expect(svg).toContain(`d="${WORDMARK.fills}"`)
     expect(svg).toContain(`d="${WORDMARK.strokes}"`)
     expect(svg).not.toMatch(/<g\b|opening__o/)
     // 幕は飾り。押す手も字も持たない
@@ -4157,7 +4157,7 @@ describe('転送をブラウザに覚えさせるか', () => {
       expect(response.headers.get('location'), `${path} ${round}`).toBe(location)
       // 写しから返すとき（hit）も、同じ cache-control を付け直す
       expect(response.headers.get('cache-control'), `${path} ${round}`).toBe('no-cache')
-      expect(response.headers.get('x-opushall-cache'), path).toBe(round)
+      expect(response.headers.get('x-opusmeum-cache'), path).toBe(round)
     }
   }
 
@@ -4196,7 +4196,7 @@ describe('転送をブラウザに覚えさせるか', () => {
     for (const round of ['miss', 'hit']) {
       const response = await get('/apps')
       expect(response.status, round).toBe(301)
-      expect(response.headers.get('x-opushall-cache'), round).toBe(round)
+      expect(response.headers.get('x-opusmeum-cache'), round).toBe(round)
       expect(response.headers.get('cache-control'), round).toBeNull()
     }
   })

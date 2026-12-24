@@ -69,7 +69,7 @@ export function safeNext(value: string | null | undefined): string | null {
   // ブラウザが正規化する %2e の階層移動と、ルーターが読む %61uth なども同じ検査に通す
   let path: string
   try {
-    path = decodeURIComponent(new URL(value, 'https://opushall.invalid').pathname)
+    path = decodeURIComponent(new URL(value, 'https://opusmeum.invalid').pathname)
   } catch {
     return null
   }
@@ -81,7 +81,7 @@ export function safeNext(value: string | null | undefined): string | null {
 }
 
 /*
-  クッキーの Secure は https のときだけ。本番（opushall.dev）は常に https なので
+  クッキーの Secure は https のときだけ。本番（opusmeum.dev）は常に https なので
   必ず付く。http://localhost の開発では、Secure のクッキーを捨てるブラウザが
   あり（Safari）、付けるとログインの往復そのものが通らなくなる
 */

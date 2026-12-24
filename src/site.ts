@@ -5,14 +5,14 @@ import { isHttpsUrl } from './lib/format'
   管理画面の「サイト設定」から変更する。空の DB に個人の連絡先を埋め込まない。
 */
 /*
-  前の名前（AstLog）のドメイン。同じ Worker で受け、同じパスと query のまま公開先へ 301 で送る
-  （src/index.tsx。wrangler.toml の routes にも同じホストを置く）
+  前の名前（OpusHall・AstLog）のドメイン。同じ Worker で受け、同じパスと query のまま公開先へ
+  301 で送る（src/index.tsx。wrangler.toml の routes にも同じホストを置く）
 */
-export const LEGACY_HOSTS: readonly string[] = ['astlog.dev']
+export const LEGACY_HOSTS: readonly string[] = ['opushall.dev', 'astlog.dev']
 
 export const SITE = {
-  name: 'OpusHall',
-  origin: 'https://opushall.dev',
+  name: 'OpusMeum',
+  origin: 'https://opusmeum.dev',
   tagline: 'つくったものを、ひとつずつ記録する。',
   // 入口の大見出し（職種）の下のリード文。空なら出さない（説明文は名前と肩書きだけで組む）
   heroLead: '',

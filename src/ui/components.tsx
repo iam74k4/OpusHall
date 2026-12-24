@@ -156,7 +156,7 @@ export const Stylesheets = ({
     <link rel="stylesheet" href={STYLESHEETS.app} />
     {/*
       上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 と、節の見出しと英大文字の札の
-      OpusHall Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
+      OpusMeum Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
       見つけてからだと、その往復のぶん字の差し替えが遅れる。600 は入口では使わず、先に取らないと
       初めて開いた Projects の作品名が一瞬だけ代わりの書体で出た）。400 は画像の番号
       （.gallery__count）だけなので、見つけてからでよい。URL は app.css の @font-face と同じ
@@ -185,14 +185,14 @@ export const Stylesheets = ({
     />
     <link
       rel="preload"
-      href="/assets/opushall-display-500.55d60053.woff2"
+      href="/assets/opusmeum-display-500.9ed13a6c.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
     />
     <link
       rel="preload"
-      href="/assets/opushall-display-700.1f444d9c.woff2"
+      href="/assets/opusmeum-display-700.4a12a91f.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -210,16 +210,16 @@ export const Stylesheets = ({
 export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" />
 
 /*
-  favicon。ロゴの印（入れ子の Λ）を墨の角丸の四角に載せたもの（Projects の OpusHall のアイコンと
+  favicon。印（壁に掛けた額と落款の絵）を墨の角丸の四角に載せたもの（Projects の OpusMeum のアイコンと
   同じ1枚。src/ui/logo.ts の iconSvg）を SVG のまま読ませ、読めない環境には同じ絵の PNG を渡す
-  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、Λ が白いから——透明のままだと
-  明るいタブの帯では Λ が消える。
+  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、絵の線が白いから——透明のままだと
+  明るいタブの帯では絵が消える。
   PNG はタブの 32px と、検索結果の印の 96px（Google は 48px の倍数の正方形を求める）。
   公開・管理・404 の外枠がどれも置く。
 
   URL には印の形から作った版（?v=…。CSS と同じ作り方）を付ける。Google は favicon を URL
-  ごとに覚えていて、同じ URL の中身を Λ に替えてから10日以上たっても、検索結果には前の
-  ブラックホールの絵が出続けた。形（iconSvg）を変えた日に URL も変わるので、次にトップを
+  ごとに覚えていて、同じ URL の中身を替えてから10日以上たっても、検索結果には前の
+  絵が出続けた。形（iconSvg）を変えた日に URL も変わるので、次にトップを
   読んだときに新しい印として取り直す。PNG も同じ iconSvg から書き出すので、版は SVG の
   2つの形（角丸・四角）で足りる。配り方は版の無い素材のまま（public/_headers の既定）
 */
@@ -245,7 +245,7 @@ export const FaviconLinks = () => (
 )
 
 /*
-  上の帯の左端のロゴ（ワードマーク OPUSHΛLL）。押すと入口へ。大きさは1つだけ
+  上の帯の左端のロゴ（ワードマーク OPUSMEUM）。押すと入口へ。大きさは1つだけ
   （app.css の --brand-h）。
 
   絵は aria-hidden で、リンクの名前は .sr-only の字（サイトの名前）が持つ（WCAG 4.1.2。

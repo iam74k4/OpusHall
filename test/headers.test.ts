@@ -2,12 +2,14 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import assetSums from 'virtual:asset-sha256'
 import assetFiles from 'virtual:assets'
 import assetHeaders from 'virtual:repo:public/_headers'
+import wranglerToml from 'virtual:repo:wrangler.toml'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import appCss from '../public/app.css'
 import { saveSiteSettings } from '../src/db/queries'
 import app from '../src/index'
 import { createSession, HOST_SESSION_COOKIE } from '../src/lib/auth'
 import { HSTS, PERMISSIONS_POLICY } from '../src/lib/headers'
+import { LEGACY_HOSTS, SITE } from '../src/site'
 import { ADMIN_BEHAVIOR, ADMIN_CSP } from '../src/ui/admin-behavior'
 import { GALLERY_BEHAVIOR, GALLERY_CSP, isGalleryPage } from '../src/ui/gallery-behavior'
 import {
@@ -86,7 +88,7 @@ describe('応答のヘッダ', () => {
       expectPageHeaders(response, path)
       // 訪問者に返す公開ページは共有のキャッシュに置いてよい（no-store は管理画面だけ）。
       // ここはどれも写しの無い1度目で、写しから返すときの no-cache は test/page-cache.test.ts
-      expect(response.headers.get('x-opushall-cache'), path).toBe(
+      expect(response.headers.get('x-opusmeum-cache'), path).toBe(
         path === '/robots.txt' ? null : 'miss',
       )
       expect(response.headers.get('cache-control'), path).toBeNull()
@@ -98,7 +100,7 @@ describe('応答のヘッダ', () => {
     // D1 を持たない env で動かし、公開ページの読み出しを落とす（写しがあると
     // stale-if-error でそれが 200 で出るので、写しを持たない env で）
     const response = await app.fetch(
-      new Request('https://opushall.test/'),
+      new Request('https://opusmeum.test/'),
       uncachedEnv({ DB: undefined as unknown as D1Database }),
       ctx,
     )
@@ -313,7 +315,7 @@ describe('応答のヘッダ', () => {
     expect(response.headers.get('content-type')?.toLowerCase()).toBe('text/plain; charset=utf-8')
     expectPageHeaders(response, 'security.txt')
     expect(fields.Contact).toBe(`mailto:${TEST_SITE.email}`)
-    expect(fields.Canonical).toBe('https://opushall.dev/.well-known/security.txt')
+    expect(fields.Canonical).toBe('https://opusmeum.dev/.well-known/security.txt')
     const expires = Date.parse(fields.Expires ?? '')
     const day = 86_400_000
     expect(expires - Date.now()).toBeGreaterThan(30 * day)
@@ -357,7 +359,7 @@ describe('応答のヘッダ', () => {
     immutable にすると、差し替えた絵が1年届かない
   */
   /*
-    見出しの書体（Poppins と、英大文字の見出しと札の OpusHall Display）も1年・immutable。版の無い既定（毎回確かめる）のままだと、ページを
+    見出しの書体（Poppins と、英大文字の見出しと札の OpusMeum Display）も1年・immutable。版の無い既定（毎回確かめる）のままだと、ページを
     移るたびに書体の条件付き GET が1往復し、戻りが新しいページの最初の描画に間に合わないと、
     上の帯の字が一瞬だけ代わりの書体で描かれてから差し替わった。版は中身の SHA-256 の頭8桁を
     名前に持つ——中身だけを差し替えて名前を変え忘れると、古い書体が1年残るので、ここで落とす
@@ -368,7 +370,7 @@ describe('応答のヘッダ', () => {
     expect(fonts).toHaveLength(6)
     for (const file of fonts) {
       const version = file.match(
-        /^(?:poppins|opushall-display)-[1-9]00\.([0-9a-f]{8})\.woff2$/,
+        /^(?:poppins|opusmeum-display)-[1-9]00\.([0-9a-f]{8})\.woff2$/,
       )?.[1]
       expect(version, file).toBeDefined()
       expect(assetSums[file]?.slice(0, 8), file).toBe(version)
@@ -413,14 +415,14 @@ describe('応答のヘッダ', () => {
       expect(links[0], path).toMatch(version)
       expect(links[0], path).toMatch(/^\/app\.css/)
       // 上の帯・見出し・作品名の Poppins（500・600・700）と、節の見出しと英大文字の札の
-      // OpusHall Display（500・700）は CSS を読み終える前から取りに行く。
+      // OpusMeum Display（500・700）は CSS を読み終える前から取りに行く。
       // 取りに行く URL は CSS の @font-face と同じ（違うと、同じ書体を2度取る）
       for (const face of [
         'poppins-500',
         'poppins-600',
         'poppins-700',
-        'opushall-display-500',
-        'opushall-display-700',
+        'opusmeum-display-500',
+        'opusmeum-display-700',
       ]) {
         const font = appCss.match(new RegExp(`url\\('(/assets/${face}\\.[^']+)'\\)`))?.[1]
         expect(font, face).toBeDefined()
@@ -446,15 +448,15 @@ describe('応答のヘッダ', () => {
 })
 
 /*
-  前の名前（AstLog）のドメイン。貼られたリンクを殺さないよう、同じ Worker で受けて、同じパスと
-  query のまま公開先へ 301 で送る（src/index.tsx。CLAUDE.md「前の URL は殺さない」）。
+  前の名前（OpusHall・AstLog）のドメイン。貼られたリンクを殺さないよう、同じ Worker で受けて、
+  同じパスと query のまま公開先へ 301 で送る（src/index.tsx。CLAUDE.md「前の URL は殺さない」）。
   D1 にも写しにも聞かずに送るので、D1 の無い env でも 301 になる
 */
 describe('前の名前のドメイン', () => {
-  const legacy = async (path: string, init?: RequestInit) => {
+  const legacy = async (host: string, path: string, init?: RequestInit) => {
     const ctx = createExecutionContext()
     const response = await app.fetch(
-      new Request(`https://astlog.dev${path}`, { redirect: 'manual', ...init }),
+      new Request(`https://${host}${path}`, { redirect: 'manual', ...init }),
       uncachedEnv({ DB: undefined as unknown as D1Database }),
       ctx,
     )
@@ -462,22 +464,39 @@ describe('前の名前のドメイン', () => {
     return response
   }
 
+  /*
+    受けるドメインは wrangler.toml の routes が決め、送るかどうかは LEGACY_HOSTS が決める。
+    片方にだけ足すと、届かない（routes に無い）か、前のドメインのまま同じ中身を出す
+    （LEGACY_HOSTS に無い）。先頭は公開先（wrangler dev は先頭のホストを Worker に見せる）
+  */
+  it('wrangler.toml の routes は、公開先と前の名前のドメインをこの順に並べる', () => {
+    const hosts = [
+      ...wranglerToml.matchAll(/^\s*\{ pattern = "([^"]+)", custom_domain = true \},?$/gm),
+    ]
+    expect(hosts.map((found) => found[1])).toEqual([new URL(SITE.origin).hostname, ...LEGACY_HOSTS])
+    expect(LEGACY_HOSTS).toEqual(['opushall.dev', 'astlog.dev'])
+  })
+
   it('同じパスと query のまま、公開先へ素の 301 で送る', async () => {
-    for (const path of ['/', '/projects?kind=app', '/apps/item/appmixer', '/sitemap.xml']) {
-      const response = await legacy(path)
-      expect(response.status, path).toBe(301)
-      expect(response.headers.get('location'), path).toBe(`${TEST_SITE.origin}${path}`)
-      expect(response.headers.get('cache-control'), path).toBeNull()
-      expect(response.headers.get('x-content-type-options'), path).toBe('nosniff')
+    for (const host of LEGACY_HOSTS) {
+      for (const path of ['/', '/projects?kind=app', '/apps/item/appmixer', '/sitemap.xml']) {
+        const response = await legacy(host, path)
+        expect(response.status, host + path).toBe(301)
+        expect(response.headers.get('location'), host + path).toBe(`${TEST_SITE.origin}${path}`)
+        expect(response.headers.get('cache-control'), host + path).toBeNull()
+        expect(response.headers.get('x-content-type-options'), host + path).toBe('nosniff')
+      }
     }
   })
 
   it('管理画面も送る（前のドメインのクッキーでは入らせない）', async () => {
-    for (const init of [undefined, { method: 'POST', body: form({ name: 'x' }) }]) {
-      const response = await legacy('/admin/members', init)
-      expect(response.status).toBe(301)
-      expect(response.headers.get('location')).toBe(`${TEST_SITE.origin}/admin/members`)
-      expect(response.headers.get('set-cookie')).toBeNull()
+    for (const host of LEGACY_HOSTS) {
+      for (const init of [undefined, { method: 'POST', body: form({ name: 'x' }) }]) {
+        const response = await legacy(host, '/admin/members', init)
+        expect(response.status, host).toBe(301)
+        expect(response.headers.get('location'), host).toBe(`${TEST_SITE.origin}/admin/members`)
+        expect(response.headers.get('set-cookie'), host).toBeNull()
+      }
     }
   })
 
@@ -541,7 +560,7 @@ describe('500 のログ', () => {
     try {
       const ctx = createExecutionContext()
       const response = await app.fetch(
-        new Request(`https://opushall.test${path}?from=log-test`, {
+        new Request(`https://opusmeum.test${path}?from=log-test`, {
           method: 'POST',
           headers: { cookie: `${HOST_SESSION_COOKIE}=${token}` },
           body,
@@ -610,7 +629,7 @@ describe('500 のログ', () => {
       const ctx = createExecutionContext()
       // D1 を持たない env——読み出しの手前で TypeError になる
       const response = await app.fetch(
-        new Request('https://opushall.test/projects'),
+        new Request('https://opusmeum.test/projects'),
         uncachedEnv({ DB: undefined as unknown as D1Database }),
         ctx,
       )

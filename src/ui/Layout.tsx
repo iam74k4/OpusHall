@@ -33,7 +33,7 @@ export type NavItem = { href: string; label: string; active?: boolean }
   1枚に戻す（X が og:image に読むのは JPEG / PNG / WebP / GIF だけ）。
 
   **それ以外のページはサイトの1枚**（SITE_IMAGE）。素材はリポジトリにある
-  public/assets/opushall-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
+  public/assets/opusmeum-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
   cardSvg から scripts/logo/export.mjs が書き出す）。個人の名前や顔は焼き込まない——
   メンバーの顔は管理画面からアップロードしたプロフィールだけに載せ、空の DB で個人の顔を
   公開しない。前は 1024 角のロゴで、貼り先では小さい札（summary）にしかならなかった。
@@ -58,7 +58,7 @@ export type OgImage = {
 }
 
 const SITE_IMAGE: OgImage = {
-  url: `${SITE.origin}/assets/opushall-card.png`,
+  url: `${SITE.origin}/assets/opusmeum-card.png`,
   alt: `${SITE.name}（${SITE.origin.replace('https://', '')}）`,
   type: 'image/png',
   width: 1200,
@@ -90,7 +90,7 @@ const ShareImage = ({ image }: { image: OgImage }) => (
 
   骨格は1つ——上に帯（ロゴと目次。貼り付く）、その下に本文、底に足元（著作権表示と
   サイトの行き先）。色も書体も選ばせない——見た目は1つ（白と墨、見出しの欧文は
-  Poppins、英大文字の見出しと札はロゴと同じ字の OpusHall Display）。
+  Poppins、英大文字の見出しと札はロゴと同じ字の OpusMeum Display）。
 
   内容・絞り込み・ページの移動はサーバーが決める。作品ページだけ固定ハッシュの
   ショーケース補助を持つ（src/ui/gallery-behavior.ts）。ページを移るときの切り替え（app.css の

@@ -14,9 +14,9 @@ const run = (args) => {
   const result = spawnSync('npx', ['wrangler', ...args], { stdio: 'inherit' })
   if (result.status !== 0) throw new Error(`ローカル seed が失敗しました (${result.status})`)
 }
-const directory = await mkdtemp(join(tmpdir(), 'opushall-seed-'))
+const directory = await mkdtemp(join(tmpdir(), 'opusmeum-seed-'))
 try {
-  run(['d1', 'execute', 'opushall', '--local', '--file=./seed.sql'])
+  run(['d1', 'execute', 'opusmeum', '--local', '--file=./seed.sql'])
   run(['kv', 'bulk', 'put', await demoMediaFile(directory), '--binding', 'MEDIA', '--local'])
   const touch = spawnSync(process.execPath, ['scripts/touch-site.mjs', '--local'], {
     stdio: 'inherit',
