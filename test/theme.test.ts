@@ -1363,15 +1363,15 @@ describe('Profile と Contact の並べ方', () => {
 
   it('連絡先の表と受付状況が横に並ぶ幅では、2つの表の上の罫線を同じ高さにそろえる', () => {
     expect(bodyOf(sheet, '.contact {')).toContain('container: contact / inline-size')
-    // 条件は2つの下限と間の和（--contact-main 400 + --availability-col 260 + --sp-7 32）
-    const wide = blockAt(sheet, '@container contact (min-width: 692px) {')
+    // 条件は2つの下限と間の和（--contact-main 456 + --availability-col 304 + --sp-7 32）
+    const wide = blockAt(sheet, '@container contact (min-width: 792px) {')
     expect(bodyOf(wide, '.contact__body {')).toContain('display: grid')
     expect(bodyOf(wide, '.contact__main,\n  .availability {')).toContain('display: contents')
     expect(bodyOf(wide, '.contact-list {')).toContain('grid-area: 2 / 1')
     expect(bodyOf(wide, '.availability__list {')).toContain('grid-area: 2 / 2')
     expect(bodyOf(wide, '.availability > .side-head {')).toContain('align-self: end')
-    expect(sheet).toContain('--contact-main: 400px;')
-    expect(sheet).toContain('--availability-col: 260px;')
+    expect(sheet).toContain('--contact-main: 456px;')
+    expect(sheet).toContain('--availability-col: 304px;')
   })
 
   it('受付の状態の選択肢は 600 以上で2つずつ。添えの文は1字だけ落とさない', () => {

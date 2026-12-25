@@ -69,7 +69,7 @@ export const MAIL_TOPICS = [
   {
     label: '業務の自動化',
     subject: '業務の自動化のご相談',
-    example: '例: 毎朝の受注の集計を、手作業から自動にしたい',
+    example: '例: 毎朝の受注の集計を自動にしたい',
     cues: [
       { label: 'いまの手順', hint: 'だれが、何を使って進めているか' },
       { label: '困っていること', hint: '時間がかかる所・間違えやすい所' },

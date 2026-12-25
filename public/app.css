@@ -362,6 +362,11 @@
   /* 行の題の左のアイコン（.entry__icon）。題の字より一回り大きく、1行目の高さの真ん中に置く */
   --entry-icon: calc(var(--fs-display-xs) * 1.7);
   /*
+    アプリのアイコンの絵が四辺に持つ余白（1024 の枠に 824 の角丸 = 100 / 1024）。題の頭と縦に
+    そろえる所では、このぶん左へ寄せて、角丸の縁を字の頭に合わせる
+  */
+  --icon-inset: 0.0977;
+  /*
     技術の行の添え（.skill-row__note）の最小の幅。添えの字の em で、「3年以上」が収まる幅。
     添えの長さ（「1年以上」と取得年の「2021」）が違っても、塊をまたいで項目の頭がそろう
   */
@@ -379,10 +384,12 @@
   /*
     Contact の上の段（.contact__body）。誘いの1文と表（.contact__main）と受付状況
     （.availability）は、2つの下限の和が入る幅なら横に並び、入らなければ受付状況が表の下へ回る
-    （1440 の本文の列で横、900 前後と電話では縦）。受付状況の札の列は Response が1行に入る幅
+    （1180 以上の画面で横、それより狭い幅では縦）。表の下限は、メールの行（札・アドレス・矢印・
+    写す手）が折れずに入る幅。400px のころは、横に並んだ iPad の幅でアドレスが「gmail.c / om」と
+    折れた。受付状況の札の列は Response が1行に入る幅
   */
-  --contact-main: 400px;
-  --availability-col: 260px;
+  --contact-main: 456px;
+  --availability-col: 304px;
   --availability-label: 104px;
   /*
     見出しと説明の組（.pairs。相談の流れ）の1列の幅の下限。1440 の本文の
@@ -1750,6 +1757,7 @@ body[data-site] > .frame {
   flex: none;
   width: var(--head-icon);
   height: var(--head-icon);
+  margin-inline-start: calc(var(--head-icon) * var(--icon-inset) * -1);
 }
 
 .head__text {
@@ -2010,8 +2018,11 @@ body[data-site] > .frame {
 
 .gallery__open {
   grid-column: 2;
+  justify-self: start;
   color: var(--ink-weak);
   white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
 }
 
 .shots--showcase .gallery {
@@ -2243,6 +2254,11 @@ body[data-site] > .frame {
   transition:
     background var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease);
+}
+
+/* 半角の × は、並ぶ全角の ＋ より小さく見える */
+.viewer__hand[data-viewer-close] {
+  font-size: var(--fs-lg);
 }
 
 .viewer__hand[hidden],
@@ -2641,7 +2657,7 @@ body[data-site] > .frame {
 .entry__icon {
   position: absolute;
   top: calc(var(--sp-6) + (var(--entry-title-lh) - var(--entry-icon)) / 2);
-  left: 0;
+  left: calc(var(--entry-icon) * var(--icon-inset) * -1);
   width: var(--entry-icon);
   height: var(--entry-icon);
   pointer-events: none;
@@ -3150,6 +3166,13 @@ body[data-site] > .frame {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 組が4つのときは、3つと1つに分けない（4列に足りない幅では2列） */
+@container contact (min-width: 440px) and (max-width: 895px) {
+  .pairs:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .pairs__item {
@@ -3702,13 +3725,13 @@ body[data-site] > .frame {
 }
 
 /*
-  表と受付状況が横に並ぶ幅（--contact-main + --availability-col + 間 --sp-7 = 692px。クエリの
+  表と受付状況が横に並ぶ幅（--contact-main + --availability-col + 間 --sp-7 = 792px。クエリの
   条件には段を書けないので、和をここに書く）では、2つの表の上の罫線を同じ高さにそろえる。
   上の段に誘いの1文と受付状況の見出し、下の段に連絡先の表と受付状況の行を置く格子にする
   （.contact__main と .availability の箱を外して、中身を格子に並べる）。並ばない幅は上の
   折り返しのまま
 */
-@container contact (min-width: 692px) {
+@container contact (min-width: 792px) {
   .contact__body {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -3754,6 +3777,11 @@ body[data-site] > .frame {
 .contact-list {
   width: min(100%, 40em);
   border-top: 1px solid var(--line);
+}
+
+/* Contact のページでは、下に続く受付状況・下書きと右端をそろえる */
+.contact__main > .contact-list {
+  width: 100%;
 }
 
 .contact-list__row {
@@ -3853,6 +3881,13 @@ body[data-site] > .frame {
 .contact-list dd:has(> .contact-list__copy) > .contact-list__link {
   flex: 1;
   min-width: 0;
+}
+
+/* いちばん狭い電話（320）では、アドレスを1行に残すために矢印を外す（写す手は残す） */
+@container contact (max-width: 310px) {
+  .contact-list__link[href^='mailto:']::after {
+    display: none;
+  }
 }
 
 .contact-list__copy {
@@ -4102,7 +4137,7 @@ body[data-site] > .frame {
   display: none;
 }
 
-/* 上の段の表と受付状況が横に並ぶ幅（:root の --contact-main の注記）で、手がかりを紙の右の列へ */
+/* 手がかりの説明が2行に折れずに入る幅で、手がかりを紙の右の列へ */
 @container contact (min-width: 692px) {
   .draft__paper {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
