@@ -35,14 +35,16 @@ workers.dev とプレビュー URL は無効。公開はデプロイ後で、購
 
 ランタイム依存は Hono と Drizzle だけ。
 開発ツールの間接依存（undici・sharp・旧 esbuild loader）は、セキュリティ修正版へ
-`package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**内容と導線は JavaScript なしで成立する**。
+`package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**文・作品・連絡先はサーバーが描き、JavaScript は操作を良くするところに使う**。
 動き（入口の読み込みの幕と
 幕開け・画面に入るときの現れ方・ページの切り替え）は CSS だけで付ける（読み込みの幕は
 外から入口へ来たときだけ）。飾りの形は持たず、字と罫線だけで組む
 （`CLAUDE.md` の「動き」「飾り」）。
 絞り込み・一覧をさがす欄・ページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
 公開ページの補助（`src/ui/site-behavior.ts`。さがす欄をその場で効かせる・Projects の行の横の見本・
-作品のショーケース・Contact のアドレスを写す手と相談の下書き）は、動けば足す手触りだけ。
+作品のショーケース・Contact のアドレスを写す手と相談の下書き）は、どのページも同じ1本。
+相談の下書きは1通のメールの姿の紙で、種類を選ぶと件名・書き出しの例・手がかりが替わり、メールのアプリ・Gmail・
+文面を写すの3つで送る（サイトは何も受け取らない。書いた文は、そのタブのあいだだけ読む人のブラウザに残る）。
 全部の応答に CSP（公開ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
 `X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`
 を付ける。任意の script は許さない。管理画面は `Cache-Control: no-store` と

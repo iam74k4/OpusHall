@@ -1111,6 +1111,12 @@ describe('連絡先の行き先', () => {
     expect(open).toMatch(/<div class="draft"[^>]* hidden="">/)
     expect(open.match(/<input type="radio" name="topic"/g)).toHaveLength(MAIL_TOPICS.length)
     expect(open.match(/ checked=""/g)).toHaveLength(1)
+    // 手がかりは種類ごとに1組ずつ置き、見えるのは選んだ種類のものだけ。件名も選んだ種類のもの
+    expect(open.match(/<ul class="draft__cues"/g)).toHaveLength(MAIL_TOPICS.length)
+    expect(open.match(/<ul class="draft__cues"[^>]* hidden="">/g)).toHaveLength(
+      MAIL_TOPICS.length - 1,
+    )
+    expect(open).toContain(`aria-live="polite">${MAIL_TOPICS[0].subject}</dd>`)
     expect(mainOf(await okText('/all'))).not.toMatch(/class="(?:draft|contact-list__copy)"/)
 
     await saveSiteSettings(db(), { ...SITE, availability: 'closed' })
