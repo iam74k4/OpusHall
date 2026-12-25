@@ -1427,7 +1427,7 @@ body[data-site] > .frame {
   font-size: var(--fs-meta);
 }
 
-@container page (min-width: 860px) {
+@container page (min-width: 760px) {
   .hero--cover:has(> .featured) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--featured-w);

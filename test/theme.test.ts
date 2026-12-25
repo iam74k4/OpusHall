@@ -1990,7 +1990,7 @@ describe('動き', () => {
 
   it('入口の作品は素では畳み、本文の枠が広いときだけ出す。大見出しは2列を使う', () => {
     expect(bodyOf(sheet, '.featured {')).toContain('display: none')
-    const wide = blockAt(sheet, '@container page (min-width: 860px) {')
+    const wide = blockAt(sheet, '@container page (min-width: 760px) {')
     expect(bodyOf(wide, '.hero--cover > .featured {')).toContain('display: grid')
     expect(bodyOf(wide, '.hero--cover:has(> .featured) > h1 {')).toContain('grid-column: 1 / -1')
     expect(sheet).toMatch(/\.frame > main \{[^}]*container: page \/ inline-size/)
