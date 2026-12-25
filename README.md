@@ -6,7 +6,7 @@
 名前は OpusMeum（ラテン語の opus meum。私の作品）。前の名前は OpusHall（その前は AstLog）で、
 リポジトリ・Worker・クッキーとヘッダの名前も opusmeum にそろえた。公開先は独自ドメイン
 `opusmeum.dev`。前の名前のドメイン `opushall.dev` と `astlog.dev` は同じパスへ 301 で送るためだけに
-残す（`src/site.ts` の `LEGACY_HOSTS`。移り方は「本番に出す」の「名前を替えたときの移り方」）。
+残す（`src/site.ts` の `LEGACY_HOSTS`。経緯は「本番に出す」の「前の名前から移ったこと」）。
 
 - 公開先: `https://opusmeum.dev`
 - 管理画面: `https://opusmeum.dev/admin`
@@ -450,85 +450,25 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
 を自分で通すこと。
 写しも自分で取る（下の「戻す」の2本の `d1 export`）。
 
-### 名前を替えたときの移り方
+### 前の名前から移ったこと
 
-前の名前（OpusHall）の本番から移るときに1度だけ、この順でやる。コードの側は済んでいる
-（Worker の名前・Custom Domain・クッキーとヘッダの名前・`opushall.dev` からの 301）。AstLog から
-OpusHall へ移ったときも同じ順だった。
+AstLog から OpusHall へ 2026-12-17 に、OpusHall から OpusMeum へ 2026-12-25 に移った。リポジトリ・
+Worker・D1・KV の名前はどれも opusmeum で、前の Worker `opushall` と前の D1 `astlog`・`opushall` は
+もう無い（D1 は名前を替えられないので、`opusmeum` を作って中身を写した。写した手順は、この節の
+前の版を git の履歴で見る）。
 
-1. `opusmeum.dev` を、本番と同じ Cloudflare のアカウントにゾーンとして置く
-   （Cloudflare Registrar で買えばそのまま置かれる）。DNS のレコードは足さない——
-   Custom Domain がデプロイのときに自分で作る。ゾーンが無いまま出すと、deploy は Custom Domain を
-   付ける所で落ちる（前の Worker は `opushall.dev` を出し続ける）
-2. OAuth のコールバックを新しいドメインへ向ける。Google のクライアントには
-   `https://opusmeum.dev/admin/auth/google/callback` を足す（`opushall.dev` のものは移り終えてから
-   消す）。本番で GitHub のログインも使っているなら、本番用 OAuth App はコールバックを1つしか
-   持てないので、Homepage URL を `https://opusmeum.dev`、Authorization callback URL を
-   `https://opusmeum.dev/admin/auth/github/callback` に書き換える（この時点から前の Worker の
-   GitHub ログインは通らない。公開ページは動く）
-3. 新しい Worker `opusmeum` に secret を入れる。secret は Worker ごとに持つので、前の
-   Worker `opushall` から引き継がれない。入れるのは前の Worker が持っていたものだけ
-   （`npx wrangler secret list --name opushall` で名前が見える。値は読めないので、提供元の画面から
-   写す）。`--name` を付けるのは、移る前の main で打っても `wrangler.toml` の前の名前に
-   入らないように。まだ無い Worker への `secret put` は空の Worker を作ってよいかを聞くので承ける。
-   **入れずに出すと、公開ページは動くが管理画面に入れない**
+前の名前で残しているものは、使っているから残している。
 
-   ```bash
-   npx wrangler secret put GOOGLE_CLIENT_ID --name opusmeum
-   npx wrangler secret put GOOGLE_CLIENT_SECRET --name opusmeum
-   # 本番で GitHub のログインも使うなら
-   npx wrangler secret put GITHUB_CLIENT_ID --name opusmeum
-   npx wrangler secret put GITHUB_CLIENT_SECRET --name opusmeum
-   ```
+- **ドメイン `opushall.dev` と `astlog.dev`**: 前の URL を同じパスへ 301 で送る。Nonet の販売ページと
+  アップデートの配信（`nonet.opushall.dev`）、問い合わせのメール（`support@astlog.dev`）も、この
+  ドメインの下にある。登録を切らすと、301 だけでなく、配ったアプリに更新が届かなくなる
+- **Search Console の `astlog.dev`**: 「アドレス変更」で `opusmeum.dev` へ移ったことを届けてある
+  （2026-12-26）。Google は届け出から 180 日、前のプロパティと 301 を見るので、そのあいだは外さない。
+  `opusmeum.dev` と `astlog.dev` の DNS の TXT（`google-site-verification`）は所有権の確認なので消さない
+- **Worker `opusmeum-placeholder`**: `www.opusmeum.dev` を `opusmeum.dev` へ送る
 
-4. リポジトリの名前を `OpusMeum` に替える（GitHub の Settings → General → Repository name）。
-   `scripts/setup-production.mjs` は新しい名前（`iam74k4/OpusMeum`）を引くので、替える前に
-   走らせると見つからずに落ちる。GitHub は前の URL からの転送を残すが、手元の clone は
-   向け直しておく（`git remote set-url origin https://github.com/iam74k4/OpusMeum.git`）
-5. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
-   `wrangler.toml` の `database_name`（`opusmeum`）はリポジトリの中の呼び名で、`database_id` は
-   前のまま（ダッシュボードの名前は `opushall`）。名前の合う D1 へは 9 で移す。`wrangler deploy` は
-   新しい Worker `opusmeum` に3つの Custom Domain を付け、前の Worker に付いていた `opushall.dev` と
-   `astlog.dev` はこのとき付け替わる（Actions の中では確認なしで付け替える。手元の
-   `npm run deploy` なら聞かれるので承ける）
-6. 確かめる。`https://opusmeum.dev` が開くこと、`https://opushall.dev/projects` と
-   `https://astlog.dev/projects` が `https://opusmeum.dev/projects` へ 301 で送られること、
-   `/admin` に入り直せること（ドメインもクッキーの名前も替わったので、前のログインは切れている。
-   紐づけは D1 の `user_identities` にあるので、`[vars]` はそのままで入れる）。作品に前の名前が
-   残っていれば（Projects の OpusHall の行など）、管理画面で名前と slug を直す（前の URL は 301 で残る）
-7. 新しい Worker で一通り確かめたら、前の Worker を消す（ダッシュボードの Workers & Pages か
-   `npx wrangler delete --name opushall`）。`opushall.dev` はもう付け替えてあるので落ちない。
-   `wrangler rollback` は同じ名前の Worker の版にしか戻らないので、名前を替える前の姿へ
-   戻す手は、前の Worker が残っているあいだ（ダッシュボードで Custom Domain を前の Worker へ
-   付け直す）だけ
-8. 提供元のログイン画面に出る名前（Google の同意画面のアプリ名・クライアントの表示名・GitHub の
-   OAuth App の名前）が前の名前なら、それぞれの画面で OpusMeum に替える（ID もシークレットも
-   変わらない）。Search Console などには `opusmeum.dev` を足し、Google には「アドレス変更」で
-   移ったことを知らせる
-9. D1 と KV の名前をそろえる（急がない。そろえなくても動く）。KV は `npx wrangler kv namespace
-   rename opushall-media --new-name opusmeum-media` で替わる（バインディングは id で引くので、
-   コードは変わらない）。D1 は名前を替えられないので、名前の合う D1 を作って中身を写し、
-   `wrangler.toml` の `database_id` を差し替えて出す。写すのは管理画面で保存しないあいだに、
-   **`wrangler.toml` の無いフォルダで**行う（リポジトリの中では名前 `opusmeum` が前の D1 の id に
-   結ばれていて、前の D1 に書いてしまう）
-
-   ```bash
-   npx wrangler d1 export opushall --remote --no-data --output schema.sql
-   npx wrangler d1 export opushall --remote --no-schema --output data.sql
-   npx wrangler d1 create opusmeum --location apac
-   npx wrangler d1 execute opusmeum --remote --file=schema.sql --yes
-   npx wrangler d1 execute opusmeum --remote --file=data.sql --yes
-   { echo 'DELETE FROM "sqlite_sequence";'; grep '^INSERT INTO "sqlite_sequence"' data.sql; } > sequence.sql
-   npx wrangler d1 execute opusmeum --remote --file=sequence.sql --yes
-   ```
-
-   最後の2行は下の「戻す」と同じ理由（続き番号が重なる）。`--no-schema` で書き出し直した
-   ものが `data.sql` と同じになるのを確かめてから差し替える。前の D1 `opushall` は控えとして残す
-   （移す前の時点へ Time Travel で戻るなら、こちらに当てる）
-
-写しを暗号化する鍵は替えなくてよい（名前を替える前に作った鍵で、そのまま開ける。この README は
-手元のファイルを `opusmeum-backup.key` と書くので、ファイルの名前も替えておく）。`opushall.dev` と
-`astlog.dev` の登録は、前の URL が貼られているあいだは続ける（切らすと 301 ごと届かなくなる）。
+写しを暗号化する鍵は、名前を替える前に作ったもので、そのまま開ける（この README は手元のファイルを
+`opusmeum-backup.key` と書く）。
 
 ### 公開ページの写し
 
