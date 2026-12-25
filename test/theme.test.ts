@@ -1610,6 +1610,7 @@ describe('文字の段', () => {
         '.side-head:lang(en)',
         '.availability dt',
         '.contact-list dt',
+        '.draft__head dt',
         '.admin-nav__brand',
         '.login__label',
       ].sort(),
@@ -1998,7 +1999,12 @@ describe('動き', () => {
 
   it('補助が出す手（写す・相談の下書き）と帯の受付状況は、出すときまで畳む', () => {
     // 部品の display が hidden を打ち消すと、動かない手が見えてしまう
-    expect(bodyOf(sheet, '.contact-list__copy[hidden],')).toContain('display: none')
+    expect(
+      bodyOf(
+        sheet,
+        '.contact-list__copy[hidden],\n.draft[hidden],\n.draft__cues[hidden],\n.draft__copy[hidden] {',
+      ),
+    ).toContain('display: none')
     expect(bodyOf(sheet, '.top__status {')).toContain('display: none')
   })
 

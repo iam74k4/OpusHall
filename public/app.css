@@ -3688,20 +3688,23 @@ body[data-site] > .frame {
 }
 
 /*
-  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。
-  欄は枠線の四角（公開ページでここだけが書く場所なので、下線1本より書く広さを見せる）。
+  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。その下は
+  1通のメールの姿をした紙（.draft__paper）——頭に To と Subject、続けて本文を書く。枠は紙の1本だけで、
+  本文の欄は自分の枠を持たない。手がかり（.draft__cue）は、狭い画面では紙の足元に並ぶ語、広い画面では
+  紙の右の列に説明つきで縦に並ぶ（列の幅は上の段の表と受付状況と同じ 3 : 2。下の @container）。
   出し入れは hidden（補助が動くときだけ現れる）
 */
 .contact-list__copy[hidden],
-.draft[hidden] {
+.draft[hidden],
+.draft__cues[hidden],
+.draft__copy[hidden] {
   display: none;
 }
 
 .draft {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
-  max-width: var(--measure);
 }
 
 .draft > .side-head {
@@ -3709,8 +3712,8 @@ body[data-site] > .frame {
 }
 
 .draft__topics {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--sp-3);
   min-width: 0;
   margin: 0;
@@ -3736,10 +3739,14 @@ body[data-site] > .frame {
 .draft__topic span {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tap);
   padding-inline: var(--sp-4);
   border: 1px solid var(--line-strong);
   font-size: var(--fs-sm);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 .draft__topic input:checked + span {
@@ -3753,21 +3760,207 @@ body[data-site] > .frame {
   outline-offset: var(--focus-ring);
 }
 
-.draft__text {
-  width: 100%;
-  padding: var(--sp-4);
+/* 紙。書いているあいだは枠を墨に上げる（欄は枠を持たないので、フォーカスは紙が見せる） */
+.draft__paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line-strong);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.draft__paper:has(.draft__text:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.draft__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  padding-inline: var(--sp-5);
+}
+
+.draft__head > * {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-block: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.draft__head dt {
+  padding-inline-end: var(--sp-5);
+  color: var(--ink-mid);
+  font-family: var(--font-caps);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: var(--track-caption);
+  text-transform: uppercase;
+}
+
+.draft__head dd {
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+/* 欄は書いた行数だけ伸びる（field-sizing を知らないブラウザでは、角をつまんで広げる） */
+.draft__text {
+  display: block;
+  width: 100%;
+  min-height: calc(5 * 1.8em + 2 * var(--sp-5));
+  padding: var(--sp-5);
+  border: 0;
   border-radius: 0;
+  outline: none;
   background: none;
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-md);
-  line-height: 1.7;
+  line-height: 1.8;
   resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  .draft__text {
+    field-sizing: content;
+    resize: none;
+  }
 }
 
 .draft__text::placeholder {
   color: var(--ink-weak);
+}
+
+.draft__count {
+  padding: 0 var(--sp-5) var(--sp-4);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.draft__cues {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-5);
+  margin: 0 var(--sp-5);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+/* 頭の ＋ が、押すと本文に足されることを言う。もう書いてあるものは ✓ で、押せない */
+.draft__cue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.draft__cue::before {
+  content: '＋';
+  color: var(--ink-weak);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.draft__cue:disabled {
+  color: var(--ink-weak);
+  cursor: default;
+}
+
+.draft__cue:disabled::before {
+  content: '✓';
+}
+
+.draft__hint {
+  display: none;
+}
+
+.draft__send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.draft__copy {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--ink-mid);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
+  cursor: pointer;
+}
+
+.draft__help {
+  font-size: var(--fs-sm);
+}
+
+.draft__help:empty {
+  display: none;
+}
+
+/* 上の段の表と受付状況が横に並ぶ幅（:root の --contact-main の注記）で、手がかりを紙の右の列へ */
+@container contact (min-width: 692px) {
+  .draft__paper {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-7);
+  }
+
+  .draft__topics {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .draft__head,
+  .draft__text,
+  .draft__count {
+    padding-inline-end: 0;
+  }
+
+  .draft__cues {
+    display: grid;
+    grid-area: 1 / 2 / span 2;
+    align-content: start;
+    margin: 0;
+    padding: 0 var(--sp-5) 0 0;
+    border: 0;
+  }
+
+  .draft__cues > li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .draft__cues > li:last-child {
+    border-bottom: 0;
+  }
+
+  .draft__cue {
+    padding-block: var(--sp-4);
+  }
+
+  .draft__hint {
+    display: block;
+    grid-column: 2;
+    color: var(--ink-weak);
+    font-size: var(--fs-meta);
+  }
 }
 
 .empty {
@@ -3935,7 +4128,9 @@ body[data-site] > .frame {
 .menu a:active,
 .band:active,
 .member:active,
-.back:active {
+.back:active,
+.draft__topic:active,
+.draft__cue:active:enabled {
   scale: var(--press);
 }
 
@@ -4021,6 +4216,15 @@ body[data-site] > .frame {
   */
   .cta:hover {
     background-size: 100% 100%;
+    color: var(--ink);
+  }
+
+  .draft__topic:hover input:not(:checked) + span {
+    border-color: var(--ink);
+  }
+
+  .draft__cue:enabled:hover::before,
+  .draft__copy:hover {
     color: var(--ink);
   }
 
@@ -4994,6 +5198,12 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* 選んだ種類の塗りは消えるので、下線で示す */
+  .draft__topic input:checked + span {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-2);
+  }
+
   :is(.toc, .pillar__nav, .menu) a[aria-current='page'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);

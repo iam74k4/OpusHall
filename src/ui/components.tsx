@@ -2486,30 +2486,101 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
 }
 
 /*
-  相談の下書き。種類を選んで一言書くと、件名と本文の入ったメールを開く。組むのは補助
-  （site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden のまま。連絡先の
-  表のメールがいつもの手）。送るのは読む人のメールのアプリで、このサイトは何も受け取らない
+  相談の下書き。1通のメールの姿（To・Subject・本文）をそのまま紙に見せ、選んだ種類で件名・書き出しの
+  例・手がかりが替わる。手がかり（.draft__cue）を押すと「いまの手順：」の行が本文に足される。
+
+  送る手は3つ——メールのアプリで開く・Gmail で開く・文面を写す。メールのアプリを設定していない
+  パソコンでは mailto: を押しても何も起きないので、1つに頼らない（押しても画面が離れなければ、
+  ほかの手を知らせる .draft__help を出す）。
+
+  組むのは補助（site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden の
+  まま。連絡先の表のメールがいつもの手）。送るのは読む人で、このサイトは何も受け取らない
 */
 const MailDraft = ({ email }: { email: string }) => (
   <div class="draft" data-draft={email} hidden>
-    <SideHeading level={2} text="Draft a mail" />
+    <SideHeading level={2} text="Write an email" />
     <fieldset class="draft__topics">
       <legend class="sr-only">ご相談の種類</legend>
       {MAIL_TOPICS.map((topic, index) => (
         <label class="draft__topic" key={topic.label}>
-          <input type="radio" name="topic" value={topic.subject} checked={index === 0} />
+          <input
+            type="radio"
+            name="topic"
+            value={topic.subject}
+            data-example={topic.example}
+            checked={index === 0}
+          />
           <span>{topic.label}</span>
         </label>
       ))}
     </fieldset>
-    <textarea
-      class="draft__text"
-      rows={3}
-      maxlength={MAIL_DRAFT_MAX}
-      aria-label="やりたいこと"
-      placeholder="やりたいことを一言"
-    />
-    <Cta href={`mailto:${email}`}>Open mail</Cta>
+    <div class="draft__paper">
+      <dl class="draft__head">
+        <dt lang="en">To</dt>
+        <dd>{email}</dd>
+        <dt lang="en">Subject</dt>
+        <dd data-draft-subject="" aria-live="polite">
+          {MAIL_TOPICS[0].subject}
+        </dd>
+      </dl>
+      <div class="draft__body">
+        <textarea
+          class="draft__text"
+          rows={5}
+          maxlength={MAIL_DRAFT_MAX}
+          aria-label="本文"
+          placeholder={MAIL_TOPICS[0].example}
+        />
+        <div class="draft__count" aria-hidden="true">
+          <span data-draft-count="">0</span> / {MAIL_DRAFT_MAX}
+        </div>
+      </div>
+      {MAIL_TOPICS.map((topic, index) => (
+        <ul
+          class="draft__cues"
+          key={topic.label}
+          data-cues={topic.subject}
+          aria-label="本文に足せる項目"
+          hidden={index > 0}
+        >
+          {topic.cues.map((cue) => (
+            <li key={cue.label}>
+              <button class="draft__cue" type="button" data-cue={cue.label}>
+                <span>{cue.label}</span>
+                <span class="draft__hint">{cue.hint}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+    <div class="draft__send">
+      <a class="cta" href={`mailto:${email}`} data-draft-open="" lang="en">
+        Open mail
+        <span class="cta__arrow" aria-hidden="true">
+          →
+        </span>
+      </a>
+      <a
+        class="cta cta--quiet"
+        href="https://mail.google.com/mail/"
+        rel="noreferrer"
+        target="_blank"
+        data-draft-gmail=""
+        lang="en"
+      >
+        Gmail
+        <span class="cta__arrow" aria-hidden="true">
+          ↗
+        </span>
+      </a>
+      <button class="draft__copy" type="button" data-copy={email} lang="en" hidden>
+        <span data-copy-text="" aria-live="polite">
+          Copy text
+        </span>
+      </button>
+    </div>
+    <div class="draft__help" role="status" data-draft-help="" />
   </div>
 )
 

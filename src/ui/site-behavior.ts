@@ -106,15 +106,23 @@ export const FIND_INIT = `(document) => {
 }`
 
 /*
-  Contact の補助。アドレスを写す手（data-copy）と、相談の下書き（data-draft）。どちらも HTML では
-  hidden で、ここが動くときだけ現れる。下書きは件名と本文を mailto: に組むだけで、どこへも送らない
+  Contact の補助。写す手（data-copy。連絡先の表のアドレスと、下書きの文面）と、相談の下書き
+  （data-draft。components.tsx の MailDraft）。どちらも HTML では hidden で、ここが動くときだけ現れる。
+
+  下書きは、件名と本文を mailto: と Gmail の新規作成の URL に組むだけで、このサイトのどこへも送らない。
+  - 書いた文と選んだ種類は、このタブのあいだだけ覚える（sessionStorage）——作品を見に行って戻っても
+    消えない
+  - 手がかりは本文の終わりに「いまの手順：」の行を足し、続きから打てるようにする。もう書いてある
+    手がかりは押せなくする
+  - メールのアプリが無いパソコンでは、mailto: を押しても何も起きない。押してしばらく画面が離れなければ、
+    ほかの手（Gmail・写す）を知らせる
 */
 const CONTACT_INIT = `root => {
   const view = root.defaultView;
-  const copy = root.querySelector('[data-copy]');
   const clipboard = view.navigator.clipboard;
-  if (copy && clipboard) {
+  if (clipboard) root.querySelectorAll('[data-copy]').forEach(copy => {
     const text = copy.querySelector('[data-copy-text]');
+    const label = text.textContent;
     let timer = 0;
     copy.hidden = false;
     copy.addEventListener('click', async () => {
@@ -125,20 +133,56 @@ const CONTACT_INIT = `root => {
         text.textContent = 'Failed';
       }
       view.clearTimeout(timer);
-      timer = view.setTimeout(() => { text.textContent = 'Copy'; }, 2000);
+      timer = view.setTimeout(() => { text.textContent = label; }, 2000);
     });
-  }
+  });
   const draft = root.querySelector('[data-draft]');
   if (!draft) return;
+  const to = draft.dataset.draft;
+  const key = 'opusmeum:draft';
+  const encode = encodeURIComponent;
   const area = draft.querySelector('textarea');
-  const open = draft.querySelector('a');
-  const to = open.href;
+  const topics = [...draft.querySelectorAll('input')];
+  const cues = [...draft.querySelectorAll('[data-cue]')];
+  const open = draft.querySelector('[data-draft-open]');
+  const mail = open.href;
+  const gmail = draft.querySelector('[data-draft-gmail]');
+  const copy = draft.querySelector('[data-copy]');
+  const subject = draft.querySelector('[data-draft-subject]');
+  const count = draft.querySelector('[data-draft-count]');
+  const help = draft.querySelector('[data-draft-help]');
   const write = () => {
-    const subject = draft.querySelector('input:checked').value;
-    const body = area.value.trim().replace(/\\r?\\n/g, '\\r\\n');
-    open.href = to + '?subject=' + encodeURIComponent(subject) +
-      (body ? '&body=' + encodeURIComponent(body) : '');
+    const topic = topics.find(one => one.checked);
+    const text = area.value.trim();
+    const body = text.replace(/\\r?\\n/g, '\\r\\n');
+    open.href = mail + '?subject=' + encode(topic.value) + (body && '&body=' + encode(body));
+    gmail.href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encode(to) +
+      '&su=' + encode(topic.value) + (body && '&body=' + encode(body));
+    copy.dataset.copy = 'To: ' + to + '\\nSubject: ' + topic.value + (text && '\\n\\n' + text);
+    if (subject.textContent !== topic.value) subject.textContent = topic.value;
+    area.placeholder = topic.dataset.example;
+    count.textContent = area.value.length;
+    draft.querySelectorAll('[data-cues]').forEach(list => { list.hidden = list.dataset.cues !== topic.value; });
+    const lines = area.value.split('\\n');
+    cues.forEach(cue => { cue.disabled = lines.some(line => line.startsWith(cue.dataset.cue + '：')); });
+    try { view.sessionStorage.setItem(key, JSON.stringify([topics.indexOf(topic), area.value])); } catch {}
   };
+  cues.forEach(cue => cue.addEventListener('click', () => {
+    const before = area.value.trimEnd();
+    const next = before + (before && '\\n') + cue.dataset.cue + '：';
+    if (next.length <= area.maxLength) area.value = next;
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+    write();
+  }));
+  open.addEventListener('click', () => view.setTimeout(() => {
+    if (root.hasFocus()) help.textContent = 'メールのアプリが開かないときは、Gmail で開くか、Copy text で写した文面をお送りください。';
+  }, 1500));
+  try {
+    const [index, text] = JSON.parse(view.sessionStorage.getItem(key));
+    topics[index].checked = true;
+    if (!area.value) area.value = text;
+  } catch {}
   draft.addEventListener('input', write);
   view.addEventListener('pageshow', write);
   write();
@@ -147,4 +191,4 @@ const CONTACT_INIT = `root => {
 
 export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${FIND_INIT})(document);(${CONTACT_INIT})(document);})();`
 
-export const SITE_CSP = 'sha256-2kJ12W8cTbelNvLV4Ah1EV5ANfVSjErlqDtP8oxK35U='
+export const SITE_CSP = 'sha256-bwAX+2Gnk/qGLw6JO66n36r/56N2uSRVIDMXaHbEJMs='

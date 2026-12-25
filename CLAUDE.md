@@ -93,11 +93,11 @@ CSS の版は `Stylesheets` が Worker に同梱した文字列から作る（`w
 
 ### JavaScript とリンク
 
-**内容と導線は JS なしでも成立する。** SSR・リンク・query・HTMLフォームと303を使う。
+**JavaScript は使ってよい**（2026-12-26 に所有者が決めた）。文・作品・連絡先は
+SSR で出し（検索と速さ）、移動はリンク、保存は HTML フォームと 303。
 JSON API / SPA は無い。公開ページは `src/ui/site-behavior.ts`、管理画面は
 `src/ui/admin-behavior.ts` の固定ハッシュ1本だけを許す（HTML でない応答は `script-src 'none'`）。
-JSON-LD はデータ。プレビューは実行script無し。公開の補助は動けば足す手触りだけ（さがす欄・横の見本・
-ショーケース・Contact の手）で、無くても用が足りる（`check:site`）。公開のスイッチも同じ（`check:admin`）。
+JSON-LD はデータ。プレビューは実行script無し。動かない手は `hidden` で置き、補助が出す（`check:site`・`check:admin`）。
 
 **畳んだ欄はエラー時に開く**（`FormDetails`）。URL・メールは `inputmode` とサーバー検証を使う
 （閉じた欄ではブラウザが修正先へフォーカスできない）。必須欄は畳まず `required` も使う。
@@ -370,7 +370,7 @@ Team に戻る。人数は数えて告知しない。
 
 **Contact は見える h1・誘いの1文・連絡先の表、あれば受付状況と相談の流れ**。1文（`contactLead`）は description
 にも使う。表は `dt` / `dd` で行き先は字（印刷に残る）。札の頭に足元の印。アドレスを写す手と相談の下書き
-（`MailDraft`。件名と本文を `mailto:` に組むだけで何も受け取らない）は `hidden` で置き、補助が出す。
+（`MailDraft`。1通のメールの姿の紙。メールのアプリ・Gmail・写すの3つで送り、サイトは何も受け取らない）は補助が出す。
 
 **ロゴは字で組む OPUSMEUM**（M は Λ を2つ。線の太さをそろえた幾何の大文字）。帯・ログイン・
 幕・共有カード・素材は同じ1つの形で、大きさで形を変えない。印だけのとき（favicon）は絵——壁に
