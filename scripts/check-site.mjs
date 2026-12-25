@@ -94,6 +94,80 @@ try {
       await mkdir(process.env.GALLERY_SCREENSHOTS, { recursive: true })
       await root.screenshot({ path: `${process.env.GALLERY_SCREENSHOTS}/gallery-${width}.png` })
     }
+    /*
+      画面いっぱいで見る枠。開く・前後・拡大・閉じる。閉じたら、最後に見ていた画像が
+      ショーケースでも選ばれ、そこへ焦点が戻る。修飾キー付きの押下は、今までどおり別タブに任せる
+    */
+    const viewer = page.locator('.viewer')
+    const stage = viewer.locator('[data-viewer-stage]')
+    const shown = () => stage.locator('img').getAttribute('src')
+    const source = (index) => slides.nth(index).locator('img').getAttribute('src')
+    const modified = await slides.nth(0).evaluate((el) => {
+      const link = el.querySelector('a')
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })
+      window.addEventListener('click', (e) => e.preventDefault(), { once: true })
+      let kept
+      link.addEventListener('click', (e) => (kept = !e.defaultPrevented), { once: true })
+      link.dispatchEvent(event)
+      return kept
+    })
+    assert.equal(modified, true)
+    assert.equal(await viewer.isVisible(), false)
+    await slides.nth(0).locator('.gallery__image').click()
+    assert.equal(await viewer.isVisible(), true)
+    assert.equal(await shown(), await source(0))
+    assert.equal(await viewer.locator('[data-viewer-count]').textContent(), '01 / 05')
+    const box = await viewer.boundingBox()
+    assert.deepEqual([box.width, box.height], [width, 1000])
+    const fits = await stage.evaluate((el) => {
+      const [a, b] = [el.getBoundingClientRect(), el.firstElementChild.getBoundingClientRect()]
+      return b.width > 0 && b.width <= a.width + 1 && b.height <= a.height + 1
+    })
+    assert.equal(fits, true, `${width}: 絵が枠に収まらない`)
+    await page.evaluate(() => document.activeElement.blur())
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await shown(), await source(1))
+    await viewer.locator('[data-viewer-step="1"]').click()
+    assert.equal(await shown(), await source(2))
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await shown(), await source(4))
+    const zoom = viewer.locator('[data-viewer-zoom]')
+    const before = (await stage.locator('img').boundingBox()).width
+    await zoom.click()
+    assert.ok((await stage.locator('img').boundingBox()).width >= before * 1.9)
+    assert.equal(await zoom.getAttribute('aria-label'), '元の大きさに戻す')
+    assert.ok(await stage.evaluate((el) => el.scrollWidth > el.clientWidth && el.scrollLeft > 0))
+    await stage.locator('img').click()
+    assert.ok(Math.abs((await stage.locator('img').boundingBox()).width - before) < 1)
+    // 横に払うと前後へ。縦の払いでは動かない
+    const swipe = (selector, dx, dy) =>
+      page.locator(selector).evaluate(
+        (el, [dx, dy]) => {
+          const at = (x, y) => [new Touch({ identifier: 1, target: el, clientX: x, clientY: y })]
+          const from = at(200, 300)
+          el.dispatchEvent(new TouchEvent('touchstart', { touches: from, changedTouches: from }))
+          el.dispatchEvent(new TouchEvent('touchend', { changedTouches: at(200 + dx, 300 + dy) }))
+        },
+        [dx, dy],
+      )
+    await swipe('.viewer__stage', 20, 160)
+    assert.equal(await shown(), await source(4))
+    await swipe('.viewer__stage', 120, 10)
+    assert.equal(await shown(), await source(3))
+    if (process.env.GALLERY_SCREENSHOTS)
+      await page.screenshot({ path: `${process.env.GALLERY_SCREENSHOTS}/viewer-${width}.png` })
+    await page.keyboard.press('Escape')
+    assert.equal(await viewer.isVisible(), false)
+    await stage.locator('img').waitFor({ state: 'detached' })
+    assert.equal(await slides.nth(3).getAttribute('data-active'), 'true')
+    assert.equal(
+      await slides.nth(3).evaluate((el) => el.contains(document.activeElement)),
+      true,
+      '閉じたあとの焦点',
+    )
+    await swipe('.shots--showcase .gallery', -120, 10)
+    assert.equal(await slides.nth(4).getAttribute('data-active'), 'true')
     await page.emulateMedia({ media: 'print' })
     assert.equal(await root.locator('.gallery__item:visible').count(), 5)
     assert.equal(await root.locator('.gallery__controls').isVisible(), false)
@@ -108,6 +182,23 @@ try {
   assert.equal(await noJS.locator('.gallery__item:visible').count(), 5)
   assert.equal(await noJS.locator('.gallery__controls').isVisible(), false)
   assert.equal(await noJS.locator('.gallery__image').first().getAttribute('target'), '_blank')
+  assert.equal(await noJS.locator('.viewer').isVisible(), false)
+  // 画像が1枚の作品: 絵を押すと開く。前後の手は出さない。JS 無しでは押す手ごと出ない
+  await noJS.goto(`${server.base}/works/item/portfolio`)
+  assert.equal(await noJS.locator('.shot__open').isVisible(), false)
+  const single = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await single.goto(`${server.base}/works/item/portfolio`)
+  await single.locator('.shot__open').click()
+  assert.equal(await single.locator('.viewer').isVisible(), true)
+  assert.equal(await single.locator('[data-viewer-step]:visible').count(), 0)
+  await single.locator('[data-viewer-close]').click()
+  await single.locator('.viewer img').waitFor({ state: 'detached' })
+  assert.equal(
+    await single.evaluate(() => document.activeElement.className),
+    'shot__open',
+    '閉じたあとの焦点（1枚）',
+  )
+  await single.close()
   await noJS.close()
 
   /*
@@ -232,6 +323,38 @@ try {
     await page.close()
     await plain.close()
   }
+  /*
+    見本の動画。とどまると絵の上で1回だけ流れ、一覧を離れると止めて捨てる。動きを減らす設定では
+    動かさない（映像のコーデックには依存しない——読み込みと再生は置き換えて、出し入れだけを見る）
+  */
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion })
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () => Promise.resolve()
+    })
+    await page.route('**/peek-clip.mp4', (route) => route.fulfill({ status: 204 }))
+    await page.goto(`${server.base}/projects`)
+    const row = page.locator('.entry[data-peek]').first()
+    await row.evaluate((el) => {
+      el.dataset.peekClip = '/images/items/peek-clip.mp4'
+      el.dataset.peekClipAlt = '見本の動画'
+    })
+    const clip = page.locator('.peek video')
+    await row.hover()
+    if (reducedMotion === 'reduce') {
+      await page.waitForTimeout(600)
+      assert.equal(await clip.count(), 0)
+    } else {
+      await clip.waitFor({ state: 'attached' })
+      assert.equal(await clip.evaluate((el) => el.muted && !el.loop), true)
+      await clip.evaluate((el) => el.dispatchEvent(new Event('playing')))
+      assert.equal(await page.locator('[data-peek-note]').textContent(), '見本の動画')
+      await page.locator('.head').first().hover()
+      assert.equal(await clip.count(), 0)
+      assert.equal(await page.locator('.peek img').isVisible(), true)
+    }
+    await page.close()
+  }
   // Contact: アドレスを写す・相談の下書き。JS 無しではどちらも出さず、表のメールだけが残る
   for (const width of [390, 1440]) {
     const context = await browser.newContext({
@@ -333,7 +456,20 @@ try {
     const tall = await page.evaluate(() => document.documentElement.scrollHeight)
     assert.ok(tall <= height, `${width}: 入口が1画面に収まらない（${tall} > ${height}）`)
     if (width === 1440) {
-      await page.locator('.featured').click()
+      // 番号に重ねる・止まると、その作品に替わる。見えるのはいつも1件
+      const works = page.locator('.featured__item')
+      const hands = page.locator('.featured__hand')
+      assert.equal(await works.filter({ visible: true }).count(), 1)
+      await hands.nth(1).hover()
+      assert.equal(await works.nth(1).isVisible(), true)
+      assert.equal(await works.filter({ visible: true }).count(), 1)
+      assert.equal(await hands.nth(1).getAttribute('aria-pressed'), 'true')
+      await hands.nth(0).focus()
+      assert.equal(await works.nth(0).isVisible(), true)
+      await hands.nth(1).click()
+      const goal = await works.nth(1).getAttribute('href')
+      await works.nth(1).click()
+      assert.equal(new URL(page.url()).pathname, goal)
       assert.match(new URL(page.url()).pathname, /^\/(apps|works)\/item\//)
       await page.locator('.top__status').click()
       assert.equal(new URL(page.url()).pathname, '/contact')
@@ -346,7 +482,7 @@ try {
   assert.equal(await whole.locator('.finder, .peek, .draft, .contact-list__copy').count(), 0)
   await whole.close()
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード）、Contact（写す・下書きの件名と本文と手がかり・送る3つの手・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・下書きの件名と本文と手がかり・送る3つの手・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、CSP を確認',
   )
 } finally {
   await browser?.close()

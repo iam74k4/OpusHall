@@ -214,7 +214,7 @@ export function renderBlock(
                 ) : null}
               </div>
             ) : null}
-            {data.featured ? <Featured item={data.featured} /> : null}
+            {data.featured ? <Featured items={data.featured} /> : null}
           </Hero>
         ),
       }

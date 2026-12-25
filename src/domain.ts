@@ -121,7 +121,7 @@ export type ItemImage = {
   height: number | null
 }
 
-// 入口に置く作品1件（components.tsx の Featured）が読む列だけ
+// 入口に置く作品（components.tsx の Featured）が読む列だけ
 export type FeaturedItem = Pick<
   ItemView,
   'type' | 'slug' | 'title' | 'year' | 'category' | 'imageUrl' | 'platformLabel'

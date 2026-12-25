@@ -678,21 +678,50 @@ export const Cta = ({
 )
 
 /*
-  入口の右下の作品1件（src/db/queries.ts の findFeaturedItem）。画像・題・札を1つのリンクに
-  する。広い枠でだけ見える（app.css の .featured）——狭い画面では入口を1画面に収めるほうを取る。
+  入口の右下の作品（src/db/queries.ts の listFeaturedItems）。画像・題・札を1つのリンクにする。
+  見えるのは先頭の1件で、2件以上あれば下に番号（01 02 …）を置き、重ねるか押すとその作品に
+  替わる（補助。site-behavior.ts の FEATURED_INIT。番号は補助が動くときだけ現れる）。自動では
+  替えない——隣で大見出しの言葉が打ち替わっているので、動くものを2つ並べない。
+  広い枠でだけ見える（app.css の .featured）——狭い画面では入口を1画面に収めるほうを取る。
   画像の alt は空（すぐ下の題がリンクの名前になり、画像の説明は作品のページにある）
 */
-export const Featured = ({ item }: { item: FeaturedItem }) => {
-  const href = itemHref(item)
-  const meta = [item.platformLabel ?? item.category, item.year].filter(Boolean).join(' · ')
-  return href && item.imageUrl ? (
-    <a class="featured" href={href}>
-      <span class="featured__shot">
-        <img src={item.imageUrl} alt="" loading="lazy" decoding="async" />
-      </span>
-      <span class="featured__title">{item.title}</span>
-      {meta ? <span class="featured__meta">{meta}</span> : null}
-    </a>
+export const Featured = ({ items }: { items: FeaturedItem[] }) => {
+  const shown = items.filter((item) => itemHref(item) && item.imageUrl)
+  return shown.length ? (
+    <div class="featured" data-featured="">
+      {shown.map((item, index) => {
+        const meta = [item.platformLabel ?? item.category, item.year].filter(Boolean).join(' · ')
+        return (
+          <a
+            class="featured__item"
+            key={item.slug}
+            href={itemHref(item) ?? undefined}
+            hidden={index > 0}
+          >
+            <span class="featured__shot">
+              <img src={item.imageUrl ?? undefined} alt="" loading="lazy" decoding="async" />
+            </span>
+            <span class="featured__title">{item.title}</span>
+            {meta ? <span class="featured__meta">{meta}</span> : null}
+          </a>
+        )
+      })}
+      {shown.length > 1 ? (
+        <div class="featured__hands" data-featured-hands="" hidden>
+          {shown.map((item, index) => (
+            <button
+              type="button"
+              class="featured__hand"
+              key={item.slug}
+              aria-label={`${item.title} を表示`}
+              aria-pressed={index === 0 ? 'true' : 'false'}
+            >
+              {twoDigits(index + 1)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   ) : null
 }
 
@@ -887,6 +916,7 @@ export const ItemRow = ({
   showKind?: boolean
 }) => {
   const href = itemHref(item)
+  const clip = live ? item.shots.find((shot) => isVideoUrl(shot.url)) : undefined
   const where = item.platformLabel ?? item.category
   const status = itemStatusName(item.status)
   const icon = item.iconUrl ? (
@@ -922,6 +952,8 @@ export const ItemRow = ({
       data-peek={live && item.imageUrl ? item.imageUrl : undefined}
       data-peek-alt={live && item.imageUrl && item.imageAlt ? item.imageAlt : undefined}
       data-peek-text={live && !item.imageUrl ? peekText(item) : undefined}
+      data-peek-clip={clip?.url}
+      data-peek-clip-alt={clip?.alt || undefined}
     >
       <ul class="entry__meta">
         {showKind ? <li lang="en">{KIND_NAME[item.type]}</li> : null}
@@ -1049,6 +1081,16 @@ export const Shot = ({ src, alt, lead }: { src: string; alt: string; lead?: bool
     ) : (
       <img src={src} alt={alt} decoding="async" fetchpriority={lead ? 'high' : undefined} />
     )}
+    {/* 画面いっぱいで見る手。絵いっぱいに重ねる。補助（viewer-behavior.ts）が動くときだけ現れる */}
+    {lead && src && !isVideoUrl(src) ? (
+      <button
+        type="button"
+        class="shot__open"
+        data-view={`「${alt}」を大きく表示`}
+        aria-label={`「${alt}」を大きく表示`}
+        hidden
+      />
+    ) : null}
   </figure>
 )
 
@@ -1117,6 +1159,7 @@ export const ItemDetail = ({
   return (
     <div class={only ? 'detail detail--shot' : 'detail'}>
       {only ? <Shot src={only.url} alt={only.alt} lead /> : null}
+      {only && !isVideoUrl(only.url) ? <Viewer /> : null}
       <div class="detail__text">
         {item.summary ? <Note paragraphs={[item.summary]} /> : null}
         <Metric item={item} />
@@ -1127,6 +1170,35 @@ export const ItemDetail = ({
     </div>
   )
 }
+
+/*
+  画像を画面いっぱいで見る枠（作品のページに1つ。開け閉めと中身は viewer-behavior.ts）。地は墨
+  ——紹介の画像の地と同じ色なので、絵の縁が画面に溶ける。閉じた <dialog> は何も出さないので、
+  補助が動かないところでは無いのと同じ（画像のリンクが別タブで原寸を開く）
+*/
+const Viewer = () => (
+  <dialog class="viewer" data-viewer="" aria-label="画像を大きく表示">
+    <div class="viewer__bar">
+      <span class="viewer__count" data-viewer-count="" aria-hidden="true" />
+      <button type="button" class="viewer__hand" data-viewer-zoom="" aria-label="拡大する">
+        ＋
+      </button>
+      <button type="button" class="viewer__hand" data-viewer-close="" aria-label="閉じる">
+        ×
+      </button>
+    </div>
+    <div class="viewer__stage" data-viewer-stage="" />
+    <div class="viewer__foot">
+      <p class="viewer__caption" data-viewer-caption="" aria-live="polite" />
+      <button type="button" class="viewer__hand" data-viewer-step="-1" aria-label="前の画像">
+        ←
+      </button>
+      <button type="button" class="viewer__hand" data-viewer-step="1" aria-label="次の画像">
+        →
+      </button>
+    </div>
+  </dialog>
+)
 
 /*
   画像が2枚以上の作品の共通ギャラリー。公開時は gallery-behavior.ts が
@@ -1166,6 +1238,8 @@ export const ItemShots = ({ images }: { images: ItemImage[] }) =>
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Full size: 画像${index + 1}「${image.alt}」（別タブ）`}
+                // 補助が動けば、別タブではなく画面いっぱいで見る（そのときの名前）
+                data-view={`画像${index + 1}「${image.alt}」を大きく表示`}
               >
                 <span class="gallery__frame">
                   <img
@@ -1248,6 +1322,7 @@ export const ItemShots = ({ images }: { images: ItemImage[] }) =>
           aria-atomic="true"
         />
       </div>
+      <Viewer />
     </div>
   ) : null
 
@@ -1663,7 +1738,8 @@ export const Finder = ({
 
 /*
   横の見本（Projects のページ。広い画面でマウスのあるときだけ）。行に重ねるか、キーボードで
-  題に止まると、その作品の画像（無ければ大きな字）と題、画像の説明をここに出す。中身は補助
+  題に止まると、その作品の画像（無ければ大きな字）と題、画像の説明をここに出す。動画を持つ作品は、
+  そのまま重ねていると動画に替わって1回流れる（音なし。行を離れると止まる）。中身は補助
   （site-behavior.ts）が行から写すので、ここは空の枠だけ——補助が印（data-peek）を立てるまで
   CSS が出さず、行の幅も変わらない。行にある字の写しなので、読み上げには流さない（aria-hidden）。
   絵は行の中には置かない（行の高さがそろわなくなる。ItemRow）

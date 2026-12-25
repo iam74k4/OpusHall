@@ -1409,7 +1409,7 @@ describe('ページの URL', () => {
     expect(home).not.toContain('href="/projects"')
   })
 
-  it('入口の作品は、並びの先頭から見て画像を持つ公開中の1件。無ければ置かない', async () => {
+  it('入口の作品は、並びの先頭から画像を持つ公開中のもの。見えるのは先頭の1件。無ければ置かない', async () => {
     await seedMember()
     await seedItem({ slug: 'plain', title: '画像なし', year: '2026' })
     await seedItem({ slug: 'draft', year: '2026', imageUrl: '/images/items/d.png', published: 0 })
@@ -1419,7 +1419,10 @@ describe('ページの URL', () => {
     await touch()
     const home = mainOf(await okText('/'))
     expect(home.match(/class="featured"/g)).toHaveLength(1)
-    expect(home).toContain('<a class="featured" href="/apps/item/new">')
+    expect(home).toContain('<a class="featured__item" href="/apps/item/new">')
+    // 2件目からは畳んでおき、替える番号は補助が動くときだけ現れる
+    expect(home).toMatch(/<a class="featured__item" href="\/apps\/item\/old" hidden(="")?>/)
+    expect(home).toMatch(/<div class="featured__hands" data-featured-hands="" hidden(="")?>/)
     expect(home).toContain(
       '<img src="/images/items/n.png" alt="" loading="lazy" decoding="async"/>',
     )
@@ -1855,7 +1858,7 @@ describe('作品1件の恒久リンク', () => {
     // 画像は文の列の横に並ぶ組み方（900 以上。app.css の .detail--shot）
     expect(main).toContain('<div class="detail detail--shot">')
     expect(main).toContain(
-      '<figure class="shot"><img src="/images/items/appmixer-ab12.png" alt="音量ミキサーの画面" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/appmixer-ab12.png" alt="音量ミキサーの画面" decoding="async" fetchpriority="high"/>',
     )
     /*
       説明（目録の2文）のあとに、本文の小節。以前は本文を次の画面（…/story）に分け、
@@ -1937,10 +1940,13 @@ describe('作品の画像の見せ方', () => {
     })
     const main = mainOf(await okText('/apps/item/one'))
     expect(main).toContain(
-      '<figure class="shot"><img src="/images/items/one-aaaaaaaa.png" alt="一枚の画面" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/one-aaaaaaaa.png" alt="一枚の画面" decoding="async" fetchpriority="high"/>',
     )
     expect(main).not.toContain('class="gallery"')
     expect(main).not.toContain('id="screenshots"')
+    // 画面いっぱいで見る手は、補助が動くときだけ現れる。閉じた枠はページに1つ
+    expect(main).toMatch(/<button type="button" class="shot__open"[^>]* hidden(="")?>/)
+    expect(main.match(/<dialog class="viewer"/g)).toHaveLength(1)
   })
 
   it('メインの画像が無い作品は、ほかの画像の1枚目がその作品の顔（共有カード・説明の組の絵）', async () => {
@@ -1956,7 +1962,7 @@ describe('作品の画像の見せ方', () => {
     await touch()
     const page = await okText('/apps/item/face')
     expect(mainOf(page)).toContain(
-      '<figure class="shot"><img src="/images/items/face-aaaaaaaa.png" alt="ほかの画像の1枚目" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/face-aaaaaaaa.png" alt="ほかの画像の1枚目" decoding="async" fetchpriority="high"/>',
     )
     expect(page).toContain(
       `<meta property="og:image" content="${SITE.origin}/images/items/face-aaaaaaaa.png"/>`,

@@ -237,6 +237,14 @@ UPDATE items SET
   image_height = 900
 WHERE id = 1;
 
+-- 画像が1枚の作品（文の列の横に絵が1枚の形。入口の作品は2件になり、番号で替えられる）
+UPDATE items SET
+  image_url = '/images/items/sample-screen-03.jpg',
+  image_alt = '見本のサイトの画面。差し色が黄色の画面',
+  image_width = 1440,
+  image_height = 900
+WHERE id = 5;
+
 -- アイコンのある作品をもう2件（一覧の行で、アイコンのある行と無い行が並ぶ形）
 UPDATE items SET icon_url = '/images/items/sample-icon-chat.png' WHERE id = 4;
 UPDATE items SET icon_url = '/images/items/sample-icon-site.png' WHERE id = 5;
