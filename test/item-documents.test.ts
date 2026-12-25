@@ -357,7 +357,7 @@ describe('管理画面の欄', () => {
     const item = await seedAppMixer({ support: '' })
     const signed = await signIn()
     const html = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(html).toContain('プライバシーポリシーとサポートを書く')
+    expect(html).toContain('規約とサポート')
     expect(html).toMatch(/<textarea[^>]*name="privacy"[^>]*>最終更新日/)
     expect(html).toMatch(/<textarea[^>]*name="support"[^>]*><\/textarea>/)
     expect(html).toContain(`${SITE.origin}/apps/item/appmixer/privacy に出る`)

@@ -146,6 +146,58 @@ describe('スタイルシートの分け方', () => {
     expect(layer(pinned)).toBeGreaterThan(layer(bodyOf(adminSheet, '.form-foot,')))
   })
 
+  it('フォームの部品・切り替え・さがす欄は、hidden を display より強くする規則と組で持つ', () => {
+    /*
+      切り替え（.parts）とさがす欄（.list-search）は hidden のまま出し、form-behavior.ts が外す。
+      選んでいない部品（.part）と当たらない行（.row）は補助が hidden を付ける。4つとも display を
+      持つので、hidden 属性の display: none が負ける——畳む規則が無いと、JS なしで動かない
+      切り替えが出て、選んでいない部品もさがして外した行も全部出たままになる
+    */
+    for (const hidden of [
+      '.part[hidden],\n.parts[hidden] {',
+      '.list-search[hidden],\n.row[hidden] {',
+    ]) {
+      expect(bodyOf(adminSheet, hidden)).toBe('display: none;')
+    }
+    // 付けるのは補助（属性の名前は AdminForm.tsx と form-behavior.ts の2か所にある）
+    expect(ADMIN_BEHAVIOR).toContain("querySelectorAll('[data-parts]')")
+    expect(ADMIN_BEHAVIOR).toContain("querySelectorAll('[data-filter]')")
+    // 切り替えは横に送る1行（折り返さない）で、的は --tap
+    const parts = bodyOf(adminSheet, '.parts {')
+    expect(parts).toContain('overflow-x: auto')
+    expect(parts).not.toContain('flex-wrap')
+    const tab = bodyOf(adminSheet, '.parts__tab {')
+    expect(tab).toContain('min-height: var(--tap)')
+    expect(tab).toContain('flex: none')
+    // 選んだ部品は墨の四角（色だけでなく aria-selected で言う）
+    expect(bodyOf(adminSheet, ".parts__tab[aria-selected='true'] {")).toContain(
+      'background: var(--accent)',
+    )
+    // 切り替えが動いているあいだだけ、畳んだ欄の頭を出さない（JS なしでは頭を押して開ける）
+    expect(
+      bodyOf(adminSheet, '.form[data-parted] .part > .form-details > .form-details__summary {'),
+    ).toBe('display: none;')
+    expect(adminSheet).not.toMatch(
+      /(?<!\[data-parted\] \.part > \.form-details > )\.form-details__summary \{\s*display: none/,
+    )
+  })
+
+  it('保存の帯は1段——公開の切り替え・保存・保存前にプレビューだけを横に並べる', () => {
+    /*
+      キャンセルと削除も帯に居たころは、電話の幅で2段（136px）になり、貼り付いた帯が画面の
+      6分の1を隠した。送ってきた先の欄が帯に隠れないための余白（--admin-bar-space）は帯の高さと
+      組で、帯を太らせたらこの段も
+    */
+    const bar = bodyOf(adminSheet, '.form-foot,\n.form > .form-actions {')
+    expect(bar).toContain('position: sticky')
+    expect(bar).toContain('bottom: 0')
+    expect(bar).toContain('env(safe-area-inset-bottom)')
+    expect(adminSheet).not.toContain('.form-actions__right')
+    expect(sheet).toMatch(/--admin-bar-space: 96px;/)
+    // 削除は帯の外（いちばん後ろの部品の足元）に、的は --tap
+    expect(bodyOf(adminSheet, '.delete-link {')).toContain('min-height: var(--tap)')
+  })
+
   it('作品のリンクの組は、1列に積んでも組の中より組の間を広く空ける', () => {
     /*
       600 未満はラベルと URL が1列に積まれる。同じ間隔で6段に並んでいたころは、

@@ -114,6 +114,45 @@ describe('作品の一覧', () => {
   })
 })
 
+describe('作品の一覧をさがす欄', () => {
+  it('行が増えてから出す。補助が動くまで隠し、行は出していない説明と技術でも当たる字を持つ', async () => {
+    /*
+      5件の一覧は見れば分かるので、欄を置かない（頭の手を増やさない）。8件からは、指で送って
+      探すより打つほうが早い。欄は form-behavior.ts が出す——動かなければ隠れたままで、一覧は
+      そのまま全部読める
+    */
+    const signed = await signIn()
+    for (let n = 1; n <= 7; n += 1) {
+      await seedItem({ title: `作品${n}`, slug: `item-${n}`, sortOrder: n * 10 })
+    }
+    expect(await (await signed('/admin/items')).text()).not.toContain('list-search')
+
+    const last = await seedItem({
+      title: '作品8',
+      slug: 'item-8',
+      summary: '音量を分ける常駐アプリ。',
+      sortOrder: 80,
+    })
+    await db().insert(schema.itemTags).values({ itemId: last.id, tag: 'SwiftUI', sortOrder: 0 })
+    const html = await (await signed('/admin/items')).text()
+    expect(html).toContain('<div class="list-search" data-filter=".row--project" hidden="">')
+    expect(html).toContain('aria-label="作品をさがす"')
+    // 当たらないときの1文は、最初は隠す
+    expect(html).toMatch(
+      /<p class="list-search__none" role="status" data-filter-none="" hidden="">/,
+    )
+    const row = html.slice(html.indexOf(`id="item-row-${last.id}"`)).split('>')[0] ?? ''
+    expect(row).toContain('data-search="')
+    for (const word of ['作品8', '音量を分ける常駐アプリ。', '個人開発', 'SwiftUI', '公開']) {
+      expect(row, word).toContain(word)
+    }
+    // さがす欄は名前を持たない（どのフォームにも送られない。絞るのは画面の上だけ）
+    const input = html.slice(html.indexOf('class="list-search"')).match(/<input\b[^>]*>/)?.[0] ?? ''
+    expect(input).toContain('type="search"')
+    expect(input).not.toContain('name=')
+  })
+})
+
 describe('メンバーの一覧', () => {
   it('一覧から公開と下書きを切り替える。前後に動かす手は無い（Team の順は編集画面の並び順）', async () => {
     const first = await seedMember({ slug: 'a', name: '青木', sortOrder: 10 })

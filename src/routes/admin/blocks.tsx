@@ -32,6 +32,7 @@ import { hasContact } from '../../site'
 import { BlockBodyFields } from '../../ui/AdminBlockFields'
 import {
   Confirm,
+  DeleteLink,
   Field,
   FormActions,
   FormKey,
@@ -370,13 +371,15 @@ const BlockForm = (props: {
           )}
         </div>
 
+        {/* 外す手は保存の帯に置かない（保存の隣にあると押し間違える）。フォームの足元 */}
+        {block ? (
+          <DeleteLink href={`/admin/blocks/${block.id}/delete?from=edit`} label="トップから外す…" />
+        ) : null}
+
         <div class="form-foot">
           <PublishToggle published={published} />
           <FormActions
-            cancelHref="/admin/blocks"
             previewAction={block ? `/admin/preview/blocks/${block.id}` : '/admin/preview/blocks'}
-            deleteHref={block ? `/admin/blocks/${block.id}/delete?from=edit` : undefined}
-            deleteLabel="トップから外す…"
           />
         </div>
       </form>

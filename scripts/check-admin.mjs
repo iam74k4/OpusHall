@@ -63,6 +63,25 @@ try {
     const response = await page.goto(dev.base + path, { waitUntil: 'networkidle' })
     assert.equal(response.status(), 200, path)
   }
+  /*
+    欄を見える所へ出す。フォームは部品に分かれていて（AdminForm.tsx の FormParts）、補助が動いて
+    いれば選んだ部品だけが出る——その欄のある部品の切り替えを押す。動いていなければ、欄を畳んで
+    いる頭（summary）を押す。どちらも人が押すのと同じ手で開く
+  */
+  const reveal = async (page, selector) => {
+    const field = page.locator(selector).first()
+    const tab = await field.evaluate((node) => node.closest('[data-part]')?.dataset.part)
+    if (tab && (await page.locator(`#tab-${tab}`).isVisible()))
+      await page.locator(`#tab-${tab}`).click()
+    if (await field.isVisible()) return
+    await page
+      .locator('details:not([open])')
+      .filter({ has: page.locator(selector) })
+      .last()
+      .locator('> summary')
+      .click()
+    await field.waitFor()
+  }
   const submit = async (page, status = 303) => {
     const response = page.waitForResponse(
       (r) => r.request().method() === 'POST' && !r.url().includes('/preview'),
@@ -103,7 +122,11 @@ try {
         const box = await field.boundingBox()
         const bar = await page.locator('.form-foot').boundingBox()
         assert.ok(box.y + box.height <= bar.y + 1, `${width}: 入力欄が保存バーに隠れる`)
-        if (width === 390) assert.ok(bar.height <= 136, '保存バーが大きすぎる')
+        // 保存の帯はどの幅でも1段（公開の切り替え・保存・保存前にプレビュー）
+        assert.ok(bar.height <= 72, `${width}: 保存バーが2段になっている ${bar.height}px`)
+        // 部品の切り替えは横に送る1行で、的は指の大きさ
+        const tabs = await page.locator('[data-parts]').boundingBox()
+        assert.ok(tabs.height >= 40 && tabs.height <= 48, `${width}: 部品の切り替えが1行でない`)
       }
       await page.screenshot({
         path: join(screenshotDir, `${width}-${path.replace(/[^a-z0-9]+/gi, '-')}.png`),
@@ -141,11 +164,7 @@ try {
       ことは、上の console の監視（Content Security Policy）が拾う。
     */
     await go(page, '/admin/members/1/edit')
-    await page
-      .locator('details')
-      .filter({ has: page.locator('[name=avatar]') })
-      .locator('summary')
-      .click()
+    await reveal(page, '[name=avatar]')
     const crop = page.locator('dialog.crop')
     const picked = page.locator('[name=avatar]')
     const wide = join(ROOT, 'scripts/fixtures/media/sample-screen-01.jpg')
@@ -221,11 +240,7 @@ try {
       await live.getByText('ショーケースの保存前検査。', { exact: true }).waitFor()
       assert.equal(await live.locator('[data-gallery-count]').textContent(), '03 / 05')
     }
-    await page
-      .locator('details')
-      .filter({ has: page.locator('[name^="shotAlt-"]') })
-      .locator('summary')
-      .click()
+    await reveal(page, '[name^="shotAlt-"]')
     await page.locator('[name^="shotAlt-"]').nth(1).fill('保存前に変えた画像の説明')
     await page.locator('[name^="shotOrder-"]').nth(1).fill('1')
     await page.locator('[name^="shotRemove-"]').first().check()
@@ -269,6 +284,64 @@ try {
       await page.locator('[name^="shotAlt-"]').nth(1).inputValue(),
       '保存前に変えた画像の説明',
     )
+    /*
+      部品の切り替え（form-behavior.ts）。選んだ部品だけが出て、矢印でも移れる。字数は打つたびに
+      変わる。保存して戻ってきたら、選んでいた部品のまま（基本に戻されて探し直さない）。
+    */
+    const selected = () =>
+      page.locator('[data-tab][aria-selected=true]').evaluate((tab) => tab.dataset.tab)
+    assert.equal(await selected(), 'basic', `${width}: 初めの部品が基本でない`)
+    assert.ok(await page.locator('[name=title]').isVisible())
+    assert.ok(
+      !(await page.locator('[name=linkUrl]').first().isVisible()),
+      '選んでいない部品が出ている',
+    )
+    await page.locator('[name=title]').fill('字数を数える題')
+    assert.equal(await page.locator('#field-title-count').textContent(), '7 / 32')
+    await page.locator('#tab-basic').focus()
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await selected(), 'images')
+    assert.ok(await page.locator('#tab-images').evaluate((tab) => tab === document.activeElement))
+    await page.keyboard.press('End')
+    assert.equal(await selected(), 'settings')
+    assert.ok(await page.locator('[name=slug]').isVisible())
+    assert.ok(!(await page.locator('[name=title]').isVisible()))
+    // 削除は保存の帯ではなく、いちばん後ろの部品の足元
+    assert.equal(await page.locator('.form-foot .btn--danger').count(), 0)
+    assert.ok(await page.locator('.delete-link').isVisible())
+    await page.locator('#tab-links').click()
+    await page.locator('[name=linkLabel]').first().focus()
+    await submit(page)
+    assert.equal(await selected(), 'links', `${width}: 保存のあと、選んでいた部品に戻らない`)
+    assert.equal(await page.locator('[name=title]').inputValue(), '字数を数える題')
+    /*
+      ブラウザが送信を止めた欄（必須の題）が隠れた部品に居たら、その部品へ替える。隠れたままだと
+      ブラウザは欄へ移れず、保存を押しても何も起きないように見える
+    */
+    await go(page, '/admin/items/new')
+    await page.locator('#tab-settings').click()
+    await page.locator('.form-actions button[type=submit]:not([formaction])').click()
+    assert.equal(await selected(), 'basic', `${width}: 必須の欄のある部品へ替わらない`)
+    assert.ok(
+      await page.locator('[name=title]').evaluate((field) => field === document.activeElement),
+    )
+    // サイト設定は、部品を選ぶと横の完成形の画面も替わる
+    await go(page, '/admin/site')
+    await page.locator('#tab-availability').click()
+    assert.equal(await page.locator('[name=previewScreen]').inputValue(), 'contact')
+    assert.ok(await page.locator('[name=availabilityReply]').isVisible())
+    // 一覧をさがす欄（行が多いときだけ出る）。行に出していない技術の名前でも当たる
+    await go(page, '/admin/items')
+    const rows = page.locator('.row--project')
+    const all = await rows.count()
+    await page.locator('.list-search input').fill('ｓｗｉｆｔ')
+    const hits = await rows.filter({ visible: true }).count()
+    assert.ok(hits > 0 && hits < all, `${width}: さがす欄が行を絞らない ${hits}/${all}`)
+    await page.locator('.list-search input').fill('どこにも無い語')
+    assert.equal(await rows.filter({ visible: true }).count(), 0)
+    assert.ok(await page.locator('[data-filter-none]').isVisible())
+    await page.locator('.list-search input').fill('')
+    assert.equal(await rows.filter({ visible: true }).count(), all)
     if (width === 1440) {
       /*
         押して開くプレビューと、横の完成形の描き直しがぶつかる並び。どちらも同じフォームを別の枠へ
@@ -315,13 +388,14 @@ try {
   // サーバー検証の失敗が、閉じた詳細欄に埋もれない。
   await go(page, '/admin/members/new')
   await page.locator('[name=name]').fill('消えない入力')
-  await page
-    .locator('details')
-    .filter({ has: page.locator('[name=sortOrder]') })
-    .locator('summary')
-    .click()
+  await reveal(page, '[name=sortOrder]')
   await page.locator('[name=sortOrder]').fill('bad')
   await submit(page, 400)
+  // 弾かれて描き直した画面は、直す欄のある部品から開く
+  assert.equal(
+    await page.locator('[data-tab][aria-selected=true]').evaluate((tab) => tab.dataset.tab),
+    'settings',
+  )
   assert.equal(await page.locator('[name=name]').inputValue(), '消えない入力')
   assert.ok(await page.locator('.form-errors').evaluate((node) => node === document.activeElement))
   await page.locator('.form-errors a[href="#field-sortOrder-error"]').click()
@@ -367,11 +441,7 @@ try {
   )
   // 作品のリンクも同じ手で足せる
   await go(page, '/admin/items/1/edit')
-  await page
-    .locator('details')
-    .filter({ has: page.locator('[name=linkUrl]') })
-    .locator('summary')
-    .click()
+  await reveal(page, '[name=linkUrl]')
   const linkRows = await page.locator('.link-row').count()
   await page.getByRole('button', { name: '＋ 行を足す' }).click()
   assert.equal(await page.locator('.link-row').count(), linkRows + 1)
@@ -396,10 +466,25 @@ try {
     true,
   )
   assert.equal(await nativePage.locator('[name=name]').inputValue(), 'JSなしのプレビュー')
+  /*
+    補助が動かなければ、部品の切り替えとさがす欄は出ず、部品は上から順に全部並ぶ。畳んだ欄は
+    頭を押して開け、その中の欄もそのまま送られる
+  */
+  await go(nativePage, '/admin/items/1/edit')
+  assert.ok(!(await nativePage.locator('[data-parts]').isVisible()), 'JS なしで切り替えが出ている')
+  assert.ok(await nativePage.locator('[name=title]').isVisible())
+  assert.ok(!(await nativePage.locator('[name=slug]').isVisible()))
+  await reveal(nativePage, '[name=slug]')
+  await nativePage.locator('[name=sortOrder]').fill('15')
+  await submit(nativePage)
+  await reveal(nativePage, '[name=sortOrder]')
+  assert.equal(await nativePage.locator('[name=sortOrder]').inputValue(), '15')
+  await go(nativePage, '/admin/items')
+  assert.ok(!(await nativePage.locator('.list-search').isVisible()), 'JS なしでさがす欄が出ている')
   await native.close()
   assert.deepEqual(errors, [])
   console.log(
-    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・画像・キーボード・プレビュー・競合・エラー・項目別入力・JS無しを確認`,
+    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・画像・キーボード・プレビュー・競合・エラー・項目別入力・JS無しを確認`,
   )
 } finally {
   await browser?.close()

@@ -16,10 +16,13 @@ import {
   Area,
   Confirm,
   CropDialog,
+  DeleteLink,
   Field,
   FormActions,
   FormDetails,
   FormKey,
+  FormPart,
+  FormParts,
   FormSection,
   FormVersion,
   PublishToggle,
@@ -262,221 +265,249 @@ const MemberForm = (props: {
       >
         <FormKey value={props.formKey} />
         <FormVersion value={props.version ?? member?.updatedAt ?? 'new'} />
-        <FormSection title="基本情報" note="氏名だけでも下書きとして保存できます。">
-          <Field
-            label="氏名"
-            name="name"
-            value={value('name')}
-            required
-            error={props.errors?.name}
-          />
-          <Field
-            label="氏名（ローマ字）"
-            name="nameLatin"
-            value={value('nameLatin')}
-            placeholder="Okazaki Takanari"
-            hint={`${plates}で、氏名のすぐ下に出る。個人ページの題と検索エンジン向けの情報にも使う。空なら出さない`}
-          />
-          {/* 題に肩書きが入るのは1人のサイトの入口と全体ページだけ（meta.ts の nameWithRole） */}
-          <Field
-            label="役割 / 肩書き"
-            name="role"
-            value={value('role')}
-            hint={
-              props.onTop
-                ? `${plates}で、氏名の下に出る。サイト設定の「入口で打ち替える言葉」が空なら、入口の大見出しになる。入口の題と検索エンジン向けの情報にも使う`
-                : `${plates}と Team のカードで、氏名の下に出る。検索エンジン向けの情報にも使う`
-            }
-          />
-          {/*
-            1人のサイトでは、この見出しを入口にも個人ページにも出さず、全体ページ（/all）の
-            Profile にだけ出す（入口の大見出しは職種。持ち主が一文を外した）。どこに出るかを
-            欄で言わないと、直しても横の完成形（個人ページ）に何も出ず、直せていないように見える。
-
-            欄は複数行（Enter で改行）。打った改行がそのまま見出しの行の変わり目になる
-            （src/ui/components.tsx の headlinePhrases）。改行が無ければ今までどおり句読点の
-            後で行を改める。隣の肩書きと同じ半分の幅に置く（広げると肩書きの隣が空く）
-          */}
-          <Area
-            label={props.onTop ? '全体ページの見出し' : 'ページの見出し'}
-            name="headline"
-            value={value('headline')}
-            rows={2}
-            half
-            error={props.errors?.headline}
-            hint={`${
-              props.onTop
-                ? '全体ページ（/all）の Profile で、名札の下に出る一文。入口と個人ページには出さない。空なら出さない。'
-                : '個人ページの一番上に出る。'
-            }言い切りで · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
-          />
-        </FormSection>
-        <FormDetails
-          title="プロフィールを詳しく書く"
-          note="所在地・紹介文・スキル・経歴・アバター画像（任意）"
-          errors={props.errors}
-          fields={['bio', 'skillsText', 'careerText', 'location', 'avatar']}
-        >
-          <Field label="所在地" name="location" value={value('location')} />
-          {/* 紹介文は個人ページの About に全段落が出る。長さに上限は無い（ページは縦に読む） */}
-          <Area
-            label="紹介文"
-            name="bio"
-            value={value('bio')}
-            rows={5}
-            hint={`「です・ます」で。空行で段落を分ける。「Work:」「Personal:」のように末尾が : の1行を前後の空行で挟むと小見出し · ${MARKDOWN_HINT}`}
-            error={props.errors?.bio}
-          />
-          <Area
-            label="スキル"
-            name="skillsText"
-            value={value('skillsText')}
-            rows={5}
-            /*
-              補足（「3年以上」）は公開ページで行の頭にまとまる（components.tsx の
-              SkillGroups）。書き方は変わらないが、同じ補足は同じ字で書かないと
-              別の行に分かれる
-            */
-            hint="末尾が : の行はグループ見出し。それ以外は「表示名 | 補足」。同じ補足の項目は1行にまとまる"
-          />
-          <Area
-            label="経歴"
-            name="careerText"
-            value={value('careerText')}
-            rows={4}
-            error={props.errors?.careerText}
-            // 続いている期間の書き方をここで言う（src/lib/format.ts の ONGOING_HINT）
-            hint={`1行に1件。「期間 | 会社・学校 | 役割・学科」（例: 2021.04 — 2024.03 | 東京工科大学 | コンピュータサイエンス学部）。「Experience:」「Education:」のように末尾が : の行で塊に分けると横に並ぶ。行の下に「- 案件の相手」「・プロジェクト」の行を足せる。${ONGOING_HINT}`}
-          />
-          <label class="field">
-            <span class="field__label">アバター画像</span>
-            <input
-              class={props.errors?.avatar ? 'input input--file input--error' : 'input input--file'}
-              type="file"
-              name="avatar"
-              accept={IMAGE_ACCEPT}
-              data-crop=""
+        {/*
+          部品は公開ページの小節と同じ並び（名札 → About → Skills → Career）。切り替えは AdminForm.tsx の
+          FormParts（補助が動かなければ出ず、部品が上から順に全部並ぶ）
+        */}
+        <FormParts
+          label="編集する内容"
+          parts={[
+            { id: 'basic', label: '名札' },
+            { id: 'about', label: 'About' },
+            { id: 'skills', label: 'Skills' },
+            { id: 'career', label: 'Career' },
+            { id: 'settings', label: '設定' },
+          ]}
+        />
+        <FormPart id="basic">
+          <FormSection title="名札">
+            <Field
+              label="氏名"
+              name="name"
+              value={value('name')}
+              required
+              error={props.errors?.name}
             />
-            {props.errors?.avatar ? (
-              <span class="field__error" id="field-avatar-error">
-                {props.errors.avatar}
+            <Field
+              label="氏名（ローマ字）"
+              name="nameLatin"
+              value={value('nameLatin')}
+              placeholder="Okazaki Takanari"
+              hint={`${plates}で、氏名のすぐ下に出る`}
+            />
+            {/* 題に肩書きが入るのは1人のサイトの入口と全体ページだけ（meta.ts の nameWithRole） */}
+            <Field
+              label="役割 / 肩書き"
+              name="role"
+              value={value('role')}
+              hint={
+                props.onTop
+                  ? `${plates}で、氏名の下に出る。サイト設定の「入口で打ち替える言葉」が空なら、入口の大見出しになる`
+                  : `${plates}と Team のカードで、氏名の下に出る`
+              }
+            />
+            <Field label="所在地" name="location" value={value('location')} />
+            {/*
+              1人のサイトでは、この見出しを入口にも個人ページにも出さず、全体ページ（/all）の
+              Profile にだけ出す（入口の大見出しは職種。持ち主が一文を外した）。どこに出るかを
+              欄で言わないと、直しても横の完成形（個人ページ）に何も出ず、直せていないように見える。
+
+              欄は複数行（Enter で改行）。打った改行がそのまま見出しの行の変わり目になる
+              （src/ui/components.tsx の headlinePhrases）。改行が無ければ今までどおり句読点の
+              後で行を改める
+            */}
+            <Area
+              label={props.onTop ? '全体ページの見出し' : 'ページの見出し'}
+              name="headline"
+              value={value('headline')}
+              rows={2}
+              error={props.errors?.headline}
+              hint={`${
+                props.onTop
+                  ? '全体ページ（/all）の Profile にだけ出る一文'
+                  : '個人ページの一番上に出る一文'
+              } · ${MAX_CHARS.memberHeadline} 字まで · ${HEADLINE_BREAK_HINT}`}
+            />
+            <label class="field">
+              <span class="field__label">アバター画像</span>
+              <input
+                class={
+                  props.errors?.avatar ? 'input input--file input--error' : 'input input--file'
+                }
+                type="file"
+                name="avatar"
+                accept={IMAGE_ACCEPT}
+                data-crop=""
+              />
+              {props.errors?.avatar ? (
+                <span class="field__error" id="field-avatar-error">
+                  {props.errors.avatar}
+                </span>
+              ) : null}
+              <span class="field__hint">
+                {member?.avatarUrl
+                  ? `選ぶと差し替わる · ${IMAGE_LIMIT_NOTE}`
+                  : `${IMAGE_LIMIT_NOTE}。未設定なら頭文字を出す`}
               </span>
+            </label>
+            {/*
+              いまの顔と、外す手（作品のアイコンと同じ形）。差し替えの口しか無かったころは、一度
+              上げた顔を頭文字に戻せなかった。選んだうえで外すにも印を付けたら、選んだほうを採る
+            */}
+            {member?.avatarUrl ? (
+              <div class="field">
+                <span class="field__label">いまのアバター</span>
+                <img class="icon-preview" src={member.avatarUrl} alt="" width="64" height="64" />
+                {/*
+                  いまの画像の位置と大きさを合わせ直す（調整のダイアログ。crop-behavior.ts）。
+                  JavaScript が動くまで隠す（.crop-open[hidden]）——押しても何も起きないボタンを出さない
+                */}
+                <button
+                  type="button"
+                  class="btn btn--ghost crop-open"
+                  data-crop-current={member.avatarUrl}
+                  hidden
+                >
+                  位置と大きさを調整
+                </button>
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    name="removeAvatar"
+                    value="1"
+                    checked={props.values?.removeAvatar === '1'}
+                  />
+                  アバターを外す（頭文字に戻す）
+                </label>
+              </div>
             ) : null}
-            <span class="field__hint">
-              {member?.avatarUrl
-                ? `選ぶと差し替わる。空なら今のまま · ${IMAGE_LIMIT_NOTE}`
-                : `${IMAGE_LIMIT_NOTE}。未設定なら頭文字を出す`}
-            </span>
-          </label>
-          {/*
-            いまの顔と、外す手（作品のアイコンと同じ形）。差し替えの口しか無かったころは、一度
-            上げた顔を頭文字に戻せなかった。選んだうえで外すにも印を付けたら、選んだほうを採る
-          */}
-          {member?.avatarUrl ? (
-            <div class="field">
-              <span class="field__label">いまのアバター</span>
-              <img class="icon-preview" src={member.avatarUrl} alt="" width="64" height="64" />
-              {/*
-                いまの画像の位置と大きさを合わせ直す（調整のダイアログ。crop-behavior.ts）。
-                JavaScript が動くまで隠す（.crop-open[hidden]）——押しても何も起きないボタンを出さない
-              */}
-              <button
-                type="button"
-                class="btn btn--ghost crop-open"
-                data-crop-current={member.avatarUrl}
-                hidden
-              >
-                位置と大きさを調整
-              </button>
-              <label class="check">
-                <input
-                  type="checkbox"
-                  name="removeAvatar"
-                  value="1"
-                  checked={props.values?.removeAvatar === '1'}
-                />
-                アバターを外す（頭文字に戻す）
-              </label>
-            </div>
-          ) : null}
-        </FormDetails>
-        <FormDetails
-          title="個人の連絡先を追加する"
-          note="サイト全体の連絡先と違う場合に設定します（任意）"
-          errors={props.errors}
-          fields={['github', 'email']}
-        >
-          {/*
-            個人ページは足元も Contact もサイトのものを使う。この人の行き先が出るのは、
-            サイトの行き先と違うときの名札の下だけ（同じ行き先を2つ置かない）
-          */}
-          {/*
-            畳んだ欄の type=url/email による内蔵検証は、欄を開かず送信を止める。
-            キーボードは inputmode で選び、memberErrors で検査してから開いて返す。
-          */}
-          <Field
-            label="GitHub URL"
-            name="github"
-            inputmode="url"
-            value={value('github')}
-            placeholder="https://github.com/…"
-            error={props.errors?.github}
-            hint="https:// から。サイトの GitHub と違うときだけ、個人ページの名札の下に出る"
-          />
-          <Field
-            label="メールアドレス"
-            name="email"
-            inputmode="email"
-            value={value('email')}
-            error={props.errors?.email}
-            hint="サイトのメールと違うときだけ、個人ページの名札の下に出る"
-          />
-        </FormDetails>
-        <FormDetails
-          title="詳細設定"
-          note="ページの URL・並び順"
-          errors={props.errors}
-          fields={['slug', 'sortOrder']}
-        >
-          {/*
-            変えてよい。前の URL は新しい URL へ 301 で送る（member_slug_redirects）。
-            それを書く前に言っておく——言わないと、変えた人は貼った先を全部
-            直しに行くか、変えるのをあきらめる
-          */}
-          <Field
-            label="URL の末尾"
-            name="slug"
-            value={value('slug')}
-            error={props.errors?.slug}
-            hint={
-              member
-                ? '/members/<slug> になる。変えると、前の URL は新しい URL へ転送する。空にしたときはいまのまま'
-                : '/members/<slug> になる。空なら氏名から作る'
-            }
-          />
-          <Field
-            label="並び順"
-            name="sortOrder"
-            value={value('sortOrder', '10')}
-            error={props.errors?.sortOrder}
-            hint="小さいほど先。10刻み"
-          />
-          <SlugRedirects
-            redirects={(props.redirects ?? []).map((slug) => ({ slug, href: `/members/${slug}` }))}
-            dropped={props.values?.dropRedirect ? JSON.parse(props.values.dropRedirect) : []}
-            others="ほかのメンバー"
-          />
-        </FormDetails>
+          </FormSection>
+        </FormPart>
+        <FormPart id="about">
+          <FormDetails title="About" note="紹介文" errors={props.errors} fields={['bio']}>
+            {/* 紹介文は個人ページの About に全段落が出る。長さに上限は無い（ページは縦に読む） */}
+            <Area
+              label="紹介文"
+              name="bio"
+              value={value('bio')}
+              rows={10}
+              hint={`「です・ます」で。空行で段落を分ける · 末尾が : の1行（Work:）を空行で挟むと小見出し · ${MARKDOWN_HINT}`}
+              error={props.errors?.bio}
+            />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="skills">
+          <FormDetails title="Skills" note="スキル" errors={props.errors} fields={['skillsText']}>
+            <Area
+              label="スキル"
+              name="skillsText"
+              value={value('skillsText')}
+              rows={10}
+              placeholder={'Languages:\nSwift | 3年以上\nTypeScript | 3年以上'}
+              /*
+                補足（「3年以上」）は公開ページで行の頭にまとまる（components.tsx の
+                SkillGroups）。書き方は変わらないが、同じ補足は同じ字で書かないと
+                別の行に分かれる
+              */
+              hint="末尾が : の行はグループの見出し。ほかは「表示名 | 補足」。同じ補足の項目は1行にまとまる"
+            />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="career">
+          <FormDetails title="Career" note="経歴" errors={props.errors} fields={['careerText']}>
+            <Area
+              label="経歴"
+              name="careerText"
+              value={value('careerText')}
+              rows={10}
+              error={props.errors?.careerText}
+              placeholder={
+                'Experience:\n2024.04 — 現在 | 会社 | 役割\n- 案件の相手\n\nEducation:\n2021.04 — 2024.03 | 学校 | 学科'
+              }
+              // 続いている期間の書き方をここで言う（src/lib/format.ts の ONGOING_HINT）
+              hint={`1行に1件「期間 | 会社・学校 | 役割・学科」。末尾が : の行で塊に分けると横に並ぶ。行の下に「- 案件の相手」の行を足せる。${ONGOING_HINT}`}
+            />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="settings">
+          <FormDetails
+            title="設定"
+            note="個人の連絡先・ページの URL・並び順"
+            errors={props.errors}
+            fields={['github', 'email', 'slug', 'sortOrder']}
+          >
+            {/*
+              個人ページは足元も Contact もサイトのものを使う。この人の行き先が出るのは、
+              サイトの行き先と違うときの名札の下だけ（同じ行き先を2つ置かない）
+            */}
+            {/*
+              畳んだ欄の type=url/email による内蔵検証は、欄を開かず送信を止める。
+              キーボードは inputmode で選び、memberErrors で検査してから開いて返す。
+            */}
+            <Field
+              label="GitHub URL"
+              name="github"
+              inputmode="url"
+              value={value('github')}
+              placeholder="https://github.com/…"
+              error={props.errors?.github}
+              hint="サイトの GitHub と違うときだけ、名札の下に出る"
+            />
+            <Field
+              label="メールアドレス"
+              name="email"
+              inputmode="email"
+              value={value('email')}
+              error={props.errors?.email}
+              hint="サイトのメールと違うときだけ、名札の下に出る"
+            />
+            {/*
+              変えてよい。前の URL は新しい URL へ 301 で送る（member_slug_redirects）。
+              それを書く前に言っておく——言わないと、変えた人は貼った先を全部
+              直しに行くか、変えるのをあきらめる
+            */}
+            <Field
+              label="URL の末尾"
+              name="slug"
+              value={value('slug')}
+              error={props.errors?.slug}
+              hint={
+                member
+                  ? '/members/<slug> になる。変えても前の URL は転送する'
+                  : '/members/<slug> になる。空なら氏名から作る'
+              }
+            />
+            <Field
+              label="並び順"
+              name="sortOrder"
+              value={value('sortOrder', '10')}
+              error={props.errors?.sortOrder}
+              hint="小さいほど先（10刻み）"
+            />
+            <SlugRedirects
+              redirects={(props.redirects ?? []).map((slug) => ({
+                slug,
+                href: `/members/${slug}`,
+              }))}
+              dropped={props.values?.dropRedirect ? JSON.parse(props.values.dropRedirect) : []}
+              others="ほかのメンバー"
+            />
+            {/* 削除は保存の帯に置かない（保存の隣にあると押し間違える）。いちばん後ろの部品の足元 */}
+            {member ? (
+              <DeleteLink
+                href={`/admin/members/${member.id}/delete?from=edit`}
+                label="このメンバーを削除…"
+              />
+            ) : null}
+          </FormDetails>
+        </FormPart>
 
         <div class="form-foot">
           <PublishToggle published={published} />
           <FormActions
-            cancelHref="/admin/members"
             previewAction={
               member ? `/admin/preview/members/${member.id}` : '/admin/preview/members'
             }
-            deleteHref={member ? `/admin/members/${member.id}/delete?from=edit` : undefined}
-            deleteLabel="このメンバーを削除…"
           />
         </div>
       </form>

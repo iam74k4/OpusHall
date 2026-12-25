@@ -148,20 +148,6 @@
     gap: var(--sp-6);
   }
 
-  /*
-    横に完成形を置くと、編集の列は画面の半分（600 より狭い）。保存の帯を画面の幅で1段に
-    していると、「公開する」の説明が1〜2字ずつ3〜4行に折れた。列が狭いあいだは、狭い画面と
-    同じ2段（上に公開の切り替えと削除、下に押す手）のまま——幅は画面ではなく部品で決める
-  */
-  .live .form-foot {
-    display: grid;
-    gap: var(--sp-2);
-  }
-
-  .live .form-foot .form-actions {
-    display: contents;
-  }
-
   .live__preview {
     position: sticky;
     top: var(--gutter);
@@ -232,6 +218,14 @@ a.crumbs {
 .tabs {
   display: flex;
   gap: var(--sp-2);
+}
+
+/* 何の選択かを言う頭の1語（作品の追加の「区分」。下に部品の切り替えが並ぶ） */
+.tabs__label {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
 }
 
 .tabs a {
@@ -598,6 +592,138 @@ a.row__sub::after {
   gap: var(--sp-5);
 }
 
+/*
+  フォームの部品と、その切り替え（AdminForm.tsx の FormPart / FormParts。動かすのは form-behavior.ts）。
+  部品は中身（節や畳んだ欄）を .form と同じ間で積む箱。切り替えは補助が動くまで出ない（hidden）ので、
+  display を付ける規則は [hidden] を畳む1本と組で書く——付けた display が hidden 属性より強い
+*/
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.part[hidden],
+.parts[hidden] {
+  display: none;
+}
+
+/*
+  切り替えは1行のまま横に送る（公開ページの目次と同じ。折り返すと狭い画面で2段になり、選んだ
+  部品の中身が下へ逃げる）。下の罫線の上に、選んだ部品の名前を墨の四角で立てる（目次のいまの
+  ページと同じ印）。的は --tap
+*/
+.parts {
+  display: flex;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--ink);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.parts__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  padding: 0 var(--sp-4);
+  color: var(--ink-mid);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease),
+    scale var(--dur-spring) var(--ease-spring);
+}
+
+.parts__tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.parts__tab:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: calc(var(--focus-ring) * -2);
+}
+
+.parts__tab[aria-selected='true']:focus-visible {
+  outline-color: var(--accent-ink);
+}
+
+/* その部品にいま入っているものの数（画像 5）。名前より一段小さく、数字の幅をそろえる */
+.parts__count {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+  切り替えが動いているあいだ（data-parted）、部品の中の畳んだ欄は開いたままで、頭（summary）は
+  出さない——名前は切り替えが言う。枠も外す（部品の中身がそのまま並ぶ）
+*/
+.form[data-parted] .part > .form-details {
+  border: 0;
+}
+
+.form[data-parted] .part > .form-details > .form-details__summary {
+  display: none;
+}
+
+.form[data-parted] .part > .form-details > .form-grid {
+  border: 1px solid var(--line);
+}
+
+/*
+  部品に節が1つだけなら、節の名前は切り替えの名前と同じ（サイト設定の「入口」、メンバーの「名札」）。
+  切り替えが動いているあいだは、すぐ下にもう一度言わない。節の添えの文は残す
+*/
+.form[data-parted] .part > .form-section:only-child .form-section__title {
+  display: none;
+}
+
+/*
+  欄の中の小さな畳み（作品の「選択肢に無いとき」）。たまにしか使わない欄を、節の中で1行に畳む。
+  頭は字の手で、的は --tap
+*/
+.more__summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.more__summary:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+  一覧をさがす欄（AdminForm.tsx の ListSearch）。補助が動くまで出ない。行の display（flex）が
+  hidden 属性より強いので、隠した行はここで畳む
+*/
+.list-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.list-search[hidden],
+.row[hidden] {
+  display: none;
+}
+
+.list-search__none {
+  color: var(--ink-weak);
+  font-size: var(--fs-sm);
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -675,6 +801,29 @@ a.row__sub::after {
 .field__label {
   color: var(--ink-weak);
   font-size: var(--fs-meta);
+}
+
+/*
+  欄の頭（AdminForm.tsx の FieldHead）。左にラベル、右に上限までの字数（「12 / 32」）。
+  超えているあいだは保存できない色（--danger）と太さで言う（色だけで分けない）
+*/
+.field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.field__count {
+  flex: none;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.field__count--over {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 .field__hint {
@@ -996,12 +1145,6 @@ a.row__sub::after {
   object-fit: contain;
 }
 
-.form-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-}
-
 /*
   保存したときに1回だけ起きる操作の印（作品の「画像を外す」）。公開する /
   しない のスイッチ（.toggle）とは見た目を分ける——あちらは作品の状態で、
@@ -1095,25 +1238,58 @@ a.row__sub::after {
 
 .toggle__text {
   font-size: var(--fs-sm);
-  display: flex;
-  flex-direction: column;
+  white-space: nowrap;
 }
 
-.toggle__hint {
-  color: var(--ink-weak);
-  font-size: var(--fs-meta);
+/*
+  保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は切り替えを持たず .form-actions だけ）。
+  画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に「保存」と「保存前にプレビュー」。
+  帯に置くのはこれだけ（キャンセルと削除を並べていたころは、電話の幅で2段になり、入力欄を隠した）。
+  それでも収まらない幅では、押す手が次の段へ折り返す
+*/
+.form-foot,
+.form > .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: var(--sp-3) 0 max(var(--sp-3), env(safe-area-inset-bottom));
 }
 
 .form-actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
+  justify-content: flex-end;
+  gap: var(--sp-3);
 }
 
-.form-actions__right {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3);
+.form-foot .form-actions {
+  flex: 1;
+}
+
+/* 狭い画面では、保存が残りの幅を取る（親指で押す手を広く） */
+.form-actions .btn {
+  padding-inline: var(--sp-4);
+}
+
+.form-actions .btn--primary {
+  flex: 1;
+}
+
+/*
+  削除の確認画面への入口（AdminForm.tsx の DeleteLink）。フォームのいちばん後ろの部品の足元に、
+  ほかの欄から離して置く。保存の帯には置かない（保存の隣にあると押し間違える）
+*/
+.delete-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  align-self: flex-start;
+  min-height: var(--tap);
+  margin-top: var(--sp-4);
 }
 
 .btn {
@@ -1146,14 +1322,9 @@ a.row__sub::after {
   color: var(--ink);
 }
 
-/* 狭い画面では、フォームのボタンだけ横幅いっぱいに広げる */
-.form-actions__right .btn,
+/* 狭い画面では、確認のボタンを横幅いっぱいに広げる */
 .confirm__actions .btn {
   flex: 1;
-}
-
-.form-actions__right .btn[formaction] {
-  flex: 1 0 100%;
 }
 
 .btn--danger {
@@ -1368,31 +1539,9 @@ a.row__sub::after {
     flex-wrap: wrap;
   }
 
-  .form-actions {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .form-actions__right {
-    margin-left: auto;
-  }
-
-  .form-actions__right .btn,
   .confirm__actions .btn,
-  .form-actions__right .btn[formaction] {
+  .form-actions .btn--primary {
     flex: 0 0 auto;
-  }
-
-  .form-foot {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-6);
-  }
-
-  .form-foot .form-actions {
-    flex: 1;
   }
 
   /* 行に戻す。操作はアイコンだけにして、文字は読み上げ用に残す */
@@ -1482,22 +1631,6 @@ html:has(.admin-shell) {
 .admin-nav__tools > summary {
   justify-content: flex-end;
 }
-.form-foot {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--sp-2);
-}
-.form-foot .form-actions {
-  display: contents;
-}
-.form-foot .form-actions > .btn--danger {
-  grid-column: 2;
-  grid-row: 1;
-}
-.form-foot .form-actions__right {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
 .input {
   scroll-margin-bottom: var(--admin-bar-space);
 }
@@ -1541,35 +1674,6 @@ html:has(.admin-shell) {
   color: var(--ink);
   font-size: var(--fs-meta);
   font-weight: 400;
-}
-.form-foot,
-.form > .form-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-  padding: var(--sp-4) 0 max(var(--sp-4), env(safe-area-inset-bottom));
-}
-.form-actions {
-  gap: var(--sp-3);
-}
-.form-actions__right {
-  gap: var(--sp-3);
-  flex-wrap: nowrap;
-}
-.form-actions__right .btn,
-.form-actions__right .btn[formaction] {
-  flex: 1 1 auto;
-  padding-inline: var(--sp-3);
-  white-space: nowrap;
-}
-.form-actions > .btn--danger {
-  align-self: flex-start;
-  min-height: var(--tap);
-}
-.form-foot .toggle {
-  padding-block: var(--sp-2);
 }
 .input {
   font-size: var(--fs-lg);
@@ -1689,13 +1793,6 @@ html:has(.admin-shell) {
   border: 0;
 }
 @media (min-width: 600px) {
-  .form-foot {
-    display: flex;
-    gap: var(--sp-4);
-  }
-  .form-foot .form-actions {
-    display: flex;
-  }
   .input {
     font-size: var(--fs-base);
   }

@@ -14,6 +14,8 @@ import {
   AvailabilityFields,
   Field,
   FormActions,
+  FormPart,
+  FormParts,
   FormSection,
   FormVersion,
   PairRows,
@@ -82,129 +84,155 @@ const SiteSettingsPage = (props: {
           { value: 'all', label: '全体' },
         ]}
       />
-      <FormSection
-        title="サイトの紹介"
-        note="入口の文章と、サイト全体の短い紹介を設定します。"
-        preview="hero"
-      >
-        <Field
-          label="サイトの一言"
-          name="tagline"
-          value={props.site.tagline}
-          hint="公開中のメンバーが2人以上で、打ち替える言葉が空の場合に、入口の大見出しになります。1人の場合はそのメンバーの肩書きが出ます"
-          required
-          maxlength={SITE_SETTING_LIMITS.tagline}
-          error={props.errors?.tagline}
-        />
-        <Area
-          rows={3}
-          label="入口の紹介文"
-          name="heroLead"
-          value={props.site.heroLead}
-          hint="入口の職種の一覧の下のリード文と、サイトの説明文に出ます。空なら出しません"
-          maxlength={SITE_SETTING_LIMITS.heroLead}
-          error={props.errors?.heroLead}
-        />
-        <Area
-          rows={4}
-          label="入口で打ち替える言葉"
-          name="heroRoles"
-          value={props.site.heroRoles}
-          hint="1行に1つ、4つまで（例: System Engineer）。入口の大見出しになり、1字ずつ打っては消して入れ替わります。2つ以上なら、下に全部を並べていま打っている言葉に印を付けます。空ならメンバーの肩書きを大見出しに置きます"
-          maxlength={SITE_SETTING_LIMITS.heroRoles}
-          error={props.errors?.heroRoles}
-        />
-      </FormSection>
-      <FormSection
-        title="お問い合わせ"
-        note="Contact とページ下部に表示する連絡先です。"
-        preview="contact"
-      >
-        <Area
-          rows={3}
-          label="Contact の案内文"
-          name="contactLead"
-          value={props.site.contactLead}
-          hint="どのような相談を受けるかを「です・ます」の1文で書きます。Contact の見出しの下（連絡先の表の上）に出し、検索結果の説明文にも使います。受け付けていない時期は、その旨に書き換えます"
-          required
-          maxlength={SITE_SETTING_LIMITS.contactLead}
-          error={props.errors?.contactLead}
-        />
-        <Field
-          label="公開するメールアドレス"
-          name="email"
-          type="email"
-          value={props.site.email}
-          hint="空ならメールのリンクを出しません。ログイン用のアカウント設定とは別です"
-          maxlength={SITE_SETTING_LIMITS.email}
-          error={props.errors?.email}
-        />
-        <Field
-          label="公開する GitHub URL"
-          name="github"
-          type="url"
-          value={props.site.github}
-          hint="https:// で始まる URL。空なら GitHub のリンクを出しません"
-          maxlength={SITE_SETTING_LIMITS.github}
-          error={props.errors?.github}
-        />
-        <Field
-          label="公開する Instagram URL"
-          name="instagram"
-          type="url"
-          value={props.site.instagram}
-          hint="https:// で始まる URL。Contact とページ下部に出ます。空なら出しません"
-          maxlength={SITE_SETTING_LIMITS.instagram}
-          error={props.errors?.instagram}
-        />
-        <Field
-          label="公開する X URL"
-          name="x"
-          type="url"
-          value={props.site.x}
-          hint="https:// で始まる URL。Contact とページ下部に出ます。空なら出しません"
-          maxlength={SITE_SETTING_LIMITS.x}
-          error={props.errors?.x}
-        />
-        <Field
-          label="公開する Discord のユーザー名"
-          name="discord"
-          value={props.site.discord}
-          hint="@ は付けない（例: iam74k4）。Contact に名前を出します。下の URL が空なら、ページ下部の印はその行へ移ります。空なら出しません"
-          maxlength={SITE_SETTING_LIMITS.discord}
-          error={props.errors?.discord}
-        />
-        <Field
-          label="公開する Discord URL"
-          name="discordUrl"
-          type="url"
-          value={props.site.discordUrl}
-          hint="プロフィール（https://discord.com/users/数字の ID）か招待リンク（https://discord.gg/…）。入れると、ページ下部の印と Contact の Discord の行から Discord を開けます。ID は Discord の設定で開発者モードをオンにし、自分のプロフィールの「ユーザーIDをコピー」で取れます"
-          maxlength={SITE_SETTING_LIMITS.discordUrl}
-          error={props.errors?.discordUrl}
-        />
-      </FormSection>
-      <FormSection title="受付状況" note="Contact の連絡先の表の横に出します。" preview="contact">
-        <AvailabilityFields site={props.site} errors={props.errors} />
-      </FormSection>
-      <FormSection
-        title="相談の流れ"
-        note="Contact の下に、連絡から始まる手順を横に並べます。"
-        preview="contact"
-      >
-        <PairRows
-          legend="手順"
-          name="contactSteps"
-          field="step"
-          pairs={parsePairs(props.site.contactSteps)}
-          rows={4}
-          titlePlaceholder="見出し（例: ご連絡）"
-          textPlaceholder="説明（例: メールで、やりたいことを一言いただければ十分です。）"
-          hint="上から順に 01・02 … と番号を付けて出します。説明は「です・ます」の1文。空なら出しません"
-          error={props.errors?.contactSteps}
-        />
-      </FormSection>
-      <FormActions cancelHref="/admin/site" previewAction="/admin/preview/site" />
+      {/*
+        部品は公開ページの画面ごと（AdminForm.tsx の FormParts）。部品を選ぶと、横の完成形もその画面へ
+        替わる（FormSection の preview。admin-behavior.ts）。補助が動かなければ部品は上から順に全部並ぶ
+      */}
+      <FormParts
+        label="編集する内容"
+        parts={[
+          { id: 'hero', label: '入口' },
+          { id: 'contact', label: '連絡先' },
+          { id: 'availability', label: '受付状況' },
+          { id: 'steps', label: '相談の流れ', count: parsePairs(props.site.contactSteps).length },
+        ]}
+      />
+      <FormPart id="hero">
+        <FormSection title="入口" preview="hero">
+          <Area
+            rows={4}
+            label="入口で打ち替える言葉"
+            name="heroRoles"
+            value={props.site.heroRoles}
+            placeholder={'System Engineer\nWeb Developer'}
+            hint="1行に1つ、4つまで。入口の大見出しで1字ずつ打ち替わる。空ならメンバーの肩書きが大見出し"
+            maxlength={SITE_SETTING_LIMITS.heroRoles}
+            error={props.errors?.heroRoles}
+          />
+          <Area
+            rows={3}
+            label="入口の紹介文"
+            name="heroLead"
+            value={props.site.heroLead}
+            hint="職種の一覧の下のリード文。検索結果の説明文にも使う。空なら出さない"
+            maxlength={SITE_SETTING_LIMITS.heroLead}
+            count
+            error={props.errors?.heroLead}
+          />
+          <Field
+            label="サイトの一言"
+            name="tagline"
+            value={props.site.tagline}
+            hint="公開中のメンバーが2人以上で、打ち替える言葉が空のときの入口の大見出し"
+            required
+            maxlength={SITE_SETTING_LIMITS.tagline}
+            count
+            wide
+            error={props.errors?.tagline}
+          />
+        </FormSection>
+      </FormPart>
+      <FormPart id="contact">
+        <FormSection
+          title="連絡先"
+          note="Contact と足元に出します（ログイン用のアカウントとは別）。空の欄は出しません。"
+          preview="contact"
+        >
+          <Area
+            rows={3}
+            label="Contact の案内文"
+            name="contactLead"
+            value={props.site.contactLead}
+            hint="どのような相談を受けるかを「です・ます」の1文で。検索結果の説明文にも使う"
+            required
+            maxlength={SITE_SETTING_LIMITS.contactLead}
+            count
+            error={props.errors?.contactLead}
+          />
+          <Field
+            label="公開するメールアドレス"
+            name="email"
+            type="email"
+            value={props.site.email}
+            maxlength={SITE_SETTING_LIMITS.email}
+            error={props.errors?.email}
+          />
+          <Field
+            label="公開する GitHub URL"
+            name="github"
+            type="url"
+            value={props.site.github}
+            placeholder="https://github.com/…"
+            maxlength={SITE_SETTING_LIMITS.github}
+            error={props.errors?.github}
+          />
+          <Field
+            label="公開する Instagram URL"
+            name="instagram"
+            type="url"
+            value={props.site.instagram}
+            placeholder="https://www.instagram.com/…"
+            maxlength={SITE_SETTING_LIMITS.instagram}
+            error={props.errors?.instagram}
+          />
+          <Field
+            label="公開する X URL"
+            name="x"
+            type="url"
+            value={props.site.x}
+            placeholder="https://x.com/…"
+            maxlength={SITE_SETTING_LIMITS.x}
+            error={props.errors?.x}
+          />
+          <Field
+            label="公開する Discord のユーザー名"
+            name="discord"
+            value={props.site.discord}
+            hint="@ は付けない。下の URL が空なら、足元の印は Contact のこの行へ移る"
+            maxlength={SITE_SETTING_LIMITS.discord}
+            error={props.errors?.discord}
+          />
+          <Field
+            label="公開する Discord URL"
+            name="discordUrl"
+            type="url"
+            value={props.site.discordUrl}
+            placeholder="https://discord.com/users/…"
+            hint="プロフィール（末尾は数字の ID。Discord の開発者モードで「ユーザーIDをコピー」）か招待リンク（https://discord.gg/…）"
+            maxlength={SITE_SETTING_LIMITS.discordUrl}
+            error={props.errors?.discordUrl}
+          />
+        </FormSection>
+      </FormPart>
+      <FormPart id="availability">
+        <FormSection
+          title="受付状況"
+          note="Contact の連絡先の表の横に出します。空の欄は出しません。"
+          preview="contact"
+        >
+          <AvailabilityFields site={props.site} errors={props.errors} />
+        </FormSection>
+      </FormPart>
+      <FormPart id="steps">
+        <FormSection
+          title="相談の流れ"
+          note="Contact の下に、連絡から始まる手順を番号（01・02…）を付けて並べます。"
+          preview="contact"
+        >
+          <PairRows
+            legend="手順"
+            name="contactSteps"
+            field="step"
+            pairs={parsePairs(props.site.contactSteps)}
+            rows={4}
+            titlePlaceholder="見出し（例: ご連絡）"
+            textPlaceholder="説明（例: メールで、やりたいことを一言いただければ十分です。）"
+            hint="説明は「です・ます」の1文"
+            error={props.errors?.contactSteps}
+          />
+        </FormSection>
+      </FormPart>
+      <FormActions previewAction="/admin/preview/site" />
     </form>
     {/*
       たまにしか開かない2つの画面への入口。目次には並べない（目次は毎回使う3つだけ）

@@ -795,7 +795,7 @@ describe('Items — 本文と画像', () => {
     const signed = await signIn()
     const html = await (await signed('/admin/items/new?type=app')).text()
     expect(html).toContain('enctype="multipart/form-data"')
-    expect(html).toContain('作品のページの「Story」に出る')
+    expect(html).toContain('作品のページの「Story」')
     expect(html).toContain('name="image"')
     expect(html).toContain('name="imageAlt"')
     // 外す画像が無い作品には「画像を外す」を出さない
@@ -849,10 +849,11 @@ describe('Items — 本文のテンプレート', () => {
       const html = await (await signed(`/admin/items/new?type=${type}`)).text()
       expect(storyFields(html), type).toEqual(STORY_SECTIONS.map((section) => section.column))
       for (const section of STORY_SECTIONS) {
+        // ラベルに作品のページの見出し（英語）を添え、何を書くかは欄の中の例で言う
         expect(html, type).toContain(
-          `<span class="field__label" id="field-${section.column}-label">${section.label}</span>`,
+          `<span class="field__label" id="field-${section.column}-label">${section.label}（${section.heading}）</span>`,
         )
-        expect(html, type).toContain(`作品のページの見出しは ${section.heading}`)
+        expect(html, type).toContain(`placeholder="${section.hint}"`)
       }
       expect(html, type).toContain('name="metricValue"')
       // テンプレートより前の本文の欄は、中身の無い作品（新しい作品）には出さない
@@ -2439,7 +2440,7 @@ describe('項目とメンバー — 書く場所の上限', () => {
     // 一覧の行は説明を切らずに全部出す。電話の幅で何字まで出るか、はもう言わない
     expect(html).not.toContain('字までしか出ません')
     // 説明は目録の文なので常体、本文は「です・ます」。同じ作品のページに続けて出る
-    expect(html).toContain('2文を常体で')
+    expect(html).toContain('常体の2文')
     expect(html).toContain('「です・ます」で')
   })
 
@@ -2454,7 +2455,7 @@ describe('項目とメンバー — 書く場所の上限', () => {
     expect(html).toContain('placeholder="2026 / 2024 — 現在"')
     expect(html).toContain('続いているものは「2024 — 現在」')
     expect(html).toContain('placeholder="見込み 40人日から半減"')
-    expect(html).toContain('添えは値と単位のあとに続けて読まれる')
+    expect(html).toContain('値・単位・添えの順に続けて読まれる')
     expect(html).not.toContain('→ 実績')
   })
 
@@ -3422,7 +3423,7 @@ describe('恒久リンクの slug を変える', () => {
     const item = await seedItem({ title: 'AppMixer', slug: 'appmixer', published: 1 })
     const signed = await signIn()
     const edit = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(edit).toContain('前の URL は新しい URL へ転送する')
+    expect(edit).toContain('変えても前の URL は転送する')
 
     const response = await signed(`/admin/items/${item.id}`, {
       method: 'POST',
