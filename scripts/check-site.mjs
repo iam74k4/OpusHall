@@ -1,7 +1,7 @@
 /*
   公開ページの補助（src/ui/site-behavior.ts）の実ブラウザ検査。使い捨ての D1 / KV で、
   作品のページのショーケース、Projects のページのさがす欄・横の見本、Contact の写す手・相談の
-  下書き、入口の作品と帯の受付状況の出し分けを、操作・JS 無効・
+  メールの送信、入口の作品と帯の受付状況の出し分けを、操作・JS 無効・
   印刷・CSP について確かめる（npm test は workerd の中で、DOM も版面も持たない）。
 */
 import assert from 'node:assert/strict'
@@ -379,7 +379,8 @@ try {
     }
     await page.close()
   }
-  // Contact: アドレスを写す・相談の下書き。JS 無しではどちらも出さず、表のメールだけが残る
+  // Contact: アドレスを写す・相談のメールを送る。JS 無しではどちらも出さず、表のメールだけが残る。
+  // 手元の wrangler は送信を模擬するだけで、外へは出さない
   for (const width of [390, 1440]) {
     const context = await browser.newContext({
       viewport: { width, height: 900 },
@@ -397,16 +398,14 @@ try {
     assert.equal(await copied(), address)
     await copy.getByText('Copy', { exact: true }).waitFor()
     const draft = page.locator('.draft')
-    const topic = draft.locator('input')
+    const topic = draft.locator('[name=topic]')
+    const from = draft.locator('[name=email]')
     const text = draft.locator('textarea')
     const subject = draft.locator('[data-draft-subject]')
-    const href = async (hand) => new URL(await draft.locator(hand).getAttribute('href'))
-    const mail = () => href('[data-draft-open]')
-    const gmail = () => href('[data-draft-gmail]')
-    assert.equal((await mail()).pathname, address)
-    assert.equal((await mail()).searchParams.has('body'), false)
+    const send = draft.locator('[data-draft-send]')
+    const help = draft.locator('[data-draft-help]')
     const example = await text.getAttribute('placeholder')
-    // 種類を選ぶと、紙の件名・書き出しの例・手がかり・3つの送る手が一緒に替わる
+    // 種類を選ぶと、紙の件名・書き出しの例・手がかりが一緒に替わる
     await topic.nth(1).check()
     const named = await topic.nth(1).inputValue()
     assert.equal(await subject.textContent(), named)
@@ -422,35 +421,56 @@ try {
     assert.equal(await text.inputValue(), written)
     assert.equal(await cue.isDisabled(), true)
     assert.equal(await draft.locator('[data-draft-count]').textContent(), String(written.length))
-    const crlf = written.replaceAll('\n', '\r\n')
-    assert.equal((await mail()).searchParams.get('subject'), named)
-    assert.equal((await mail()).searchParams.get('body'), crlf)
-    assert.equal((await gmail()).origin, 'https://mail.google.com')
-    for (const [name, value] of [
-      ['to', address],
-      ['su', named],
-      ['body', crlf],
-    ])
-      assert.equal((await gmail()).searchParams.get(name), value)
     await draft.locator('.draft__copy').click()
     await draft.getByText('Copied').waitFor()
     assert.equal(await copied(), `To: ${address}\nSubject: ${named}\n\n${written}`)
     // 種類は矢印キーでも選べる
     await topic.nth(1).press('ArrowRight')
-    assert.equal((await mail()).searchParams.get('subject'), await topic.nth(2).inputValue())
-    // 作品を見に行って戻っても、書いた文と種類が残る（このタブのあいだだけ）
+    assert.equal(await subject.textContent(), await topic.nth(2).inputValue())
+    await from.fill('reader@example.com')
+    // 作品を見に行って戻っても、書いた文と種類と返信先が残る（このタブのあいだだけ）
     await page.goto(`${server.base}/projects`)
     await page.goto(`${server.base}/contact`)
     assert.equal(await text.inputValue(), written)
     assert.equal(await topic.nth(2).isChecked(), true)
     assert.equal(await subject.textContent(), await topic.nth(2).inputValue())
-    // メールのアプリが開かなかった（画面が離れない）ら、ほかの手を知らせる
-    assert.equal(await draft.locator('.draft__help').isVisible(), false)
-    await draft.locator('[data-draft-open]').evaluate((node) => {
-      node.addEventListener('click', (event) => event.preventDefault())
-      node.click()
+    assert.equal(await from.inputValue(), 'reader@example.com')
+    // 人には見えない欄は、見えず、Tab でも止まらない
+    const trap = await draft.locator('.draft__trap').boundingBox()
+    assert.ok(trap.width <= 1 && trap.height <= 1)
+    assert.equal(await draft.locator('.draft__trap input').getAttribute('tabindex'), '-1')
+    // 返信先が無ければ送らない（ブラウザの検査）
+    let posts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'POST') posts += 1
     })
-    await draft.locator('.draft__help').getByText('Gmail').waitFor()
+    assert.equal(await help.isVisible(), false)
+    await from.fill('')
+    await send.click()
+    assert.equal(posts, 0)
+    assert.equal(await help.isVisible(), false)
+    await from.fill('reader@example.com')
+    // 届かなかったとき・答えが返らないときは、書いた文を残して、次の手を言う
+    await page.route('**/contact', (route) => route.abort())
+    await send.click()
+    await help.getByText('確かめられませんでした').waitFor()
+    assert.equal(await text.inputValue(), written)
+    await page.unroute('**/contact')
+    // 送っているあいだに何度押しても、送るのは1回だけ
+    posts = 0
+    await page.route('**/contact', async (route) => {
+      await page.waitForTimeout(300)
+      await route.continue()
+    })
+    await send.click()
+    assert.equal(await send.getAttribute('aria-disabled'), 'true')
+    await send.click()
+    await help.getByText('お送りしました').waitFor()
+    assert.equal(posts, 1)
+    assert.ok((await help.textContent()).includes('reader@example.com'))
+    assert.equal(await text.inputValue(), '')
+    assert.equal(await send.getAttribute('aria-disabled'), null)
+    await page.unroute('**/contact')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.emulateMedia({ media: 'print' })
     assert.equal(await draft.isVisible(), false)
@@ -506,7 +526,7 @@ try {
   assert.equal(await whole.locator('.finder, .peek, .draft, .contact-list__copy').count(), 0)
   await whole.close()
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・下書きの件名と本文と手がかり・送る3つの手・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、画面いっぱいの画像（前後・拡大・払い・閉じたあとの焦点・1枚の作品・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード・動画の出し入れ）、Contact（写す・種類と件名と手がかり・送る・送れないとき・二重に送らない・戻っても残る・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け・番号で替える）、CSP を確認',
   )
 } finally {
   await browser?.close()

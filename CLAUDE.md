@@ -369,8 +369,8 @@ Team に戻る。人数は数えて告知しない。
 （`src/site.ts` の `hasContact`）、`blockShown` が数える。無ければページも目次の行も作らない。
 
 **Contact は見える h1・誘いの1文・連絡先の表、あれば受付状況と相談の流れ**。1文（`contactLead`）は description
-にも使う。表は `dt` / `dd` で行き先は字（印刷に残る）。札の頭に足元の印。アドレスを写す手と相談の下書き
-（`MailDraft`。1通のメールの姿の紙。メールのアプリ・Gmail・写すの3つで送り、サイトは何も受け取らない）は補助が出す。
+にも使う。表は `dt` / `dd` で行き先は字（印刷に残る）。札の頭に足元の印。アドレスを写す手と相談のメール
+（`MailForm`。`POST /contact` で持ち主へ届け、中身は残さない）は補助が出す。
 
 **ロゴは字で組む OPUSMEUM**（M は Λ を2つ。線の太さをそろえた幾何の大文字）。帯・ログイン・
 幕・共有カード・素材は同じ1つの形で、大きさで形を変えない。印だけのとき（favicon）は絵——壁に
@@ -593,8 +593,8 @@ URL を動かすなら前の URL は転送で残す（貼られたリンクを�
 
 **`sameOrigin` は認証の壁より外側に掛ける**（内側だと壁の外の POST が素通り）。見る順は Origin →
 Sec-Fetch-Site → Referer で、origin ごと比べる。`Origin: null` は 403。3つとも無い POST は通す
-（ブラウザ以外からしか来ず、管理画面の POST は Lax のセッションが要る）——**クッキー無しで受ける
-POST を足すなら**ここを見直す。
+（ブラウザ以外からしか来ず、管理画面の POST は Lax のセッションが要る）——クッキー無しで受ける
+POST は `/contact` だけで、Origin が無ければ断る。
 
 **ログインは GitHub / Google の OAuth だけ**（往復は `src/routes/admin/auth.tsx`、提供元との約束は
 `src/lib/oauth.ts`、誰を通すかは `src/lib/auth.ts` の `userForIdentity`）。

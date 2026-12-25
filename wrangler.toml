@@ -72,6 +72,20 @@ name = "LOGIN_RATE_LIMIT"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# Contact の送信（POST /contact。src/routes/public/contact.ts）の回数の上限。IP ごとに 60 秒で 3 回
+[[ratelimits]]
+name = "CONTACT_RATE_LIMIT"
+namespace_id = "1002"
+simple = { limit = 3, period = 60 }
+
+# Contact の送信を持ち主へ届ける口（Cloudflare Email Service）。宛先は確認済みのアドレス1つ、差出人は
+# このドメインの1つに縛る——送信の口が破られても、ほかの人へは送れない。確認済みの宛先へは
+# 無料プランで送れる。先に1度だけ `wrangler email sending enable opusmeum.dev`（DNS に SPF・DKIM などが足される）
+[[send_email]]
+name = "CONTACT_MAIL"
+destination_address = "iam74k4@gmail.com"
+allowed_sender_addresses = ["contact@opusmeum.dev"]
+
 # 管理画面に最初に owner として紐づけてよいアカウント（src/env.ts）。どちらも公開してよい値。
 # GitHub は数値のユーザー id（ログイン名ではない）、Google は確認済みのメールアドレス。
 # 効くのは値ごとに最初の紐づけ1度だけ（使った記録は D1 の owner_claims）。以後は
@@ -80,6 +94,8 @@ simple = { limit = 10, period = 60 }
 [vars]
 OWNER_GITHUB_ID = "118629892"
 OWNER_GOOGLE_EMAIL = "iam74k4@gmail.com"
+# Contact の送信の宛先。上の [[send_email]] の destination_address と同じ値にする
+CONTACT_TO = "iam74k4@gmail.com"
 
 # OAuth のクライアントは secret で渡す（開発は .dev.vars）。片方だけでもよい
 #   wrangler secret put GITHUB_CLIENT_ID

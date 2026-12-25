@@ -1101,14 +1101,14 @@ describe('技術の小見出しと、英語の塊', () => {
 */
 describe('連絡先の行き先', () => {
   /*
-    写す手と相談の下書きは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
+    写す手と相談のメールは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
     見せないよう HTML では hidden で置き、実際の動きは npm run check:site が確かめる
   */
-  it('写す手と相談の下書きは hidden で置く。受付を止めているあいだと全体ページには下書きを置かない', async () => {
+  it('写す手と相談のメールは hidden で置く。受付を止めているあいだと全体ページには送る欄を置かない', async () => {
     await seedMember()
     const open = mainOf(await okText('/contact'))
     expect(open).toMatch(/<button class="contact-list__copy"[^>]* hidden="">/)
-    expect(open).toMatch(/<div class="draft"[^>]* hidden="">/)
+    expect(open).toMatch(/<form class="draft" method="post" action="\/contact"[^>]* hidden="">/)
     expect(open.match(/<input type="radio" name="topic"/g)).toHaveLength(MAIL_TOPICS.length)
     expect(open.match(/ checked=""/g)).toHaveLength(1)
     // 手がかりは種類ごとに1組ずつ置き、見えるのは選んだ種類のものだけ。件名も選んだ種類のもの
@@ -1157,12 +1157,8 @@ describe('連絡先の行き先', () => {
     for (const path of ['/contact']) {
       const main = mainOf(await okText(path))
       expect(main, path).toContain(`href="${SITE.github}"`)
-      // メールの手は、表のアドレスと、補助が動くときだけ現れる相談の下書きの2つだけ
-      const [before = '', draft = ''] = main.split(
-        /<div class="draft" data-draft="[^"]+" hidden="">/,
-      )
-      expect(before.match(/mailto:/g) ?? [], path).toHaveLength(1)
-      expect(draft.match(/mailto:/g) ?? [], path).toHaveLength(1)
+      // メールのアプリを開く手は表のアドレスだけ。相談のメールは、このページから送る
+      expect(main.match(/mailto:/g) ?? [], path).toHaveLength(1)
     }
   })
 
@@ -1250,7 +1246,8 @@ describe('締めのページ（Contact）', () => {
         `<div class="contact"><div class="contact__body"><div class="contact__main"><p class="contact__lead">${lead}</p><dl class="contact-list">`,
       ),
     ).toBe(true)
-    expect(contact.match(/<p\b/g)).toHaveLength(1)
+    // 送る欄より前の文は、誘いの1文だけ
+    expect(contact.split('<form class="draft"')[0]?.match(/<p\b/g)).toHaveLength(1)
     expect(contact).not.toContain('class="availability"')
     expect(contact).not.toContain('class="steps"')
     expect(contact).not.toContain('Location')

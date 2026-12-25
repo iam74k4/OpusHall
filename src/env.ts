@@ -39,6 +39,14 @@ export type Env = {
   */
   LOGIN_RATE_LIMIT?: RateLimit
   /*
+    Contact の送信（src/routes/public/contact.ts）。CONTACT_MAIL は Cloudflare Email Service の
+    送る口（wrangler.toml の [[send_email]]。宛先と差出人をそこで1つに縛る）、CONTACT_TO はその宛先。
+    そろっていなければ、送る欄ごと出さない。CONTACT_RATE_LIMIT は1つの送り元からの回数の上限
+  */
+  CONTACT_MAIL?: SendEmail
+  CONTACT_TO?: string
+  CONTACT_RATE_LIMIT?: RateLimit
+  /*
     いま動いている Worker の版（wrangler.toml の [version_metadata]）。公開ページの
     写しの鍵に入れて、デプロイした日に前のコードの写しを出さない
     （src/lib/page-cache.ts）。無ければ 'local' として扱う

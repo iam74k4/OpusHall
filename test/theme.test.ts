@@ -1733,7 +1733,13 @@ describe('文字の段', () => {
     // 段に寄せた。1つ残すと「ここだけ特別」が増え、段がある意味が薄れる
     const sizes = sheets.match(/font-size:\s*[^;{}]+;/g) ?? []
     const raw = sizes.filter((d) => !d.includes('var(--fs-') && !d.includes('var(--avatar-size'))
-    expect(raw).toEqual([])
+    // 残る1つは指で使う端末の書き込む欄。16px より小さいと iPhone の Safari が画面ごと拡大する
+    expect(raw).toEqual(['font-size: var(--touch-field);'])
+    const coarse = blockAt(sheet, '@media (pointer: coarse)')
+    expect(coarse).toContain('--touch-field: 16px')
+    for (const field of ['.finder__input', '.draft__head dd', '.draft__text'])
+      expect(coarse).toContain(field)
+    expect(coarse).toContain(raw[0])
   })
 
   it('見出しの段は幅だけでなく高さも見る', () => {
@@ -1997,7 +2003,7 @@ describe('動き', () => {
     expect(sheet).toMatch(/\.frame > main \{[^}]*container: page \/ inline-size/)
   })
 
-  it('補助が出す手（写す・相談の下書き）と帯の受付状況は、出すときまで畳む', () => {
+  it('補助が出す手（写す・相談のメール）と帯の受付状況は、出すときまで畳む', () => {
     // 部品の display が hidden を打ち消すと、動かない手が見えてしまう
     expect(
       bodyOf(

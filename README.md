@@ -42,10 +42,10 @@ workers.dev とプレビュー URL は無効。公開はデプロイ後で、購
 （`CLAUDE.md` の「動き」「飾り」）。
 絞り込み・一覧をさがす欄・ページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
 公開ページの補助（`src/ui/site-behavior.ts`。さがす欄をその場で効かせる・Projects の行の横の見本・
-作品のショーケースと、画像を画面いっぱいで見る枠・入口の作品の見比べ・Contact のアドレスを写す手と相談の下書き）は、
+作品のショーケースと、画像を画面いっぱいで見る枠・入口の作品の見比べ・Contact のアドレスを写す手と相談のメール）は、
 どのページも同じ1本。
-相談の下書きは1通のメールの姿の紙で、種類を選ぶと件名・書き出しの例・手がかりが替わり、メールのアプリ・Gmail・
-文面を写すの3つで送る（サイトは何も受け取らない。書いた文は、そのタブのあいだだけ読む人のブラウザに残る）。
+相談のメールは1通のメールの姿の紙で、種類を選ぶと件名・書き出しの例・手がかりが替わり、Send で持ち主のアドレスへ
+届く（`POST /contact`。サイトは中身を残さない。書いた文は、そのタブのあいだだけ読む人のブラウザに残る）。
 全部の応答に CSP（公開ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
 `X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`
 を付ける。任意の script は許さない。管理画面は `Cache-Control: no-store` と
@@ -211,6 +211,20 @@ IPv6 は /64 ごと。多くの IP からの分はこれでは止まらない。
 npx wrangler d1 execute opusmeum --remote --command "DELETE FROM sessions"
 ```
 
+## Contact から届くメール
+
+Contact の「Write an email」から送られた1通は、Cloudflare Email Service で持ち主のアドレスへ届く
+（`src/routes/public/contact.ts`）。差出人は `contact@opusmeum.dev`、返信先は書いた人のアドレスなので、
+届いたメールにそのまま返信できる。中身は D1 にもログにも残さない。
+
+- 宛先は `wrangler.toml` の `[[send_email]]` の `destination_address` と `[vars]` の `CONTACT_TO`（同じ値）。
+  替えるなら、先に Cloudflare の Email Routing の宛先で確認を済ませる。確認済みの宛先へは無料プランで送れる
+- 最初に1度だけ、差出人のドメインを登録する（DNS に SPF・DKIM などの記録が足される）。
+  `npx wrangler email sending enable opusmeum.dev`
+- 同じ IP からは 60 秒に 3 回まで。自動の送信は、人には見えない欄と送り元の検査で断る。それでも
+  迷惑な送信が続くなら、サイト設定の受付状況を「止めている」にすると、送る欄ごと消える
+- 手元の `npm run dev` では送信は模擬だけで、外へは出ない
+
 ## 公開する文言と連絡先を設定する
 
 管理画面（`/admin`）に入ると作品の一覧が開く。左の並びは作品・プロフィール・サイト設定の3つ。
@@ -262,7 +276,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・写す手と相談の下書き・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```

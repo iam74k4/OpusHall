@@ -3910,9 +3910,9 @@ body[data-site] > .frame {
 }
 
 /*
-  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。その下は
-  1通のメールの姿をした紙（.draft__paper）——頭に To と Subject、続けて本文を書く。枠は紙の1本だけで、
-  本文の欄は自分の枠を持たない。手がかり（.draft__cue）は、狭い画面では紙の足元に並ぶ語、広い画面では
+  相談のメール（components.tsx の MailForm）。種類は角の立った札で、選んだ1つを墨で塗る。その下は
+  1通のメールの姿をした紙（.draft__paper）——頭に To・From・Subject、続けて本文を書く。枠は紙の1本だけで、
+  返信先と本文の欄は自分の枠を持たない（書いているあいだは、紙の枠が濃くなる）。手がかり（.draft__cue）は、狭い画面では紙の足元に並ぶ語、広い画面では
   紙の右の列に説明つきで縦に並ぶ（列の幅は上の段の表と受付状況と同じ 3 : 2。下の @container）。
   出し入れは hidden（補助が動くときだけ現れる）
 */
@@ -3990,21 +3990,24 @@ body[data-site] > .frame {
   transition: border-color var(--dur-fast) var(--ease);
 }
 
-.draft__paper:has(.draft__text:focus-visible) {
+.draft__paper:has(:is(.draft__text, .draft__from):focus-visible) {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .draft__head {
+  --draft-row: 53px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   margin: 0;
   padding-inline: var(--sp-5);
 }
 
+/* どの行も同じ高さ（和文の件名と欧文のアドレスでは、字の高さが違う） */
 .draft__head > * {
   display: flex;
   align-items: center;
+  min-height: var(--draft-row);
   margin: 0;
   padding-block: var(--sp-4);
   border-bottom: 1px solid var(--line);
@@ -4023,6 +4026,23 @@ body[data-site] > .frame {
 .draft__head dd {
   font-size: var(--fs-md);
   overflow-wrap: anywhere;
+}
+
+/* 返信先の欄。行いっぱいを押せるように、行の上下の余白は欄が持つ */
+.draft__head dd:has(> .draft__from) {
+  padding-block: 0;
+}
+
+.draft__from {
+  width: 100%;
+  min-height: calc(var(--draft-row) - 1px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
 }
 
 /* 欄は書いた行数だけ伸びる（field-sizing を知らないブラウザでは、角をつまんで広げる） */
@@ -4049,7 +4069,7 @@ body[data-site] > .frame {
   }
 }
 
-.draft__text::placeholder {
+:is(.draft__text, .draft__from)::placeholder {
   color: var(--ink-weak);
 }
 
@@ -4129,8 +4149,36 @@ body[data-site] > .frame {
   cursor: pointer;
 }
 
+button.cta {
+  border: 0;
+  cursor: pointer;
+}
+
+button.cta[aria-disabled] {
+  cursor: progress;
+}
+
+.draft__note {
+  flex: 1 1 20em;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+}
+
+/* 人には見えない欄（MAIL_TRAP）。display: none だと、自動の送信にも見分けられる */
+.draft__trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .draft__help {
-  font-size: var(--fs-sm);
+  margin: 0;
+  white-space: pre-line;
+  font-size: var(--fs-base);
+  line-height: 1.7;
 }
 
 .draft__help:empty {
@@ -4523,6 +4571,11 @@ body[data-site] > .frame {
 @media (pointer: coarse) {
   :root {
     --tap: 44px;
+    /*
+      書き込む欄の字。iPhone の Safari は、16px より小さい字の欄に触れると画面ごと拡大し、
+      書き終えても戻さない。読む字の段（--fs-*）ではなく、この境目に合わせた値
+    */
+    --touch-field: 16px;
   }
 
   /*
@@ -4537,6 +4590,12 @@ body[data-site] > .frame {
 
   .filters a {
     padding-inline: var(--sp-5);
+  }
+
+  .finder__input,
+  .draft__head dd,
+  .draft__text {
+    font-size: var(--touch-field);
   }
 }
 
