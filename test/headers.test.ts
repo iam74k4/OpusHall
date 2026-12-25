@@ -11,7 +11,7 @@ import { createSession, HOST_SESSION_COOKIE } from '../src/lib/auth'
 import { HSTS, PERMISSIONS_POLICY } from '../src/lib/headers'
 import { LEGACY_HOSTS, SITE } from '../src/site'
 import { ADMIN_BEHAVIOR, ADMIN_CSP } from '../src/ui/admin-behavior'
-import { GALLERY_BEHAVIOR, GALLERY_CSP, isGalleryPage } from '../src/ui/gallery-behavior'
+import { SITE_BEHAVIOR, SITE_CSP } from '../src/ui/site-behavior'
 import {
   db,
   ensureOwner,
@@ -45,11 +45,21 @@ const directives = (csp: string | null) =>
       .map(([name, ...values]) => [name, values.join(' ')]),
   )
 
-function expectPageHeaders(response: Response, label: string, admin = false) {
+/*
+  kind は応答の出どころ。public は公開の応答（HTML なら公開ページの補助のハッシュ、転送・robots・
+  sitemap は none）、admin はログイン後の管理画面（管理画面の補助のハッシュ）、gate はログインの
+  画面と壁のリダイレクト（script を持たない）
+*/
+function expectPageHeaders(
+  response: Response,
+  label: string,
+  kind: 'public' | 'admin' | 'gate' = 'public',
+) {
+  const admin = kind === 'admin'
   const csp = directives(response.headers.get('content-security-policy'))
-  // 作品ページと管理画面だけ、それぞれの補助のハッシュを許す
+  const html = /^text\/html/.test(response.headers.get('content-type') ?? '')
   expect(csp['script-src'], label).toBe(
-    admin ? `'${ADMIN_CSP}'` : isGalleryPage(label) ? `'${GALLERY_CSP}'` : "'none'",
+    admin ? `'${ADMIN_CSP}'` : kind === 'public' && html ? `'${SITE_CSP}'` : "'none'",
   )
   expect(csp['default-src'], label).toBe("'self'")
   expect(csp['object-src'], label).toBe("'none'")
@@ -109,24 +119,26 @@ describe('応答のヘッダ', () => {
     expectPageHeaders(response, '500')
   })
 
-  it('作品ページだけショーケース補助を持ち、その全文のハッシュだけを許す', async () => {
+  it('公開ページはどれも同じ補助を1本だけ持ち、その全文のハッシュだけを許す', async () => {
+    /*
+      さがす欄・横の見本・作品のショーケース（src/ui/site-behavior.ts）。ページごとに別の全文を
+      配ると、許すハッシュをページの URL から決めることになる（足したページだけ動かない）
+    */
     await seedMember()
     await seedItem({ slug: 'appmixer' })
-    for (const path of ['/', '/apps/item/appmixer', '/all', '/members/okazaki']) {
+    for (const path of ['/', '/projects', '/apps/item/appmixer', '/all', '/members/okazaki']) {
       const html = await okText(path)
       const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
       const executable = scripts.filter((script) => script[1] !== ' type="application/ld+json"')
       expect(
         executable.map((script) => script[2]),
         path,
-      ).toEqual(isGalleryPage(path) ? [GALLERY_BEHAVIOR] : [])
-      if (isGalleryPage(path)) {
-        const digest = await crypto.subtle.digest(
-          'SHA-256',
-          new TextEncoder().encode(executable[0]?.[2]),
-        )
-        expect(GALLERY_CSP).toBe(`sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`)
-      }
+      ).toEqual([SITE_BEHAVIOR])
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(executable[0]?.[2]),
+      )
+      expect(SITE_CSP, path).toBe(`sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`)
     }
   })
 
@@ -140,14 +152,14 @@ describe('応答のヘッダ', () => {
     if (helper === undefined) throw new Error('管理画面の補助が無い')
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(helper))
     expect(ADMIN_CSP).toBe(`sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}`)
-    expectPageHeaders(response, '管理', true)
+    expectPageHeaders(response, '管理', 'admin')
   })
 
   it('管理画面は no-store。ログイン前の画面・壁のリダイレクト・ログイン後の画面のどれも', async () => {
     const anonymous = [await get('/admin/login'), await get('/admin'), await get('/admin/items')]
     expect(anonymous.map((one) => one.status)).toEqual([200, 303, 303])
     for (const response of anonymous) {
-      expectPageHeaders(response, response.url)
+      expectPageHeaders(response, response.url, 'gate')
       expect(response.headers.get('cache-control'), response.url).toBe('no-store')
     }
 
@@ -161,7 +173,7 @@ describe('応答のヘッダ', () => {
     ]) {
       const response = await fetchAs(path)
       expect(response.status, path).toBe(200)
-      expectPageHeaders(response, path, true)
+      expectPageHeaders(response, path, 'admin')
       expect(response.headers.get('cache-control'), path).toBe('no-store')
     }
   })

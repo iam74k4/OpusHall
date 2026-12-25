@@ -147,13 +147,26 @@ export const AdminLayout = (props: {
           </div>
           {/*
             見る幅の切り替え。枠（iframe）の幅を替えるだけで、公開ページは枠の幅で組み直る
-            （admin-behavior.ts）。広い画面でだけ出す——狭い画面ではダイアログがもう電話の幅
+            （admin-behavior.ts）。広い画面でだけ出す——狭い画面ではダイアログがもう電話の幅。
+            何を替える手かは、手それぞれの読み上げの名前が言う（見た目の字を含める。WCAG 2.5.3）
           */}
-          <div class="editor-preview__views" role="group" aria-label="見る幅">
-            <button type="button" class="btn btn--ghost" data-view="wide" aria-pressed="true">
+          <div class="editor-preview__views">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              data-view="wide"
+              aria-pressed="true"
+              aria-label="PC の幅で見る"
+            >
               PC
             </button>
-            <button type="button" class="btn btn--ghost" data-view="phone" aria-pressed="false">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              data-view="phone"
+              aria-pressed="false"
+              aria-label="スマホの幅で見る"
+            >
               スマホ
             </button>
           </div>

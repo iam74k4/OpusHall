@@ -40,8 +40,10 @@ workers.dev とプレビュー URL は無効。公開はデプロイ後で、購
 幕開け・画面に入るときの現れ方・ページの切り替え）は CSS だけで付け、HTML は字だけで組む（外から入口へ
 来たときだけ、読み込みの幕のロゴを足す）。飾りの形は持たず、字と罫線だけで組む
 （`CLAUDE.md` の「動き」「飾り」）。
-絞り込みとページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
-全部の応答に CSP（作品ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
+絞り込み・一覧をさがす欄・ページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
+公開ページの補助（`src/ui/site-behavior.ts`。さがす欄をその場で効かせる・Projects の行の横の見本・
+作品のショーケース）は、動けば足す手触りだけ。
+全部の応答に CSP（公開ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
 `X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`
 を付ける。任意の script は許さない。管理画面は `Cache-Control: no-store` と
 `Cross-Origin-Opener-Policy: same-origin`（公開ページには付けない。理由は `src/index.tsx`）。
@@ -257,6 +259,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・さがす欄・横の見本・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
@@ -681,7 +684,7 @@ deploy が残した栞（その移行を流す**前**に取ったもの）まで
 画像は切らず、動画を切り替えると停止する。JS無効・単独プレビュー・印刷では全画像を縦に見せる。
 管理画面内の保存済み・保存前・横のプレビューも同じショーケース。親画面が共通処理で初期化し、
 プレビュー内の script 禁止と sandbox は維持する。横のプレビューは編集中の選択位置を保つ。
-`npm run check:gallery` と `npm run check:admin` で公開・管理の操作を確認する。
+`npm run check:site` と `npm run check:admin` で公開・管理の操作を確認する。
 
 本文のテンプレートの欄（`items.story_background` / `story_approach` / `story_highlights` /
 `story_results`。背景・取り組み・工夫・成果）は `0018_item_story` で入る。足すだけの移行で、
@@ -827,6 +830,7 @@ src/
     AdminVisuals.tsx ブロックの見本
     AdminBlockFields.tsx ブロックの項目別入力
     admin-behavior.ts 保存前プレビューとエラー導線の最小補助・CSPの固定ハッシュ
+    site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース）・CSPの固定ハッシュ
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）

@@ -1,12 +1,10 @@
 /*
-  作品ページだけのショーケース。HTML は全画像の縦ギャラリーとして完結させ、
-  初期化できたときだけ1枚表示にする。管理の親画面も同じ初期化処理を使う。
+  作品ページのショーケース。HTML は全画像の縦ギャラリーとして完結させ、
+  初期化できたときだけ1枚表示にする。公開ページの補助（site-behavior.ts）と管理の親画面
+  （admin-behavior.ts）が同じ初期化処理を使う。
   プレビュー内ではスクリプトを実行せず、親からDOMを操作する（sandboxは維持）。
-  ユーザーの入力をコードへ埋め込まない。CSP は下の全文の SHA-256 だけを許す。
+  ユーザーの入力をコードへ埋め込まない。
 */
-// 作品のページの URL（パスか、origin つきの canonical）。頭を縛らないと /x/apps/item/y にも当たる
-export const isGalleryPage = (path: string) =>
-  /^(?:https?:\/\/[^/]+)?\/(?:apps|works)\/item\/[^/]+$/.test(path)
 
 export const GALLERY_INIT = `(document) => {
   document.querySelectorAll('[data-showcase]').forEach(root => {
@@ -52,7 +50,3 @@ export const GALLERY_INIT = `(document) => {
     document.defaultView.addEventListener('afterprint', () => select(current, false));
   });
 }`
-
-export const GALLERY_BEHAVIOR = `(${GALLERY_INIT})(document);`
-
-export const GALLERY_CSP = 'sha256-g15va/lsOnhIMZ3PXwWIi3vWfTRpl9kch1VtdL5jskM='

@@ -12,8 +12,8 @@ import {
   Nameplate,
   Stylesheets,
 } from './components'
-import { GALLERY_BEHAVIOR, isGalleryPage } from './gallery-behavior'
 import { Wordmark } from './icons'
+import { SITE_BEHAVIOR } from './site-behavior'
 
 export type NavItem = { href: string; label: string; active?: boolean }
 
@@ -364,9 +364,11 @@ export const Layout = (props: {
           {props.footer}
         </footer>
         {props.opening && !props.preview ? <Opening /> : null}
-        {!props.preview && isGalleryPage(props.canonical) ? (
-          <script dangerouslySetInnerHTML={{ __html: GALLERY_BEHAVIOR }} />
-        ) : null}
+        {/*
+          公開ページの補助（さがす欄・横の見本・作品のショーケース。site-behavior.ts）。どのページにも
+          同じ全文を置き、CSP はそのハッシュだけを許す（src/index.tsx）。プレビューでは実行しない
+        */}
+        {props.preview ? null : <script dangerouslySetInnerHTML={{ __html: SITE_BEHAVIOR }} />}
       </body>
     </HtmlDocument>
   )

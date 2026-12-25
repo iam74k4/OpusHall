@@ -15,6 +15,7 @@ import { sniffImage } from '../src/lib/image'
 import { publicRoutes } from '../src/routes/public/routes'
 import { itemDocumentHref, itemHref, LinkList, LinkRow, splitPhrases } from '../src/ui/components'
 import { cardSvg, ICON, iconSvg, WORDMARK, wordmarkSvg } from '../src/ui/logo'
+import { SITE_BEHAVIOR } from '../src/ui/site-behavior'
 import {
   db,
   form,
@@ -945,8 +946,9 @@ describe('ページごとの見出し', () => {
     await seedItem({ type: 'app' })
     await seedItem({ type: 'work', title: '業務の実績' })
     // 見出しのすぐ後ろは件数（いま並んでいる行の数。2桁と、読み上げの「件」）
+    // Projects のページの数字は、さがす欄の補助が書き直す先の印を持つ（SectionHead の of）
     const count = (n: number) =>
-      `<span class="head__count">${String(n).padStart(2, '0')}<span class="sr-only"> 件</span></span>`
+      `<span class="head__count"><span data-find-count="">${String(n).padStart(2, '0')}</span><span class="sr-only"> 件</span></span>`
     const both = await okText('/projects')
     expect(both).toContain(`<div class="head"><h1>Projects</h1>${count(2)}</div>`)
     expect(both).toContain('href="/projects?kind=work"')
@@ -1373,7 +1375,7 @@ describe('ページの URL', () => {
 
 /*
   絞り込みはサーバーが持つ。絞り込みの手は URL へのリンクで、押した先は絞り込んだ一覧の
-  ページ。公開ページは JavaScript を持たず、絞り込みは URL の query で持つ。
+  ページ。JavaScript が無くても成り立つように、絞り込みは URL の query で持つ。
 */
 describe('絞り込み', () => {
   it('区分で絞ると、その区分の項目だけになる', async () => {
@@ -1384,7 +1386,9 @@ describe('絞り込み', () => {
     expect(html).toContain('ある仕事')
     expect(html).not.toContain('個人のアプリ')
     // 押した手に印が付く。もう一度押すと外れるので、行き先は絞り込み無しの URL
-    expect(html).toContain('<a href="/projects" aria-current="true" lang="en">Work</a>')
+    expect(html).toContain(
+      '<a href="/projects" aria-current="true" lang="en">Work<span class="filters__count">1<span class="sr-only"> 件</span></span></a>',
+    )
   })
 
   it('絞り込みに並ばない区分では絞らない。絞る先の無い一覧には絞り込みを置かない', async () => {
@@ -1490,18 +1494,21 @@ describe('絞り込み', () => {
     expect(html).not.toContain('この人のアプリ')
   })
 
-  it('公開ページの script は JSON-LD（データ）だけ。内容と移動と絞り込みは SSR で成立する', async () => {
+  it('公開ページの script は JSON-LD（データ）と補助の1本だけ。内容と移動と絞り込みは SSR で成立する', async () => {
     await seedMember()
     await seedItem({ platformKey: 'web' })
 
     for (const path of ['/', '/projects', '/contact', '/all']) {
       const html = await okText(path)
+      // 外のファイルを読まない。実行するのは、どのページも同じ全文の1本（src/ui/site-behavior.ts）
       expect(html).not.toContain('<script src')
       const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
       expect(
-        scripts.filter((script) => !/type="application\/ld\+json"/i.test(script[1] ?? '')),
+        scripts
+          .filter((script) => !/type="application\/ld\+json"/i.test(script[1] ?? ''))
+          .map((script) => script[2]),
         path,
-      ).toEqual([])
+      ).toEqual([SITE_BEHAVIOR])
     }
   })
 })
@@ -1659,12 +1666,14 @@ describe('作品1件の恒久リンク', () => {
     const html = mainOf(await okText('/projects'))
     for (const slug of ['a', 'b', 'c', 'd', 'e']) {
       // 区分が1つのサイトなので、札に区分は出ない（見出しの添えが言う）
-      expect(html, slug).toContain(
-        `<article class="entry" id="item-${slug}"><ul class="entry__meta">`,
+      expect(html, slug).toMatch(
+        new RegExp(
+          `<article class="entry" id="item-${slug}" data-find="[^"]*"[^>]*><ul class="entry__meta">`,
+        ),
       )
     }
     // slug の無い作品は、戻ってくる作品のページが無いので id も持たない
-    expect(html).toContain('<article class="entry"><ul class="entry__meta">')
+    expect(html).toMatch(/<article class="entry" data-find="[^"]*"[^>]*><ul class="entry__meta">/)
     expect(html).toContain('<h2>まだ無いほう</h2>')
     expect(html).not.toMatch(/card--lean|entry__index/)
   })
@@ -1681,8 +1690,10 @@ describe('作品1件の恒久リンク', () => {
       imageAlt: '音量ミキサーの画面',
     })
 
+    // 絵を出すのは行の横の見本（Peek）で、行には画像の場所（data-peek）を持たせるだけ
     const list = mainOf(await okText('/projects'))
-    expect(list).not.toMatch(/<img|entry__thumb/)
+    expect(list).toContain('data-peek="/images/items/appmixer-ab12.png"')
+    expect(list.split('<aside class="peek"')[0]).not.toMatch(/<img|entry__thumb/)
     expect(mainOf(await okText('/apps/item/appmixer'))).toContain(
       '<img src="/images/items/appmixer-ab12.png" alt="音量ミキサーの画面"',
     )
@@ -1878,7 +1889,7 @@ describe('作品の画像の見せ方', () => {
     expect(page).toContain('<meta property="og:image:width" content="1200"/>')
     // 一覧の行には絵も星図も置かない（画像の有無によらず）
     const list = mainOf(await okText('/projects'))
-    expect(list).not.toMatch(/<img|class="chart/)
+    expect(list.split('<aside class="peek"')[0]).not.toMatch(/<img|class="chart/)
   })
 
   it('2枚以上ならギャラリーに見せる順で並べ、構造化データの image も同じ並び。寸法の分からない画像は寸法を名乗らない', async () => {
@@ -1968,7 +1979,7 @@ describe('作品1件のページの行き来', () => {
     expect(backOf(await okText('/apps/item/work-0'))).toBe('/projects#item-work-0')
     expect(backOf(await okText('/apps/item/work-6'))).toBe('/projects#item-work-6')
     // 戻った先に、その id の行が載っている
-    expect(mainOf(await okText('/projects'))).toContain('<article class="entry" id="item-work-6">')
+    expect(mainOf(await okText('/projects'))).toContain('<article class="entry" id="item-work-6" ')
   })
 
   it('一覧の節を置いていなければ、戻る道は出さない（行き先が 404 になる）', async () => {

@@ -84,6 +84,14 @@ export const ExternalIcon = () => (
   </svg>
 )
 
+// 虫めがね（公開ページの一覧をさがす欄）。正円と、右下へ出る1本の柄
+export const SearchIcon = () => (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" {...stroke}>
+    <circle cx="6.75" cy="6.75" r="4.5" />
+    <path d="M10 10L14.25 14.25" />
+  </svg>
+)
+
 // ごみ箱。蓋の線・取っ手・まっすぐな箱と、中の2本
 export const TrashIcon = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" {...stroke}>

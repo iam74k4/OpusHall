@@ -1186,7 +1186,7 @@ describe('部品の作法', () => {
       'top: calc(var(--sp-6) + (var(--entry-title-lh) - var(--entry-icon)) / 2)',
     )
     expect(sheet).not.toContain('.entry__title--icon')
-    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    const wide = blockAt(sheet, '@container entries (min-width: 660px)')
     expect(bodyOf(wide, '.entry__icon {')).toContain(
       'left: calc(var(--entry-meta) + var(--sp-7) - var(--entry-icon) - var(--sp-3))',
     )
@@ -1395,13 +1395,19 @@ describe('一覧の行', () => {
     expect(html).not.toContain('--cols')
   })
 
-  it('行の区画は幅ごとに組み替える。600 以上は札・本文・矢印を横に並べ、区画の幅は :root の段', () => {
-    // 600 未満は札と矢印の下に本文を積む。矢印はどの幅でも行の右端の列
+  it('行の区画は行の枠の幅で組み替える。広い枠は札・本文・矢印を横に並べ、区画の幅は :root の段', () => {
+    // 狭い枠は札と矢印の下に本文を積む。矢印はどの幅でも行の右端の列
     const narrow = bodyOf(sheet, '.entry {')
     expect(narrow).toContain('grid-template-columns: minmax(0, 1fr) auto')
     expect(narrow).toContain("'meta go'")
     expect(narrow).toContain("'main main'")
-    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    /*
+      画面の幅（@media）では決めない。横に見本（Peek）が出ると、画面は広いまま行の枠だけが
+      狭くなり、狭い枠に3区画が詰まった。行の並び（.entries）を容器にして、その幅に聞く
+    */
+    expect(bodyOf(sheet, '.entries {')).toContain('container: entries / inline-size')
+    expect(blockAt(sheet, '@media (min-width: 600px)')).not.toMatch(/\.entry\b/)
+    const wide = blockAt(sheet, '@container entries (min-width: 660px)')
     const row = bodyOf(wide, '.entry {')
     expect(row).toContain("'meta main go'")
     for (const token of ['--entry-meta', '--entry-go']) {
@@ -1412,6 +1418,53 @@ describe('一覧の行', () => {
     expect(row).toContain('minmax(0, 1fr)')
     // 札と矢印は題の1行目の高さにそろえる（題の行の高さを :root で持つ）
     expect(bodyOf(sheet, ':root {')).toContain('--entry-title-lh: calc(var(--fs-display-xs) * 1.3)')
+  })
+
+  it('横の見本は、補助が印を立てた広い枠でマウスのあるときだけ出す。素では枠ごと出さない', () => {
+    /*
+      見本（components.tsx の Peek）は補助（site-behavior.ts）が中身を写す空の枠。素で出すと、
+      JavaScript の無いブラウザと電話で、空の枠が行の幅を削る。指では行に「重ねる」が無い
+    */
+    expect(bodyOf(sheet, '.peek {')).toContain('display: none')
+    // 出すかどうかは本文の枠の幅に聞く（画面の幅ではなく。左の柱があるぶん、枠は画面より狭い）
+    expect(sheet).toMatch(/\n\.screen-body \{\s*container: listing \/ inline-size;/)
+    const hover = blockAt(sheet, '@media (hover: hover)')
+    const wide = blockAt(hover, '@container listing (min-width: 860px)')
+    const listing = bodyOf(wide, '.listing[data-peek] {')
+    expect(listing).toContain('grid-template-columns: minmax(0, 1fr) var(--peek-w)')
+    const pane = bodyOf(wide, '.listing[data-peek] > .peek {')
+    expect(pane).toContain('display: block')
+    // 行を送っても見本は帯の下に残る
+    expect(pane).toContain('position: sticky')
+    expect(pane).toContain('top: var(--top-clear)')
+    // 枠の形は先に決める（絵に合わせない）。絵は切らない
+    const shot = bodyOf(sheet, '.peek__shot {')
+    expect(shot).toContain('aspect-ratio: var(--thumb-ratio)')
+    expect(bodyOf(sheet, '.peek__shot img {')).toContain('object-fit: contain')
+    for (const token of ['--peek-w', '--peek-gap', '--finder-w']) {
+      expect(bodyOf(sheet, ':root {'), token).toMatch(new RegExp(`${token}:`))
+    }
+  })
+
+  it('hidden で隠す行と見本の中身は、display の指定に打ち消されない', () => {
+    /*
+      さがす欄の語に当たらない行（.entry は grid）と、見本の絵と字の切り替え（img は block）。
+      どちらも display を持つので、hidden だけでは消えない——画像の無い作品に前の作品の絵が残った
+    */
+    expect(bodyOf(sheet, '.entry[hidden] {')).toContain('display: none')
+    expect(bodyOf(sheet, '.peek__shot > [hidden] {')).toContain('display: none')
+    expect(bodyOf(sheet, '.filter-empty[hidden] {')).toContain('display: none')
+  })
+
+  it('さがす欄は箱を持たず、下の1本の罫線で欄と分かる。的の高さは --tap', () => {
+    const finder = bodyOf(sheet, '.finder {')
+    expect(finder).toContain('border-bottom: 1px solid var(--line-strong)')
+    expect(finder).toContain('min-height: var(--tap)')
+    expect(finder).not.toMatch(/border-radius|background|box-shadow/)
+    // 絞り込みもさがす欄も出ないサイトでは、段ごと畳む（見出しの下に空の間を残さない）
+    expect(bodyOf(sheet, '.screen-tools:empty {')).toContain('display: none')
+    // 紙では押せないので落とす
+    expect(blockAt(sheet, '@media print')).toMatch(/\.finder,/)
   })
 
   it('行と行のあいだは1本の罫線。箱（枠・面・影・角）に入れない', () => {

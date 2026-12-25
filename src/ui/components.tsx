@@ -18,10 +18,12 @@ import {
   type KindCounts,
   type PublicMember,
   type StoryPart,
+  totalOf,
 } from '../domain'
 import {
   type CareerDetail,
   type CareerGroup,
+  FIND_MAX,
   headlineLines,
   headlineText,
   initials,
@@ -58,6 +60,7 @@ import {
   InstagramIcon,
   MailIcon,
   PencilIcon,
+  SearchIcon,
   Wordmark,
   XIcon,
 } from './icons'
@@ -329,7 +332,9 @@ export const Avatar = ({
   2つの言語で2度言うだけになる（CLAUDE.md「文言」）。
 
   count は見出しのすぐ後ろに添える件数（Projects の「07」。いま並んでいる行の数）。
-  2桁にそろえた数字で、読み上げには「7 件」と数える言葉を添える。
+  2桁にそろえた数字で、読み上げには「7 件」と数える言葉を添える。of を渡すと、さがす欄で
+  行が減っているあいだ「02 / 07」と全体の数を添える（数字は補助 site-behavior.ts が
+  打つたびに書き直すので、書き直す先に印を付ける。countText と同じ字を補助も作る）。
 
   sub は「ページの中の小節」で、その段（2 か 3）の見出しを小さい組（.head--sub）で
   出す。作品のページの本文の小節「Story」（h1 の作品名の下の h2。ItemStory）と、
@@ -351,6 +356,7 @@ export const SectionHead = ({
   title,
   note,
   count,
+  of,
   h1,
   sub,
   chapter,
@@ -362,6 +368,7 @@ export const SectionHead = ({
   title: string
   note?: string
   count?: number
+  of?: number
   h1?: boolean
   sub?: 2 | 3
   chapter?: boolean
@@ -386,7 +393,11 @@ export const SectionHead = ({
       )}
       {count === undefined ? null : (
         <span class="head__count">
-          {twoDigits(count)}
+          {of === undefined ? (
+            twoDigits(count)
+          ) : (
+            <span data-find-count="">{countText(count, of)}</span>
+          )}
           <span class="sr-only"> 件</span>
         </span>
       )}
@@ -559,6 +570,9 @@ export const HeadlinePhrases = ({ text }: { text: string }) => (
 
 // 2桁にそろえた番号（01・02 …）。Projects の件数とギャラリーの番号で同じ書き方
 const twoDigits = (value: number) => String(value).padStart(2, '0')
+// 見出しの件数の字。全部出ていれば「07」、さがす欄で減っていれば「02 / 07」
+const countText = (shown: number, of: number) =>
+  shown === of ? twoDigits(of) : `${twoDigits(shown)} / ${twoDigits(of)}`
 
 /*
   見出しの上に添える小さな札（入口の「名前・所在地」、全体ページの頭の職種）。
@@ -801,13 +815,47 @@ export const itemTransition = (item: { slug: string | null }) =>
   showKind は行の札に区分（個人開発 / 業務）を出すか。区分が1つのサイトでは見出しの添えが
   言うので、行には出さない（同じ「個人開発」が見出しと全部の行に並んだ）
 */
+/*
+  さがす欄（Finder）が当てる字。行に出ている字（題・説明・札・技術・担当）を空白でつないだもの。
+  サーバーはこれに語を当てて行を隠し（renderBlock）、補助は行の data-find に同じ字を読む
+*/
+export const itemFindText = (item: ItemView) =>
+  [
+    item.title,
+    item.summary,
+    KIND_NAME[item.type],
+    item.platformLabel ?? item.category,
+    item.year,
+    itemStatusName(item.status),
+    ...item.tags,
+    item.memberName,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/*
+  横の見本（Peek）に、画像の無い作品が出す大きな字。実績値があれば値と単位、無ければ
+  プラットフォームか業界、それも無ければ区分。絵の代わりの絵は置かない（字で言う）
+*/
+const peekText = (item: ItemView) =>
+  item.metricValue
+    ? [item.metricValue, item.metricUnit].filter(Boolean).join(' ')
+    : (item.platformLabel ?? item.category ?? KIND_NAME[item.type])
+
 export const ItemRow = ({
   item,
   showMember,
   showKind = true,
   level = 3,
+  live,
 }: {
   item: ItemView
+  /*
+    Projects のページの行だけが持つ。さがす欄と横の見本（補助 site-behavior.ts）が読む字を行に
+    持たせ、?q= に当たらない行は hidden で描く（行は消さない——補助が語を消したら戻せるように）。
+    全体ページの行は持たない（さがす欄も見本も置かない）
+  */
+  live?: { hidden: boolean }
   /*
     行の題の見出しの段。Projects のページでは節の見出しが h1 なので h2、全体ページ（/all）では
     節が h2 なので h3（renderBlock の whole）。どちらでも h3 にしていたころは、Projects の
@@ -845,7 +893,15 @@ export const ItemRow = ({
   )
   return (
     // id は作品のページの「← Projects」の着地点（itemCardId）
-    <article class="entry" id={itemCardId(item)}>
+    <article
+      class="entry"
+      id={itemCardId(item)}
+      hidden={live?.hidden || undefined}
+      data-find={live ? itemFindText(item) : undefined}
+      data-peek={live && item.imageUrl ? item.imageUrl : undefined}
+      data-peek-alt={live && item.imageUrl && item.imageAlt ? item.imageAlt : undefined}
+      data-peek-text={live && !item.imageUrl ? peekText(item) : undefined}
+    >
       <ul class="entry__meta">
         {showKind ? <li lang="en">{KIND_NAME[item.type]}</li> : null}
         {where ? <li lang={langOf(where)}>{where}</li> : null}
@@ -1540,19 +1596,77 @@ export const Band = ({
   同じものを付ける。付け忘れると、目次から一覧へ戻った瞬間に絞り込みだけが
   静かに外れる。
 */
-export const filterQuery = (filter: ItemFilter) => {
+export const filterQuery = (filter: ItemFilter, find = '') => {
   const params = new URLSearchParams()
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.member) params.set('member', filter.member)
+  // さがす欄の語（Projects のページの中の手だけが付ける。目次の行き先には付けない）
+  if (find) params.set('q', find)
   const query = params.toString()
   return query ? `?${query}` : ''
 }
 
 /*
+  一覧をさがす欄（Projects のページ）。GET のフォームで、送ると ?q= の付いた同じページが開く
+  （サーバーが当たらない行を隠して描く。規則は lib/format.ts の findWords / findHit）。補助
+  （site-behavior.ts）が動けば、打つたびにその場で隠し直す。いまの絞り込み（区分・名前）は
+  hidden の欄で持って回る。送る押し手は置かない——欄が1つのフォームは Enter で送られる。
+  字は英語（押す手の決まり。CLAUDE.md「文言」）
+*/
+export const Finder = ({
+  action,
+  filter,
+  find,
+}: {
+  action: string
+  filter: ItemFilter
+  find: string
+}) => (
+  <form class="finder" method="get" action={action} data-finder="">
+    {filter.kind ? <input type="hidden" name="kind" value={filter.kind} /> : null}
+    {filter.member ? <input type="hidden" name="member" value={filter.member} /> : null}
+    <SearchIcon />
+    <input
+      class="finder__input"
+      type="search"
+      name="q"
+      value={find}
+      maxlength={FIND_MAX}
+      placeholder="Search"
+      aria-label="Search projects"
+      autocomplete="off"
+      lang="en"
+    />
+  </form>
+)
+
+/*
+  横の見本（Projects のページ。広い画面でマウスのあるときだけ）。行に重ねるか、キーボードで
+  題に止まると、その作品の画像（無ければ大きな字）と題、画像の説明をここに出す。中身は補助
+  （site-behavior.ts）が行から写すので、ここは空の枠だけ——補助が印（data-peek）を立てるまで
+  CSS が出さず、行の幅も変わらない。行にある字の写しなので、読み上げには流さない（aria-hidden）。
+  絵は行の中には置かない（行の高さがそろわなくなる。ItemRow）
+*/
+export const Peek = () => (
+  <aside class="peek" data-peek-pane="" aria-hidden="true">
+    {/* 絵の要素は補助が足す（src の無い img を HTML に置かない——読めない画像として数えられる） */}
+    <div class="peek__shot" data-peek-shot="">
+      <p class="peek__big" data-peek-big="" hidden />
+    </div>
+    <p class="peek__title" data-peek-title="" />
+    <p class="peek__note" data-peek-note="" />
+  </aside>
+)
+
+/*
   絞り込み（字の手。いま効いているものに下線）。
 
   ボタンではなくリンクで、押すと絞り込んだ一覧のページへ移る。絞り込みを
-  持っているのはサーバーで、公開ページは JavaScript を1バイトも持たない。
+  持っているのはサーバーで、補助（site-behavior.ts）が動かなくても成り立つ。
+
+  区分の手には、その区分の件数を添える（counts。サイト全体の数なので、名前で絞り込んで
+  いるあいだは添えない——出ている行の数と合わなくなる）。さがす欄の語（find）は、手を
+  押しても外れないように行き先へ付けて回る。
 
   2つの軸は独立に効く。いま効いている手をもう一度押すと、その軸だけ外れる。
   「All」は両方外す。
@@ -1571,22 +1685,34 @@ export const FilterLinks = ({
   kinds,
   members,
   filter,
+  counts,
+  find = '',
 }: {
   base: string
   kinds: ItemKind[]
   members: { slug: string; name: string }[]
   filter: ItemFilter
+  counts?: KindCounts
+  find?: string
 }) => {
-  const href = (next: ItemFilter) => `${base}${filterQuery(next)}`
+  const href = (next: ItemFilter) => `${base}${filterQuery(next, find)}`
   if (kinds.length < 2 && members.length < 2) return null
+  const count = (value: number | undefined) =>
+    value === undefined || filter.member ? null : (
+      <span class="filters__count">
+        {value}
+        <span class="sr-only"> 件</span>
+      </span>
+    )
   return (
-    <nav class="filters" aria-label="一覧を絞り込む">
+    <nav class="filters" aria-label="一覧を絞り込む" data-find-keep="">
       <a
         href={href({ kind: null, member: null })}
         aria-current={!filter.kind && !filter.member ? 'true' : undefined}
         lang="en"
       >
         All
+        {count(counts && totalOf(counts))}
       </a>
       {kinds.length > 1
         ? ITEM_KIND_KEYS.filter((kind) => kinds.includes(kind)).map((kind) => {
@@ -1599,6 +1725,7 @@ export const FilterLinks = ({
                 lang="en"
               >
                 {KIND_NAME[kind]}
+                {count(counts?.[kind])}
               </a>
             )
           })
@@ -1889,7 +2016,7 @@ export const Note = ({
   「## English」で分けた文書だけ）。見出しのすぐ下に、言語の名前を並べる。
 
   Projects の絞り込み（FilterLinks）と同じ字の手で、押した先は同じページの別の URL
-  （?lang=en）——公開ページは script を持たないので、どの言語の節を出すかはサーバーが
+  （?lang=en）——内容は JavaScript 無しで成り立たせるので、どの言語の節を出すかはサーバーが
   決める。最初の言語（日本語）は素の URL（アプリと App Store Connect に登録した URL）で、
   ほかの言語だけ query を付ける。いまの言語に aria-current（下線。色だけで分けない）。
   名前はその言語の字なので、lang と hreflang を付ける（日本語の音声で English と読ませない）。

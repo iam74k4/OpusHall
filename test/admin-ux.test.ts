@@ -414,9 +414,14 @@ describe('プレビューのダイアログ', () => {
     const html = await (await signed('/admin/site')).text()
     const dialog =
       html.slice(html.indexOf('<dialog id="editor-preview"')).split('</dialog>')[0] ?? ''
-    expect(dialog).toContain('<div class="editor-preview__views" role="group" aria-label="見る幅">')
-    expect(dialog).toMatch(/data-view="wide" aria-pressed="true">\s*PC\s*</)
-    expect(dialog).toMatch(/data-view="phone" aria-pressed="false">\s*スマホ\s*</)
+    expect(dialog).toContain('<div class="editor-preview__views">')
+    // 何を替える手かは、手それぞれの読み上げの名前が言う（見た目の字を含める）
+    expect(dialog).toMatch(
+      /data-view="wide" aria-pressed="true" aria-label="PC の幅で見る">\s*PC\s*</,
+    )
+    expect(dialog).toMatch(
+      /data-view="phone" aria-pressed="false" aria-label="スマホの幅で見る">\s*スマホ\s*</,
+    )
     // どちらも type=button（ダイアログの外のフォームを送らない）
     expect(dialog.match(/<button\b/g)).toHaveLength(dialog.match(/type="button"/g)?.length ?? 0)
   })
