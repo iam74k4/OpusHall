@@ -254,4 +254,4 @@ const CONTACT_INIT = `root => {
 
 export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${VIEWER_INIT})(document);(${FIND_INIT})(document);(${FEATURED_INIT})(document);(${CONTACT_INIT})(document);})();`
 
-export const SITE_CSP = 'sha256-hXO7K3LwWFKBCgXolqdVs9n1a63sk+pLqrEiaXs2WDw='
+export const SITE_CSP = 'sha256-TTI2aVp9DHCTAD2mqwCB78YadEKOGxtG+E2jAfKKAVc='

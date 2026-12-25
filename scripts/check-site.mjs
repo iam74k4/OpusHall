@@ -124,6 +124,7 @@ try {
       return b.width > 0 && b.width <= a.width + 1 && b.height <= a.height + 1
     })
     assert.equal(fits, true, `${width}: 絵が枠に収まらない`)
+    await page.evaluate(() => document.activeElement.blur())
     await page.keyboard.press('ArrowRight')
     assert.equal(await shown(), await source(1))
     await viewer.locator('[data-viewer-step="1"]').click()

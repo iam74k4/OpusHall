@@ -5,6 +5,7 @@
   - 画像（リンクか .shot__open）を押すと開く。⌘・Ctrl・Shift を押しながらなら、今までどおり別タブ
   - 前後はボタン・左右矢印・Home / End・横のスワイプ。狭い画面では、開く前のショーケースも横に
     送れる（gallery-behavior.ts の前後のボタンを押すだけで、選ぶ規則は持たない）
+    矢印は、焦点が枠の外へ外れていても効かせる（Safari は押したボタンに焦点を移さない）
   - 画像を押す（か ＋）と拡大し、押した所を真ん中に出す。拡大中はマウスを動かすと絵が付いてくる。
     指では枠の中を送る
   - 閉じるのは ×・Esc・絵の外。閉じたら、最後に見ていた画像をショーケースで選んでおく
@@ -87,8 +88,8 @@ export const VIEWER_INIT = `(document) => {
     button.hidden = items.length < 2;
     button.addEventListener('click', () => select(current + Number(button.dataset.viewerStep)));
   });
-  dialog.addEventListener('keydown', event => {
-    if (event.target.tagName === 'VIDEO' || event.metaKey || event.ctrlKey || event.altKey) return;
+  document.addEventListener('keydown', event => {
+    if (!dialog.open || event.target.tagName === 'VIDEO' || event.metaKey || event.ctrlKey || event.altKey) return;
     const target = {ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: items.length - 1}[event.key];
     if (target === undefined || items.length < 2) return;
     event.preventDefault();
