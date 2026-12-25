@@ -140,7 +140,7 @@ function emptyBlock(block?: schema.Block) {
 }
 
 function blockNode(saved: Snapshot, block: schema.Block): { node: Child; description: string } {
-  // 下書きブロックも単体だけ確認する。公開フラグを変えるのはメモリ内の複製だけ。
+  // 非公開ブロックも単体だけ確認する。公開フラグを変えるのはメモリ内の複製だけ。
   const visible = { ...block, published: 1 }
   const data = {
     ...saved.data,
@@ -369,7 +369,7 @@ previewRoutes.get('/preview/items/:id', async (c) => {
 
 /*
   保存した作品の文書のページ（公開の /apps/item/<slug>/privacy と同じ部品。itemDocumentPage）。
-  下書きの作品でも見える——公開のページは公開してからしか開けないので、販売の前にここで
+  非公開の作品でも見える——公開のページは公開してからしか開けないので、販売の前にここで
   確かめる。空の文書は公開と同じく 404。戻る手は作品のプレビューへ。
 */
 for (const doc of ITEM_DOCUMENTS) {

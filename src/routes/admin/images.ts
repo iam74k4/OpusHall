@@ -120,7 +120,7 @@ export const pickImages = (form: FormData, field: string): Promise<Picked[]> =>
   拡張子と content-type は判定の結果から付ける（名乗りを KV に入れない）。
 
   乱数は 16 バイト（16進 32 字）。/images/* はログインも公開かどうかも見ずに返すので、
-  下書きの画像を隠しているのは URL を知られていないことだけ——当てられない長さにする。
+  非公開の画像を隠しているのは URL を知られていないことだけ——当てられない長さにする。
   前の 8 字のキーも IMAGE_KEY は通す（貼られた画像の URL を殺さない）。
 */
 export async function putImage(

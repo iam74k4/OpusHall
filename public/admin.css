@@ -423,7 +423,7 @@ a.row__sub::after {
 
 /*
   操作の手。狭い画面では行の幅を分け合うが、字は折らない——縮めて「プレビュ / ー」
-  「下書きに / する」と語の途中で折れていた。入りきらなければ手ごと次の行へ送る
+  「非公開に / する」と語の途中で折れていた。入りきらなければ手ごと次の行へ送る
   （.row__actions の flex-wrap）
 */
 .icon-btn {
@@ -437,7 +437,7 @@ a.row__sub::after {
   border: 1px solid var(--line-strong);
   /*
     <button> にも使うので、地と書体を必ず自分で持つ。持たないとブラウザ既定の
-    灰色の地が残り、構成の「下書きにする」が 2.6:1 で読めなくなっていた
+    灰色の地が残り、構成の「非公開にする」が 2.6:1 で読めなくなっていた
   */
   background: var(--bg);
   color: var(--ink-mid);
@@ -460,49 +460,12 @@ a.row__sub::after {
 }
 
 /*
-  行の中の1つぶんのフォーム（構成の公開・下書き）。他の操作と同じ幅で並ぶ。
-  操作子そのものは .icon-btn だが、絵ではなく文字で出す——「下書きにする」は
-  絵にすると「隠す」「消す」と見分けが付かない
+  行の中の1つぶんのフォーム（公開のスイッチ。AdminForm.tsx の PublishSwitch）。他の操作と同じ幅で
+  並び、大きさ・枠・押した手触りは .icon-btn のもの。中の見た目は .toggle
 */
 .row__publish {
   display: flex;
   flex: 1;
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-3);
-  font-size: var(--fs-meta);
-  line-height: 1.9;
-}
-
-/* 文字で言い分けたうえで、印の形でも分ける（塗り = 公開、輪 = 下書き）。色だけに頼らない */
-.status::before {
-  content: '';
-  width: var(--dot);
-  height: var(--dot);
-  flex-shrink: 0;
-  border-radius: 999px;
-}
-
-.status--published {
-  border: 1px solid currentColor;
-  color: var(--accent);
-}
-
-.status--published::before {
-  background: currentColor;
-}
-
-.status--draft {
-  border: 1px solid var(--line-strong);
-  color: var(--ink-weak);
-}
-
-.status--draft::before {
-  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .empty-state {
@@ -1165,12 +1128,21 @@ a.row__sub::after {
   accent-color: var(--accent);
 }
 
+/*
+  公開のスイッチ（AdminForm.tsx の SwitchFace）。一覧の行では送信ボタン（aria-checked）、保存の帯では
+  チェックの欄（:checked）で、見た目は同じ。枠を持ち、並ぶ押し手と高さをそろえる——枠なしで
+  つまみと字だけだったころは、隣の「保存」より小さく見えた
+*/
 .toggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  cursor: pointer;
   min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink-mid);
+  cursor: pointer;
 }
 
 .toggle input {
@@ -1208,20 +1180,25 @@ a.row__sub::after {
     background var(--dur) var(--ease);
 }
 
-.toggle input:checked + .toggle__track {
-  background: var(--switch-track-on);
-}
-
-.toggle input:checked + .toggle__track .toggle__knob {
-  translate: calc(var(--switch-w) - var(--switch-h)) 0;
-  background: var(--switch-knob-on);
-}
-
 .toggle:active .toggle__knob {
   width: calc(var(--switch-knob) * var(--switch-squish));
 }
 
-.toggle:active input:checked + .toggle__track .toggle__knob {
+/* 公開中 */
+.toggle:is(:has(:checked), [aria-checked='true']) {
+  color: var(--ink);
+}
+
+.toggle:is(:has(:checked), [aria-checked='true']) .toggle__track {
+  background: var(--switch-track-on);
+}
+
+.toggle:is(:has(:checked), [aria-checked='true']) .toggle__knob {
+  translate: calc(var(--switch-w) - var(--switch-h)) 0;
+  background: var(--switch-knob-on);
+}
+
+.toggle:is(:has(:checked), [aria-checked='true']):active .toggle__knob {
   translate: calc(
       var(--switch-w) -
       var(--switch-h) -
@@ -1231,14 +1208,31 @@ a.row__sub::after {
     0;
 }
 
-.toggle input:focus-visible + .toggle__track {
+.toggle:has(:focus-visible) {
   outline: var(--focus-ring) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 
+/* 「公開」と「非公開」を同じ場所に重ね、いまの状態だけを出す（幅は長いほうで変わらない） */
 .toggle__text {
+  display: grid;
   font-size: var(--fs-sm);
   white-space: nowrap;
+}
+
+.toggle__text > span {
+  grid-area: 1 / 1;
+  text-align: start;
+}
+
+.toggle:not(:has(:checked), [aria-checked='true']) .toggle__on,
+.toggle:is(:has(:checked), [aria-checked='true']) .toggle__off {
+  visibility: hidden;
+}
+
+/* 保存の帯では、並ぶ「保存」「保存前にプレビュー」と字の太さもそろえる */
+.form-foot .toggle {
+  font-weight: 600;
 }
 
 /*
@@ -1566,7 +1560,8 @@ a.row__sub::after {
     padding: 0 var(--sp-4);
   }
 
-  .icon-btn__text {
+  .icon-btn__text,
+  .icon-btn .toggle__text {
     font-size: var(--fs-meta);
   }
   .icon-btn {

@@ -74,7 +74,7 @@ describe('トップの構成', () => {
     expect(html).not.toContain('href="#projects"')
   })
 
-  it('下書きのブロックは出ない。全部下書きでも既定には戻らない', async () => {
+  it('非公開のブロックは出ない。全部非公開でも既定には戻らない', async () => {
     await seedMember()
     await place([{ type: 'team', published: 0 }, { type: 'contact' }])
 
@@ -150,11 +150,11 @@ describe('ページごとの URL', () => {
     await place([{ type: 'projects' }, { type: 'team', published: 0 }, { type: 'contact' }])
 
     expect((await get('/projects')).status).toBe(404) // 公開中の登録が0件
-    expect((await get('/team')).status).toBe(404) // 下書き
+    expect((await get('/team')).status).toBe(404) // 非公開
     expect((await get('/contact')).status).toBe(200)
   })
 
-  it('全部下書きでも / は開ける', async () => {
+  it('全部非公開でも / は開ける', async () => {
     await place([
       { type: 'contact', published: 0 },
       { type: 'team', published: 0 },
@@ -287,7 +287,7 @@ describe('管理の構成', () => {
     expect(html).not.toContain('本文です')
   })
 
-  it('決まった中身のものは、編集しても公開/下書きしか変わらない', async () => {
+  it('決まった中身のものは、編集しても公開/非公開しか変わらない', async () => {
     await seedMember()
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })
@@ -390,7 +390,7 @@ describe('Apps と Works を Projects に畳む移行', () => {
   const rows = () => db().query.blocks.findMany({ orderBy: (t, { asc }) => [asc(t.sortOrder)] })
 
   it('先に並んでいたほうの位置に1行だけ残す。どちらかが公開中なら公開', async () => {
-    // 個人開発は下書き、業務だけ出していたサイト。一覧ごと消さない
+    // 個人開発は非公開、業務だけ出していたサイト。一覧ごと消さない
     await insert([
       ['hero', 1, 10],
       ['apps', 0, 20],

@@ -1,5 +1,5 @@
 /*
-  管理画面のフォームの補助（部品の切り替え・字数・一覧をさがす）。admin-behavior.ts が、管理画面の
+  管理画面のフォームの補助（部品の切り替え・字数・一覧をさがす・公開のスイッチ）。admin-behavior.ts が、管理画面の
   補助の頭で1度だけ動かす。**どれも上に乗せる補助で、動かなくてもフォームは今までどおり使える**
   （切り替えとさがす欄は初め hidden。動いてから出す）。
 
@@ -15,6 +15,12 @@
   - 一覧をさがす（data-filter）: 打った語（空白で区切って全部）を含む行だけを残す。全角と半角・
     大文字と小文字は区別しない。当てる字は行の data-search（行に出していない説明や技術も入る）で、
     無ければ行の字
+
+  - 公開のスイッチ（AdminForm.tsx の PublishSwitch）: 一覧の行で押したら、画面を移らずに送り、返って
+    きた一覧（303 の行き先）から変わった行と件数だけを写す——さがす欄に打った語と、見ている位置が残る。
+    つまみは押した瞬間に動かす。続けて押したぶんは1つずつ順に送り、最後の返事で描き直す（途中の
+    返事で描くと、まだ送っていない行が前の姿に戻る）。関門で止まった（行き先が編集画面）・ログインが
+    切れていたときは、その行き先へ移る。届かなかったら読み直して、本当の状態を出す
 
   返すのは、部品を外から扱う3つ（show: その要素が見えるように部品を選び、畳んだ欄を開く /
   of: いま選んでいる部品 / pick: 名前で選ぶ）。
@@ -94,6 +100,46 @@ export const FORM_INIT = `(document, onPick) => {
       if (none) none.hidden = shown > 0
     })
     box.hidden = false
+  })
+  let queue = Promise.resolve()
+  let waiting = 0
+  let page = null
+  let leave = null
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('.row__publish')
+    if (!form) return
+    event.preventDefault()
+    const action = form.action
+    const body = new URLSearchParams(new FormData(form))
+    const id = form.closest('.row').id
+    const field = form.elements.published
+    form.querySelector('button').setAttribute('aria-checked', String(field.value === '1'))
+    field.value = field.value ? '' : '1'
+    waiting += 1
+    queue = queue.then(async () => {
+      try {
+        const response = await fetch(action, { method: 'POST', body })
+        if (!response.ok) throw response
+        page = new DOMParser().parseFromString(await response.text(), 'text/html')
+        if (!page.getElementById(id)) leave = () => location.assign(response.url)
+      } catch {
+        leave = () => location.reload()
+      }
+      waiting -= 1
+      if (waiting) return
+      if (leave) return leave()
+      const held = document.activeElement?.closest('.row__publish')?.closest('.row').id
+      const copy = (old, fresh) => {
+        if (old && fresh && old.innerHTML !== fresh.innerHTML) old.replaceChildren(...fresh.childNodes)
+      }
+      for (const name of ['.crumbs', '.form-note']) copy(document.querySelector(name), page.querySelector(name))
+      page.querySelectorAll('.row[id]').forEach((fresh) => {
+        const row = document.getElementById(fresh.id)
+        if (row && fresh.dataset.search) row.dataset.search = fresh.dataset.search
+        copy(row, fresh)
+      })
+      if (held) document.getElementById(held)?.querySelector('.row__publish button').focus({ preventScroll: true })
+    })
   })
   return {
     show: (node) => {

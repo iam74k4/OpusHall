@@ -34,7 +34,7 @@ describe('作品の一覧', () => {
     expect(order.every((at) => at > 0)).toBe(true)
     expect(all).toContain('<span class="row__col">個人開発</span>')
     expect(all).toContain('<span class="row__col">業務</span>')
-    expect(all).toContain('公開 2 件 · 下書き 1 件')
+    expect(all).toContain('公開 2 件 · 非公開 1 件')
     // 区分の query を付けても同じ一覧（前のタブの URL を開いても絞らない）
     const apps = await (await signed('/admin/items?type=app')).text()
     expect(apps).toContain('>業務の作品<')
@@ -51,9 +51,9 @@ describe('作品の一覧', () => {
     expect(work).toContain('<input type="hidden" name="type" value="work"')
   })
 
-  it('行の手は「見る」と公開の切り替えの2つ。見る先は公開中なら公開ページ、下書きはプレビュー', async () => {
+  it('行の手は「見る」と公開のスイッチの2つ。見る先は公開中なら公開ページ、非公開はプレビュー', async () => {
     const live = await seedItem({ title: '公開中', slug: 'live-one' })
-    const draft = await seedItem({ title: '下書き中', slug: 'draft-one', published: 0 })
+    const draft = await seedItem({ title: '非公開中', slug: 'draft-one', published: 0 })
     const signed = await signIn()
     const html = await (await signed('/admin/items')).text()
     const row = (id: number) =>
@@ -79,7 +79,7 @@ describe('作品の一覧', () => {
     expect(moved.status).toBe(404)
   })
 
-  it('一覧から下書きにできる。公開にするほうは関門を通し、止めたら編集画面で理由を出す', async () => {
+  it('一覧から非公開にできる。公開にするほうは関門を通し、止めたら編集画面で理由を出す', async () => {
     const ready = await seedItem({ title: '説明あり', summary: '説明。', published: 0 })
     const bare = await seedItem({ title: '説明なし', summary: '', published: 0 })
     const signed = await signIn()
@@ -90,7 +90,7 @@ describe('作品の一覧', () => {
 
     const html = await (await signed('/admin/items')).text()
     expect(html).toContain(`action="/admin/items/${ready.id}/publish"`)
-    expect(html).toContain('aria-label="説明あり を公開する"')
+    expect(html).toContain('aria-checked="false" aria-label="説明あり の公開"')
 
     const shown = await toggle(ready.id, '1')
     expect(shown.status).toBe(303)
@@ -154,7 +154,7 @@ describe('作品の一覧をさがす欄', () => {
 })
 
 describe('メンバーの一覧', () => {
-  it('一覧から公開と下書きを切り替える。前後に動かす手は無い（Team の順は編集画面の並び順）', async () => {
+  it('一覧から公開と非公開を切り替える。前後に動かす手は無い（Team の順は編集画面の並び順）', async () => {
     const first = await seedMember({ slug: 'a', name: '青木', sortOrder: 10 })
     const second = await seedMember({ slug: 'b', name: '石田', sortOrder: 10, published: 0 })
     const third = await seedMember({
@@ -167,8 +167,8 @@ describe('メンバーの一覧', () => {
     const signed = await signIn()
     const html = await (await signed('/admin/members')).text()
     expect(html).not.toContain('/move"')
-    expect(html).toContain('aria-label="石田 を公開する"')
-    // 見る手は1つ: 公開中はその人のページ、下書きは保存済みのプレビュー
+    expect(html).toContain('aria-checked="false" aria-label="石田 の公開"')
+    // 見る手は1つ: 公開中はその人のページ、非公開は保存済みのプレビュー
     const row = (id: number) =>
       html.slice(html.indexOf(`id="member-row-${id}"`)).split('</li>')[0] ?? ''
     expect(row(first.id)).toContain('href="/members/a"')

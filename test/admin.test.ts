@@ -410,7 +410,7 @@ describe('Members', () => {
 })
 
 describe('Items', () => {
-  it('作って、下書きに戻して、消せる', async () => {
+  it('作って、非公開に戻して、消せる', async () => {
     const signed = await signIn()
     await seedMember()
 
@@ -437,7 +437,7 @@ describe('Items', () => {
     )?.[1]
     expect(id).toBeDefined()
 
-    // published を送らなければ下書きに戻る
+    // published を送らなければ非公開に戻る
     await signed(`/admin/items/${id}`, {
       method: 'POST',
       body: form({ type: 'app', title: 'テスト用アプリ' }),
@@ -662,12 +662,12 @@ describe('Items — 本文と画像', () => {
     expect(removed.status).toBe(303)
   })
 
-  it('下書きの保存では、代替テキストの不足も説明の長さも見ない', async () => {
+  it('非公開の保存では、代替テキストの不足も説明の長さも見ない', async () => {
     const signed = await signIn()
     const long = 'あ'.repeat(MAX_CHARS.itemSummary + 10)
     const response = await signed('/admin/items', {
       method: 'POST',
-      body: withImage({ type: 'app', title: '下書き', summary: long }),
+      body: withImage({ type: 'app', title: '非公開', summary: long }),
     })
     expect(response.status).toBe(303)
 
@@ -694,7 +694,7 @@ describe('Items — 本文と画像', () => {
     expect(row?.body).toBe(body)
   })
 
-  it('大きすぎる画像は、下書きでも止める（長さではなく受け取れない画像）', async () => {
+  it('大きすぎる画像は、非公開でも止める（長さではなく受け取れない画像）', async () => {
     const signed = await signIn()
     const response = await signed('/admin/items', {
       method: 'POST',
@@ -1167,7 +1167,7 @@ describe('Items — アイコンとほかの画像', () => {
     expect(await itemKeys()).toEqual([])
     expect(await db().select().from(schema.items)).toHaveLength(0)
 
-    // 下書きなら通る（代替テキストは公開するときにだけ見る）
+    // 非公開なら通る（代替テキストは公開するときにだけ見る）
     const draft = await signed('/admin/items', { method: 'POST', body: withFiles(values, files()) })
     expect(draft.status).toBe(303)
     expect(await db().select().from(schema.itemShots)).toHaveLength(2)
@@ -1836,7 +1836,7 @@ describe('URL の検査（保存）', () => {
     linkUrl: rows.map(([, url]) => url),
   })
 
-  it('作品のリンクの javascript: と相対 URL は、何行目かを示して 400。下書きでも止める', async () => {
+  it('作品のリンクの javascript: と相対 URL は、何行目かを示して 400。非公開でも止める', async () => {
     const signed = await signIn()
     const response = await signed('/admin/items', {
       method: 'POST',
@@ -2157,18 +2157,18 @@ describe('構成 — 公開ページに出るかを見せる', () => {
     expect(two).not.toContain('置き換わる')
   })
 
-  it('下書きのブロックは「出ない」と出る', async () => {
+  it('非公開のブロックは「出ない」と出る', async () => {
     await seedMember()
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })
     const team = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.type, 'team') })
     if (!team) throw new Error('team が無い')
 
-    // 見出しだけ送れば下書きに戻る（決まった中身のものは公開/下書きしか変わらない）
+    // 見出しだけ送れば非公開に戻る（決まった中身のものは公開/非公開しか変わらない）
     await signed(`/admin/blocks/${team.id}`, { method: 'POST', body: form({}) })
 
     const html = await (await signed('/admin/blocks')).text()
-    // hero・projects(0件)・team(下書き)・contact
+    // hero・projects(0件)・team(非公開)・contact
     expect(shownBadges(html)).toEqual(['出る', '出ない', '出ない', '出る'])
     expect(html).toContain('合計 2 ページ')
   })
@@ -2287,7 +2287,7 @@ describe('構成 — 自由文の長さ', () => {
 })
 
 /*
-  上限は「公開するもの」に掛ける。下書きに戻す道まで塞ぐと、上限より前に
+  上限は「公開するもの」に掛ける。非公開に戻す道まで塞ぐと、上限より前に
   保存された長い見出しを持つ行が、編集フォームからも一覧からも引っ込められなく
   なる（残る手が中身ごと削除だけになる）。
 */
@@ -2302,7 +2302,7 @@ describe('構成 — 上限に引っかかる行でも、引っ込められる',
     return block
   }
 
-  it('編集フォームから下書きに戻せる（公開したままは止める）', async () => {
+  it('編集フォームから非公開に戻せる（公開したままは止める）', async () => {
     const block = await seedLongHeading()
     const signed = await signIn()
     const body = { type: 'note', title: LONG, body: '段落。' }
@@ -2326,7 +2326,7 @@ describe('構成 — 上限に引っかかる行でも、引っ込められる',
     expect(row?.title).toBe(LONG)
   })
 
-  it('一覧のトグルで下書きに戻すのは、中身を見ずに通す', async () => {
+  it('一覧のトグルで非公開に戻すのは、中身を見ずに通す', async () => {
     const block = await seedLongHeading()
     const signed = await signIn()
 
@@ -2343,7 +2343,7 @@ describe('構成 — 上限に引っかかる行でも、引っ込められる',
 
   it('一覧のトグルで公開に戻すほうは、編集フォームと同じ関門で止め、理由を編集画面に出す', async () => {
     /*
-      「中身は触らないので検査もしない」としていたころは、下書きの保存（長さを
+      「中身は触らないので検査もしない」としていたころは、非公開の保存（長さを
       見ない）とこのトグルを続けると、検査が1度も走らずに上限を超えた中身が
       公開になった（ADM-1 / MNT-1）。関門は published が 1 になるときに1か所
     */
@@ -2373,7 +2373,7 @@ describe('構成 — 上限に引っかかる行でも、引っ込められる',
     const html = await (await signed('/admin/blocks')).text()
 
     expect(html).toContain(`/admin/blocks/${block.id}/publish`)
-    expect(html).toContain('下書きにする')
+    expect(html).toMatch(/role="switch" aria-checked="true" aria-label="[^"]+ の公開"/)
   })
 
   it('存在しない行の切り替えは 404', async () => {
@@ -2412,9 +2412,9 @@ describe('項目とメンバー — 書く場所の上限', () => {
     expect(await db().select().from(schema.items)).toHaveLength(0)
   })
 
-  it('上限より前に保存された長い説明文の作品も、下書きに戻せる（行き止まりにしない）', async () => {
+  it('上限より前に保存された長い説明文の作品も、非公開に戻せる（行き止まりにしない）', async () => {
     /*
-      説明文の長さだけは下書きの保存でも見ていた。編集フォームは DB の中身で
+      説明文の長さだけは非公開の保存でも見ていた。編集フォームは DB の中身で
       初期化されるので、上限より長い説明文を持つ作品は「公開する」を外して
       保存しても同じ 400 で戻り、引っ込める手が削除しか無かった
     */
@@ -2576,7 +2576,7 @@ describe('大見出し・ブロックの見出しの上限（公開の関門）'
     expect(edit).toContain('Enter で改行した所で行が変わる')
   })
 
-  it('下書きでは長さを見ない（上限より前に書いた人を行き止まりにしない）', async () => {
+  it('非公開では長さを見ない（上限より前に書いた人を行き止まりにしない）', async () => {
     const signed = await signIn()
     const response = await signed('/admin/members', {
       method: 'POST',
@@ -2681,7 +2681,7 @@ describe('作品の保存は、全部書けるか何も書かないか', () => {
     return item
   }
 
-  it('タグが多くても 500 にしない。下書きなら全部書く（束縛変数の上限は文を分けて避ける）', async () => {
+  it('タグが多くても 500 にしない。非公開なら全部書く（束縛変数の上限は文を分けて避ける）', async () => {
     const item = await seedWithChildren()
     const signed = await signIn()
     const response = await signed(`/admin/items/${item.id}`, {
@@ -2917,10 +2917,10 @@ describe('二重送信', () => {
   })
 
   /*
-    COR-2。同じ札の2度目の送信は、1度目がその札で作った行への保存。下書きで保存した
+    COR-2。同じ札の2度目の送信は、1度目がその札で作った行への保存。非公開で保存した
     あと「戻る」で開き直し、直して「公開する」に印を付けて送ると、その行が直って公開に
     なる（関門に当たれば理由が出る）。以前は題・名前が同じなら中身を比べずに何も
-    書かず、公開したと知らせたのに下書きのまま残った
+    書かず、公開したと知らせたのに非公開のまま残った
   */
   it('作品: 同じ札で直して公開に印を付けた送信は、1度目の行を直して公開する', async () => {
     const signed = await signIn()
@@ -3078,7 +3078,7 @@ describe('決まった中身のブロックは1つだけ', () => {
     const blocks = await d1.prepare('SELECT id, type FROM blocks ORDER BY id').all()
     expect(blocks.results).toEqual([
       { id: 1, type: 'hero' },
-      // 下書きの projects（2）ではなく、公開中の projects（3）を残す
+      // 非公開の projects（2）ではなく、公開中の projects（3）を残す
       { id: 3, type: 'projects' },
       { id: 4, type: 'team' },
       { id: 6, type: 'note' },
@@ -3099,16 +3099,16 @@ describe('決まった中身のブロックは1つだけ', () => {
 
 /*
   公開の関門（ADM-1 / MNT-1）。published が 1 になる書き込みは、どの入口からでも
-  同じ関数（src/blocks.ts の publishErrors）を通る。下書きに戻す方向は通さない。
+  同じ関数（src/blocks.ts の publishErrors）を通る。非公開に戻す方向は通さない。
 */
 describe('公開の関門', () => {
-  it('公開になる入口はどれも同じ関門（新しく書く・編集・一覧のトグル）。下書きの保存は長さを見ない', async () => {
+  it('公開になる入口はどれも同じ関門（新しく書く・編集・一覧のトグル）。非公開の保存は長さを見ない', async () => {
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })
     // 目次に1行で並ぶ名前の上限を超える見出し（src/blocks.ts の MAX_CHARS.blockHeading）
     const long = 'あ'.repeat(MAX_CHARS.blockHeading + 1)
 
-    // 新しく書く: 公開は止める、下書きは通す
+    // 新しく書く: 公開は止める、非公開は通す
     const publish = await signed('/admin/blocks', {
       method: 'POST',
       body: form({ type: 'note', title: long, body: '段落。', published: '1' }),
@@ -3179,7 +3179,7 @@ describe('公開の関門', () => {
 describe('リンク集の行', () => {
   const BODY = 'Good | https://example.com\nTypo | github.com/iam74k4\nNo URL'
 
-  it('落ちる行を名指しして 400。下書きでも止める（受け取れない値）', async () => {
+  it('落ちる行を名指しして 400。非公開でも止める（受け取れない値）', async () => {
     const signed = await signIn()
     for (const published of [{ published: '1' }, {}] as Record<string, string>[]) {
       const response = await signed('/admin/blocks', {
@@ -3519,10 +3519,10 @@ describe('恒久リンクの slug を変える', () => {
 
 /*
   作品名の上限（COR-4）と説明の必須（COR-5）。どちらも公開するときにだけ見る
-  （下書きに戻す保存では長さを見ない決まり）。
+  （非公開に戻す保存では長さを見ない決まり）。
 */
 describe('作品の公開の関門（作品名・説明）', () => {
-  it(`作品名が ${MAX_CHARS.itemTitle} 字を超えたら公開させない。下書きなら通る。欄にも上限を出す`, async () => {
+  it(`作品名が ${MAX_CHARS.itemTitle} 字を超えたら公開させない。非公開なら通る。欄にも上限を出す`, async () => {
     const signed = await signIn()
     const form0 = await (await signed('/admin/items/new?type=app')).text()
     expect(form0).toContain(`maxlength="${MAX_CHARS.itemTitle}"`)
@@ -3551,7 +3551,7 @@ describe('作品の公開の関門（作品名・説明）', () => {
     expect(ok.status).toBe(303)
   })
 
-  it('説明が空なら公開させない（下書きなら通る）', async () => {
+  it('説明が空なら公開させない（非公開なら通る）', async () => {
     const signed = await signIn()
     const refused = await signed('/admin/items', {
       method: 'POST',

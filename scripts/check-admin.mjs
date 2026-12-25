@@ -8,7 +8,7 @@ import { devServer, ROOT, scratchState } from './lib/dev-server.mjs'
 
 const token = randomBytes(32).toString('hex')
 const hash = createHash('sha256').update(token).digest('hex')
-const fixture = `INSERT INTO users(id,role) VALUES(9001,'owner'); INSERT INTO sessions(id,user_id,expires_at) VALUES('${hash}',9001,'${new Date(Date.now() + 3_600_000).toISOString()}'); INSERT INTO user_identities(user_id,provider,subject,label) VALUES(9001,'github','check-admin','画面検査');`
+const fixture = `INSERT INTO users(id,role) VALUES(9001,'owner'); INSERT INTO sessions(id,user_id,expires_at) VALUES('${hash}',9001,'${new Date(Date.now() + 3_600_000).toISOString()}'); INSERT INTO user_identities(user_id,provider,subject,label) VALUES(9001,'github','check-admin','画面検査'); INSERT INTO items(type,member_id,platform_key,title,slug,year,summary,published,sort_order) VALUES('app',1,'web','説明の無い作品','no-summary','2020','',0,900);`
 const state = await scratchState('admin-check', [
   await readFile(join(ROOT, 'seed.sql'), 'utf8'),
   fixture,
@@ -237,7 +237,7 @@ try {
     )
     // 保存前の完成形はこの画像で描き直される（見ている人の「適用した」の手応え）
     await go(page, '/admin/members/1/edit')
-    // 一覧の「見る」は、下書きの行では保存済みのプレビュー。同じ画面のダイアログで開く（別タブを開かない）。
+    // 一覧の「見る」は、非公開の行では保存済みのプレビュー。同じ画面のダイアログで開く（別タブを開かない）。
     await go(page, '/admin/items')
     const savedLink = page.locator('[data-saved-preview]').first()
     const savedTitle = await savedLink.evaluate(
@@ -367,6 +367,44 @@ try {
     assert.ok(await page.locator('[data-filter-none]').isVisible())
     await page.locator('.list-search input').fill('')
     assert.equal(await rows.filter({ visible: true }).count(), all)
+    /*
+      公開のスイッチ。隣の「見る」と同じ高さで、押すと画面を移らずに切り替わる——さがす欄の語と
+      位置が残り、件数と「見る」の先（公開ページ / プレビュー）も変わる。続けて押したぶんも全部届く
+    */
+    await page.locator('.list-search input').fill('swift')
+    const shownRows = rows.filter({ visible: true })
+    const row = page.locator(`#${await shownRows.first().getAttribute('id')}`)
+    const publish = row.getByRole('switch')
+    const [see, toggle] = await row
+      .locator('.icon-btn')
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+    assert.equal(see, toggle, `${width}: スイッチと隣の押し手の高さが違う`)
+    const counted = await page.locator('.crumbs').textContent()
+    const address = page.url()
+    assert.equal(await publish.getAttribute('aria-checked'), 'true')
+    await publish.click()
+    await row.getByText('プレビュー').waitFor()
+    assert.equal(await publish.getAttribute('aria-checked'), 'false')
+    assert.ok(await publish.getByText('非公開', { exact: true }).isVisible())
+    assert.notEqual(await page.locator('.crumbs').textContent(), counted)
+    assert.equal(await page.locator('.list-search input').inputValue(), 'swift')
+    assert.equal(await shownRows.count(), hits)
+    assert.equal(page.url(), address)
+    assert.ok(await publish.evaluate((node) => node === document.activeElement))
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.equal(await publish.getAttribute('aria-checked'), 'false', '切り替えが保存されていない')
+    // 1度に3回（公開 → 非公開 → 公開）。返事を待たずに押しても順に届き、最後の姿で残る
+    await publish.evaluate((node) => {
+      for (let press = 0; press < 3; press++) node.click()
+    })
+    await row.getByText('公開ページ').waitFor()
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.equal(await publish.getAttribute('aria-checked'), 'true')
+    assert.equal(await page.locator('.crumbs').textContent(), counted)
+    // 公開の関門で止まったら、理由の出る編集画面へ移る
+    await page.getByRole('switch', { name: '説明の無い作品 の公開' }).click()
+    await page.waitForURL('**/edit?publish=blocked')
+    assert.ok(await page.getByText('公開するときは説明文が要ります').first().isVisible())
     if (width === 1440) {
       /*
         押して開くプレビューと、横の完成形の描き直しがぶつかる並び。どちらも同じフォームを別の枠へ
@@ -506,10 +544,17 @@ try {
   assert.equal(await nativePage.locator('[name=sortOrder]').inputValue(), '15')
   await go(nativePage, '/admin/items')
   assert.ok(!(await nativePage.locator('.list-search').isVisible()), 'JS なしでさがす欄が出ている')
+  // 公開のスイッチは、補助が無ければふつうの送信。押した行へ戻り、状態が変わっている
+  const nativeSwitch = nativePage.locator('.row--project').first().getByRole('switch')
+  for (const next of ['false', 'true']) {
+    await nativeSwitch.click()
+    await nativePage.waitForURL(next === 'true' ? '**/items?saved=1#*' : '**/items?saved=draft#*')
+    assert.equal(await nativeSwitch.getAttribute('aria-checked'), next)
+  }
   await native.close()
   assert.deepEqual(errors, [])
   console.log(
-    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・画像・キーボード・プレビュー・競合・エラー・項目別入力・JS無しを確認`,
+    `✓ 管理画面 ${screens} 画面: 3寸法・入力位置・保存バー・部品の切り替え・字数・さがす欄・公開のスイッチ・画像・キーボード・プレビュー・競合・エラー・項目別入力・JS無しを確認`,
   )
 } finally {
   await browser?.close()
