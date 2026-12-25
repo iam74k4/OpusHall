@@ -269,15 +269,13 @@ describe('保存前のサイト設定・見た目', () => {
     },
   )
 
-  it('サイト設定にProfile / Teamと表示人数の説明を出す', async () => {
+  it('サイト設定の確かめる画面に Profile / Team を選べる', async () => {
     const fetch = await signIn()
     for (const path of ['/admin/site']) {
       const response = await fetch(path)
       expect(response.status).toBe(200)
       const html = await response.text()
       expect(html).toContain('<option value="team">Profile / Team</option>')
-      expect(html).toContain('公開中のメンバーが1人ならプロフィール、複数ならメンバー一覧です')
-      expect(html).toContain('画面の選択は設定として保存されません')
     }
   })
 
@@ -522,7 +520,7 @@ describe('プロフィールのプレビューと公開予定の文脈', () => {
     const draftFooter = draft.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1]
     expect(draftFooter).not.toContain('保存前の名前')
     expect(draftFooter).not.toContain('現在の名前')
-    expect(draftFooter).toContain('OpusHall')
+    expect(draftFooter).toContain('OpusMeum')
     const saved = await previewText(await fetch('/admin/preview'))
     expect(saved).toContain('現在の名前')
     expect(saved).not.toContain('保存前の名前')

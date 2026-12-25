@@ -307,7 +307,7 @@ describe('管理の構成', () => {
     expect(sectionIds(await okText('/all'))).not.toContain('team')
   })
 
-  it('動かす向きが分からなければ何もしない', async () => {
+  it('前後に動かす口は無い（並びは置いたときに決まる。↑↓ は外した）', async () => {
     const signed = await signIn()
     await signed('/admin/blocks/init', { method: 'POST' })
     const projects = await db().query.blocks.findFirst({
@@ -317,12 +317,20 @@ describe('管理の構成', () => {
 
     const response = await signed(`/admin/blocks/${projects.id}/move`, {
       method: 'POST',
-      body: form({ dir: 'DOWN' }),
+      body: form({ dir: 'down' }),
     })
-    expect(response.status).toBe(400)
-
+    expect(response.status).toBe(404)
     const rows = await db().query.blocks.findMany({ orderBy: (t, { asc }) => [asc(t.sortOrder)] })
     expect(rows.map((row) => row.type)).toEqual(['hero', 'projects', 'team', 'contact'])
+    // 一覧にも手を出さない。行の手は公開の切り替えと「外す」、編集は名前のリンク
+    const html = await (await signed('/admin/blocks')).text()
+    expect(html).not.toContain('/move"')
+    const row = html.slice(html.indexOf(`id="block-${projects.id}"`)).split('</li>')[0] ?? ''
+    expect(row).toContain(`<a class="row__title" href="/admin/blocks/${projects.id}/edit">`)
+    expect(row.match(/class="icon-btn[ "]/g)).toHaveLength(2)
+    // ページ構成はサイト設定の中の画面（ナビの印はサイト設定、戻る手もサイト設定へ）
+    expect(html).toContain('<a class="crumbs" href="/admin/site">')
+    expect(html).toContain('<a href="/admin/site" aria-current="page">')
   })
 
   it('種類が消えた行も外せる', async () => {
@@ -340,33 +348,6 @@ describe('管理の構成', () => {
     const response = await signed(`/admin/blocks/${orphan.id}/delete`, { method: 'POST' })
     expect(response.status).toBe(303)
     expect(await db().select().from(schema.blocks)).toHaveLength(0)
-  })
-
-  it('上下に動かすと並びが入れ替わる', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const team = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.type, 'team') })
-    if (!team) throw new Error('team が無い')
-
-    await signed(`/admin/blocks/${team.id}/move`, { method: 'POST', body: form({ dir: 'up' }) })
-
-    const rows = await db().query.blocks.findMany({ orderBy: (t, { asc }) => [asc(t.sortOrder)] })
-    expect(rows.map((row) => row.type)).toEqual(['hero', 'team', 'projects', 'contact'])
-  })
-
-  it('一番上で上へ動かしても何も起きない', async () => {
-    const signed = await signIn()
-    await signed('/admin/blocks/init', { method: 'POST' })
-    const hero = await db().query.blocks.findFirst({ where: (t, { eq }) => eq(t.type, 'hero') })
-    if (!hero) throw new Error('hero が無い')
-
-    const response = await signed(`/admin/blocks/${hero.id}/move`, {
-      method: 'POST',
-      body: form({ dir: 'up' }),
-    })
-    expect(response.status).toBe(303)
-    const rows = await db().query.blocks.findMany({ orderBy: (t, { asc }) => [asc(t.sortOrder)] })
-    expect(rows[0]?.type).toBe('hero')
   })
 
   it('外すと公開ページからも消える', async () => {

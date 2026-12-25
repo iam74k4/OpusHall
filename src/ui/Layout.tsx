@@ -1,7 +1,7 @@
 import type { Child } from 'hono/jsx'
 import type { PublicMember } from '../domain'
 import { yearInJapan } from '../lib/format'
-import { SITE } from '../site'
+import { AVAILABILITY, type AvailabilityState, SITE } from '../site'
 import {
   AdminLink,
   Brand,
@@ -10,10 +10,14 @@ import {
   HtmlDocument,
   langOf,
   Nameplate,
+  StateDot,
   Stylesheets,
 } from './components'
-import { GALLERY_BEHAVIOR, isGalleryPage } from './gallery-behavior'
 import { Wordmark } from './icons'
+import { SITE_BEHAVIOR } from './site-behavior'
+
+// 上の帯の受付状況の行き先と状態（src/routes/public/site.ts の statusLink が決める）
+export type StatusLink = { href: string; state: AvailabilityState }
 
 export type NavItem = { href: string; label: string; active?: boolean }
 
@@ -33,7 +37,7 @@ export type NavItem = { href: string; label: string; active?: boolean }
   1枚に戻す（X が og:image に読むのは JPEG / PNG / WebP / GIF だけ）。
 
   **それ以外のページはサイトの1枚**（SITE_IMAGE）。素材はリポジトリにある
-  public/assets/opushall-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
+  public/assets/opusmeum-card.png（1200×630。ワードマークとサイトの所在。src/ui/logo.ts の
   cardSvg から scripts/logo/export.mjs が書き出す）。個人の名前や顔は焼き込まない——
   メンバーの顔は管理画面からアップロードしたプロフィールだけに載せ、空の DB で個人の顔を
   公開しない。前は 1024 角のロゴで、貼り先では小さい札（summary）にしかならなかった。
@@ -58,7 +62,7 @@ export type OgImage = {
 }
 
 const SITE_IMAGE: OgImage = {
-  url: `${SITE.origin}/assets/opushall-card.png`,
+  url: `${SITE.origin}/assets/opusmeum-card.png`,
   alt: `${SITE.name}（${SITE.origin.replace('https://', '')}）`,
   type: 'image/png',
   width: 1200,
@@ -90,7 +94,7 @@ const ShareImage = ({ image }: { image: OgImage }) => (
 
   骨格は1つ——上に帯（ロゴと目次。貼り付く）、その下に本文、底に足元（著作権表示と
   サイトの行き先）。色も書体も選ばせない——見た目は1つ（白と墨、見出しの欧文は
-  Poppins、英大文字の見出しと札はロゴと同じ字の OpusHall Display）。
+  Poppins、英大文字の見出しと札はロゴと同じ字の OpusMeum Display）。
 
   内容・絞り込み・ページの移動はサーバーが決める。作品ページだけ固定ハッシュの
   ショーケース補助を持つ（src/ui/gallery-behavior.ts）。ページを移るときの切り替え（app.css の
@@ -227,6 +231,8 @@ export const Layout = (props: {
     （404 / 500）では渡さない——柱は目次と行き先だけになる
   */
   owner?: PublicMember
+  // 帯の受付状況。左の柱が目次を受けて帯が空く幅（900 以上）でだけ見える（app.css の .top__status）
+  status?: StatusLink
   /*
     読み込みの幕（下の Opening。app.css の「動き」の .opening）。外から入口（Hero のページ）へ
     来たときだけに立てる（呼ぶ側が src/lib/page-cache.ts の fromInside で決める）——どのページにも、
@@ -298,7 +304,7 @@ export const Layout = (props: {
         </a>
         {props.preview}
         {/*
-        上の帯。ロゴ（入口へ）と目次と、ログイン中だけ管理画面への入口。ページの上に
+        上の帯。ロゴ（入口へ）と目次、受付状況、ログイン中だけ管理画面への入口。ページの上に
         貼り付き（全体ページを除く）、ページを移っても同じ場所に居る。目次は、左の柱が
         見えている幅（900 以上）では柱が受け、ここでは畳む（Pillar）。600 未満は
         ボタンで開くパネルが受ける（SiteMenu）。
@@ -335,6 +341,12 @@ export const Layout = (props: {
               </a>
             ))}
           </nav>
+          {props.status ? (
+            <a class="top__status" href={props.status.href}>
+              <StateDot state={props.status.state} />
+              {AVAILABILITY[props.status.state].label}
+            </a>
+          ) : null}
           {props.admin ? <AdminLink href={props.admin} /> : null}
           {props.whole || !props.nav.length ? null : <SiteMenu nav={props.nav} />}
         </header>
@@ -364,9 +376,11 @@ export const Layout = (props: {
           {props.footer}
         </footer>
         {props.opening && !props.preview ? <Opening /> : null}
-        {!props.preview && isGalleryPage(props.canonical) ? (
-          <script dangerouslySetInnerHTML={{ __html: GALLERY_BEHAVIOR }} />
-        ) : null}
+        {/*
+          公開ページの補助（さがす欄・横の見本・作品のショーケース。site-behavior.ts）。どのページにも
+          同じ全文を置き、CSP はそのハッシュだけを許す（src/index.tsx）。プレビューでは実行しない
+        */}
+        {props.preview ? null : <script dangerouslySetInnerHTML={{ __html: SITE_BEHAVIOR }} />}
       </body>
     </HtmlDocument>
   )

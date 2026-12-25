@@ -1,5 +1,5 @@
 /*
-  英字の見出しと札の書体 OpusHall Display を組み直す。`node scripts/font/build.mjs`
+  英字の見出しと札の書体 OpusMeum Display を組み直す。`node scripts/font/build.mjs`
 
   字の形の正は src/ui/letters.ts（ロゴと同じ字）。ここはその字を太さごとに描いて
   scripts/font/outline.py に渡し、woff2 にして public/assets に置く。手で描き直さない。
@@ -24,7 +24,7 @@ import { importTs } from '../lib/ts-import.mjs'
 
 const { GLYPHS, SPACE } = await importTs('src/ui/letters.ts')
 
-const FAMILY = 'OpusHall Display'
+const FAMILY = 'OpusMeum Display'
 // 書体の単位（1em = 1000）で、字の高さ 20 の格子の 1 がいくつか（字の高さ 700。Poppins は 705）
 const SCALE = 35
 export const WEIGHTS = [
@@ -36,7 +36,7 @@ const ASSETS = `${ROOT}public/assets/`
 const REFERENCES = ['public/app.css', 'public/_headers', 'src/ui/components.tsx']
 const PYTHON = process.env.FONT_PYTHON ?? 'python3'
 
-const fileOf = (weight) => new RegExp(`^opushall-display-${weight}\\.[0-9a-f]{8}\\.woff2$`)
+const fileOf = (weight) => new RegExp(`^opusmeum-display-${weight}\\.[0-9a-f]{8}\\.woff2$`)
 
 // 字を1つの太さで描く。字の左の空きの位置から描き、字の箱は空きを除いた字の外形
 const glyphsAt = (stroke) =>
@@ -66,7 +66,7 @@ const outline = (input, output) =>
     child.stdin.end(JSON.stringify(input))
   })
 
-const temp = await mkdtemp(join(tmpdir(), 'opushall-font-'))
+const temp = await mkdtemp(join(tmpdir(), 'opusmeum-font-'))
 try {
   const built = []
   for (const { weight, style, stroke } of WEIGHTS) {
@@ -79,14 +79,14 @@ try {
         stroke,
         scale: SCALE,
         space: SPACE,
-        copyright: 'OpusHall. Drawn from src/ui/letters.ts',
+        copyright: 'OpusMeum. Drawn from src/ui/letters.ts',
         glyphs: glyphsAt(stroke),
       },
       output,
     )
     const bytes = await readFile(output)
     const version = createHash('sha256').update(bytes).digest('hex').slice(0, 8)
-    built.push({ weight, bytes, file: `opushall-display-${weight}.${version}.woff2` })
+    built.push({ weight, bytes, file: `opusmeum-display-${weight}.${version}.woff2` })
   }
 
   const present = await readdir(ASSETS)

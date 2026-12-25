@@ -11,7 +11,6 @@ import {
   ITEM_STATUSES,
   type ItemDocumentKey,
   type ItemKind,
-  isItemKind,
   isItemStatus,
   KIND_LABEL,
   readKind,
@@ -38,19 +37,23 @@ import {
   AddRow,
   Area,
   Confirm,
+  DeleteLink,
   Field,
   FormActions,
   FormDetails,
   FormKey,
+  FormPart,
+  FormParts,
   FormSection,
   FormVersion,
+  ListSearch,
   PublishToggle,
   Select,
   SlugRedirects,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { itemDocumentHref, itemHref, Shot, StatusPill } from '../../ui/components'
-import { ExternalIcon, PencilIcon, TrashIcon } from '../../ui/icons'
+import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
   discardImages,
@@ -92,99 +95,64 @@ export const itemRoutes = new Hono<AppEnv>()
 
 /*
   管理画面の呼び名は公開ページにそろえる（src/domain.ts の ITEM_KINDS。
-  「個人開発 / 業務」）。公開ページでは1つの一覧（Projects）だが、入力欄の一部は区分
-  ごとに違う（個人開発はプラットフォーム、業務は業界）ので、タブは区分ごと。本文の
-  テンプレート（STORY_SECTIONS）と実績値は、どちらの区分も同じ欄。
+  「個人開発 / 業務」）。公開ページでは1つの一覧（Projects）なので、ここも区分で分けない
+  1つの一覧——区分は行の札で言う。入力欄の一部だけが区分ごとに違う（個人開発はプラット
+  フォーム、業務は業界）ので、区分は追加と編集のフォームの中で選ぶ。
 */
-// 一覧の見方。query の type が区分ならその区分だけ、無ければ全部（公開ページと同じ混ぜた並び）
-const viewOf = (value: string | null | undefined): ItemKind | null =>
-  value && isItemKind(value) ? value : null
-const listHref = (view: ItemKind | null) => (view ? `/admin/items?type=${view}` : '/admin/items')
-
 itemRoutes.get('/items', async (c) => {
-  const view = viewOf(c.req.query('type'))
   /*
     並びは公開ページと同じ（年の新しい順 → 並び順 → 作った順。queries.ts の
     itemOrder）。並び順だけで並べていたころは、ここで先頭に見えている作品が
     公開ページでは年に負けて後ろにいて、公開の並びをどこでも確かめられなかった。
 
-    初めに開くのは全部を混ぜた並び（公開ページの Projects と同じ順）。区分のタブしか
-    無かったころは、個人開発と業務が混ざった公開の並びを管理画面のどこでも見られず、
-    並び順は1件ずつ編集を開いて数字を打つしかなかった。同じ年の中の入れ替え（↑↓）は
-    この全部の並びでだけ出す——区分で絞ると、隣の行が公開ページの隣とは限らない
+    同じ年の中の順は、編集画面の「並び順」の数で決める（一覧の ↑↓ は外した——同じ数を
+    2か所から変えられ、行ごとに押し手が2つ増えていた）
   */
   const rows = await db(c).query.items.findMany({
-    where: view ? eq(schema.items.type, view) : undefined,
     orderBy: itemOrder,
-    with: { member: true, platform: true, shots: { orderBy: shotOrder, limit: 1 } },
+    // tags は、さがす欄が行の技術の名前でも当たるように（ListSearch。行には出さない）
+    with: { member: true, platform: true, tags: true, shots: { orderBy: shotOrder, limit: 1 } },
   })
-  const blocked = c.req.query('move') === 'blocked'
+  const live = rows.filter((row) => row.published === 1).length
+  // 担当が2人以上に分かれているか（1人のサイトでは、どの行も同じ名前が並ぶだけ）
+  const shared = new Set(rows.map((row) => row.memberId)).size > 1
 
   return c.html(
     <AdminLayout title="作品" active="items" account={c.get('account')} flash={flashFor(c)}>
       <div class="admin-head">
         <div class="admin-head__title">
           <h1>作品</h1>
-          <div class="tabs">
-            <a href="/admin/items" aria-current={view === null ? 'page' : undefined}>
-              すべて
-            </a>
-            {ITEM_KINDS.map((kind) => (
-              <a
-                key={kind.key}
-                href={`/admin/items?type=${kind.key}`}
-                aria-current={view === kind.key ? 'page' : undefined}
-              >
-                {kind.label}
-              </a>
-            ))}
-          </div>
+          <span class="crumbs">
+            公開 {live} 件 · 下書き {rows.length - live} 件
+          </span>
         </div>
-        {/* 押す手の言葉は日本語（CLAUDE.md「文言」。空の一覧の「＋ 最初の作品を追加」と同じ言い方） */}
-        {view ? (
-          <a class="btn btn--primary" href={`/admin/items/new?type=${view}`}>
-            ＋ 作品を追加
-          </a>
-        ) : (
-          <div class="admin-head__actions">
-            {ITEM_KINDS.map((kind, index) => (
-              <a
-                key={kind.key}
-                class={index === 0 ? 'btn btn--primary' : 'btn btn--ghost'}
-                href={`/admin/items/new?type=${kind.key}`}
-              >
-                ＋ {kind.label}を追加
-              </a>
-            ))}
-          </div>
-        )}
+        {/* 押す手の言葉は日本語（CLAUDE.md「文言」）。区分はフォームの中で選ぶ */}
+        <a class="btn btn--primary" href="/admin/items/new">
+          ＋ 作品を追加
+        </a>
       </div>
-      {blocked ? (
-        <p class="banner banner--error">
-          年の違う作品とは入れ替えられません（一覧は年の新しい順が先）。年を変えるには編集を開きます
-        </p>
-      ) : null}
+
+      <p class="form-note">
+        公開ページと同じ並びです（年の新しい順 → 並び順）。{' '}
+        <a href="/admin/platforms">プラットフォームの選択肢を直す →</a>
+      </p>
 
       {/*
-        公開ページでは区分を混ぜた1つの一覧。並びの規則を1文で言っておく
+        行が増えたら、さがす欄を出す（AdminForm.tsx の ListSearch。動かすのは form-behavior.ts で、
+        補助が動くまで出ない）。数行のあいだは目で足りるので置かない——一覧は件数で形を変える
       */}
-      <p class="form-note">
-        {view
-          ? `公開ページでは${ITEM_KINDS.map((kind) => kind.label).join('と')}を1つの一覧に混ぜて並べます。並びを見る・入れ替えるのは「すべて」のタブで。`
-          : '公開ページと同じ並びです（年の新しい順 → 並び順 → 作った順）。同じ年の中は ↑↓ で入れ替えられます。'}{' '}
-        {view === 'work' ? null : <a href="/admin/platforms">プラットフォームの選択肢を直す →</a>}
-      </p>
+      {rows.length >= SEARCH_FROM ? <ListSearch label="作品をさがす" rows=".row--project" /> : null}
 
       {rows.length === 0 ? (
         <div class="empty-state">
-          <p>{view ? `${KIND_LABEL[view]} はまだありません` : '作品はまだありません'}</p>
-          <a class="btn btn--primary" href={`/admin/items/new?type=${view ?? ITEM_KINDS[0].key}`}>
+          <p>作品はまだありません</p>
+          <a class="btn btn--primary" href="/admin/items/new">
             ＋ 最初の作品を追加
           </a>
         </div>
       ) : (
         <ul class="rows">
-          {rows.map((item, index) => {
+          {rows.map((item) => {
             /*
               見本はアイコンを先に（作品の印。画像を持つ作品と持たない作品で、行ごとに見本の種類が
               変わらない）。アイコンが無ければ絵——動画は <img> に描けないので、ほかの画像の先頭が
@@ -193,28 +161,24 @@ itemRoutes.get('/items', async (c) => {
             const thumb = item.iconUrl
               ? null
               : (item.imageUrl ?? item.shots.find((shot) => !isVideoUrl(shot.url))?.url)
-            // 入れ替えられるのは、同じ年（year_from）の隣だけ
-            const sameYear = (other: (typeof rows)[number] | undefined) =>
-              other !== undefined && other.yearFrom === item.yearFrom
             return (
-              <li class="row row--project" key={item.id} id={`item-row-${item.id}`}>
-                {view === null ? (
-                  <span class="row__move">
-                    {(['up', 'down'] as const).map((dir) => (
-                      <form method="post" action={`/admin/items/${item.id}/move`} key={dir}>
-                        <input type="hidden" name="dir" value={dir} />
-                        <button
-                          class="move-btn"
-                          type="submit"
-                          disabled={!sameYear(rows[dir === 'up' ? index - 1 : index + 1])}
-                          aria-label={`${item.title} を${dir === 'up' ? '前へ' : '後ろへ'}`}
-                        >
-                          {dir === 'up' ? '↑' : '↓'}
-                        </button>
-                      </form>
-                    ))}
-                  </span>
-                ) : null}
+              <li
+                class="row row--project"
+                key={item.id}
+                id={`item-row-${item.id}`}
+                // さがす欄が当てる字（行に出ている札と、行に出していない説明・技術）
+                data-search={[
+                  item.title,
+                  item.summary,
+                  KIND_LABEL[item.type],
+                  item.platform?.label ?? item.category,
+                  item.year,
+                  item.published ? '公開' : '下書き',
+                  ...item.tags.map(({ tag }) => tag),
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
                 {item.iconUrl ? (
                   <img
                     class="row__thumb row__thumb--icon"
@@ -241,36 +205,28 @@ itemRoutes.get('/items', async (c) => {
                   <span class="row__thumb row__thumb--empty" aria-hidden="true" />
                 )}
                 <span class="row__main">
-                  {/* 名前を押すと編集へ（右端の「編集」と同じ行き先。押す的を広くする） */}
+                  {/* 名前を押すと編集へ */}
                   <a class="row__title" href={`/admin/items/${item.id}/edit`}>
                     {item.title}
                   </a>
                   {/*
-                  恒久リンクをここに出す。貼るための URL なので、探しに行かずに
-                  読めるところに置く。slug の無い行（列より前からある作品）も、
-                  黙っていると気づけないので名指しで出す
-                */}
-                  <span class="row__sub">
-                    {item.member?.name ?? '担当なし'} ·{' '}
-                    {itemHref(item) ?? '恒久リンクなし（保存すると付く）'}
-                  </span>
+                    2行目は、言わないと気づけないことだけ——担当は2人以上で分かれているとき、
+                    恒久リンクは無いとき（列より前からある作品。URL そのものは編集画面に出る）
+                  */}
+                  {shared && item.member ? <span class="row__sub">{item.member.name}</span> : null}
+                  {itemHref(item) ? null : (
+                    <span class="row__sub">恒久リンクなし（保存すると付く）</span>
+                  )}
                 </span>
-                {view === null ? <span class="row__col">{KIND_LABEL[item.type]}</span> : null}
+                <span class="row__col">{KIND_LABEL[item.type]}</span>
                 <span class="row__col">{item.platform?.label ?? item.category}</span>
                 <span class="row__col">{item.year}</span>
                 <StatusPill published={item.published} />
                 <span class="row__actions">
-                  <a
-                    class="icon-btn"
-                    href={`/admin/preview/items/${item.id}`}
-                    data-saved-preview=""
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${item.title} の保存済み内容をプレビュー`}
-                  >
-                    <ExternalIcon />
-                    <span class="icon-btn__text">プレビュー</span>
-                  </a>
+                  {/*
+                    見る手は1つ——公開中は公開ページ、下書きは保存済みのプレビュー（2つ並べると、
+                    公開中の行では同じものが2回開いた）。編集は題のリンク、削除は編集画面の足元
+                  */}
                   {item.published && itemHref(item) ? (
                     <a
                       class="icon-btn"
@@ -282,7 +238,19 @@ itemRoutes.get('/items', async (c) => {
                       <ExternalIcon />
                       <span class="icon-btn__text">公開ページ</span>
                     </a>
-                  ) : null}
+                  ) : (
+                    <a
+                      class="icon-btn"
+                      href={`/admin/preview/items/${item.id}`}
+                      data-saved-preview=""
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${item.title} の保存済み内容をプレビュー`}
+                    >
+                      <ExternalIcon />
+                      <span class="icon-btn__text">プレビュー</span>
+                    </a>
+                  )}
                   {/*
                     公開と下書きを、編集フォームを開かずに切り替える（ページ構成の一覧と同じ手）。
                     公開にするほうは編集フォームと同じ関門を通る（止めたらその作品の編集画面へ）
@@ -293,7 +261,6 @@ itemRoutes.get('/items', async (c) => {
                     action={`/admin/items/${item.id}/publish`}
                   >
                     <input type="hidden" name="published" value={item.published ? '' : '1'} />
-                    <input type="hidden" name="view" value={view ?? ''} />
                     <button
                       class="icon-btn icon-btn--wide"
                       type="submit"
@@ -302,22 +269,6 @@ itemRoutes.get('/items', async (c) => {
                       {item.published ? '下書きにする' : '公開する'}
                     </button>
                   </form>
-                  <a
-                    class="icon-btn"
-                    href={`/admin/items/${item.id}/edit`}
-                    aria-label={`${item.title} を編集`}
-                  >
-                    <PencilIcon />
-                    <span class="icon-btn__text">編集</span>
-                  </a>
-                  <a
-                    class="icon-btn icon-btn--danger"
-                    href={`/admin/items/${item.id}/delete`}
-                    aria-label={`${item.title} を削除`}
-                  >
-                    <TrashIcon />
-                    <span class="icon-btn__text">削除</span>
-                  </a>
                 </span>
               </li>
             )
@@ -351,12 +302,8 @@ itemRoutes.post('/items/:id/publish', async (c) => {
     .update(schema.items)
     .set({ published, updatedAt: nextUpdatedAt(item.updatedAt) })
     .where(eq(schema.items.id, id))
-  const view = viewOf(str(form.get('view')))
   // 押した行へ戻す
-  return c.redirect(
-    `${listHref(view)}${view ? '&' : '?'}saved=${savedParam(published)}#item-row-${id}`,
-    303,
-  )
+  return c.redirect(`/admin/items?saved=${savedParam(published)}#item-row-${id}`, 303)
 })
 
 // 保存済みの作品が、いま公開の関門を通るか（一覧の「公開する」と、止めたあとの編集画面が読む）
@@ -369,54 +316,6 @@ const itemPublishBlock = (item: schema.Item & { shots: schema.ItemShot[] }) =>
     hasImage: item.imageUrl !== null,
     shots: item.shots.map((shot, index) => ({ alt: shot.alt, name: `${index + 1} 枚目` })),
   })
-
-/*
-  同じ年の中で、上下に1つ動かす。並びは年（year_from）が先に効くので、入れ替えられるのは
-  同じ年の隣だけ（年の違う行とは入れ替えず、そう知らせる）。その年の並び順を 10 刻みで
-  振り直す——同じ値が並んで「動かしたのに順番が変わらない」ことが起きない。ほかの年の
-  作品の数は変えない（並びは年が先なので、年をまたいだ数の大小は効かない）
-*/
-itemRoutes.post('/items/:id/move', async (c) => {
-  const id = parseId(c.req.param('id'))
-  if (!id) return c.notFound()
-  const database = db(c)
-  const rows = await database.query.items.findMany({
-    orderBy: itemOrder,
-    columns: { id: true, yearFrom: true, sortOrder: true, updatedAt: true },
-  })
-  const index = rows.findIndex((row) => row.id === id)
-  const moving = rows[index]
-  if (!moving) return c.notFound()
-  const dir = str((await c.req.formData()).get('dir'))
-  // 'up' 以外を全部「下へ」にすると、打ち間違いの POST でも並びが変わる
-  if (dir !== 'up' && dir !== 'down') return c.text('動かす向きが分かりません', 400)
-  const target = rows[dir === 'up' ? index - 1 : index + 1]
-  if (!target || target.yearFrom !== moving.yearFrom) {
-    return c.redirect(`/admin/items?move=blocked#item-row-${id}`, 303)
-  }
-  const year = rows.filter((row) => row.yearFrom === moving.yearFrom)
-  const at = year.findIndex((row) => row.id === id)
-  const swap = dir === 'up' ? at - 1 : at + 1
-  const order = year.slice()
-  order[at] = target
-  order[swap] = moving
-  // 数が変わる行だけを書く（変わらない行の更新時刻を動かさない）
-  const writes = order.flatMap((row, position) => {
-    const sortOrder = (position + 1) * 10
-    return row.sortOrder === sortOrder
-      ? []
-      : [
-          database
-            .update(schema.items)
-            .set({ sortOrder, updatedAt: nextUpdatedAt(row.updatedAt) })
-            .where(eq(schema.items.id, row.id)),
-        ]
-  })
-  const [first, ...rest] = writes
-  if (first) await database.batch([first, ...rest])
-  // 動かした行へ戻す
-  return c.redirect(`/admin/items#item-row-${id}`, 303)
-})
 
 type ItemFormData = {
   account: string
@@ -600,8 +499,7 @@ type ItemDraft = {
   「見込み 40人日 → 実績」と書くと、→ が値より前を指して「20 人日 見込み
   40人日 → 実績」と逆に読める。続けて読んで意味が通る形を例で見せる。
 */
-const METRIC_NOTE_HINT =
-  '添えは値と単位のあとに続けて読まれる。「20 人日 見込み 40人日から半減」のように、続けて読んで意味が通る形で'
+const METRIC_NOTE_HINT = '値・単位・添えの順に続けて読まれる（例: 20 人日 見込み 40人日から半減）'
 
 /*
   実績値の欄の例（placeholder）。欄はどちらの区分も同じだが、例は区分らしい数にする——
@@ -614,6 +512,9 @@ const METRIC_EXAMPLE: Record<ItemKind, { value: string; unit: string; note: stri
 
 // リンクの欄を空けて出す行の数（ItemForm）。上限ではない
 const LINK_ROWS = 3
+
+// 作品の一覧にさがす欄を出しはじめる行の数（1画面に収まらなくなるあたり）
+const SEARCH_FROM = 8
 
 /*
   ほかの画像（スクリーンショット）の上限と、1度の保存で足せる空いた欄の数。上限は
@@ -646,9 +547,9 @@ const StoryFields = ({
   error?: string
 }) => (
   <fieldset class="field field--wide fieldset fieldset--story">
-    <legend class="field__label">Story — 個人開発と業務で同じ見出し</legend>
+    <legend class="field__label">作品のページの「Story」</legend>
     <span class="field__hint">
-      {`どの欄も「です・ます」で、空行で段落を分ける · ${MARKDOWN_HINT} · 作品のページの「Story」に出る（欄の順に見出しを付けて。空の欄は出ない。一覧には出ない）`}
+      {`「です・ます」で。空行で段落を分ける · ${MARKDOWN_HINT} · 空の欄は出ない`}
     </span>
     {body ? (
       <Area
@@ -656,18 +557,19 @@ const StoryFields = ({
         name="body"
         value={body}
         rows={6}
-        hint="テンプレートより前に書いた本文。Story の頭に見出しの無い段落で出る。下の欄へ移したら空にして保存する（空にすると、この欄は次から出ない）"
+        hint="Story の頭に見出しの無い段落で出る。下の欄へ移して空にすると、この欄は次から出ない"
         error={error}
       />
     ) : null}
     {STORY_SECTIONS.map((section) => (
       <Area
         key={section.column}
-        label={section.label}
+        // 作品のページの見出し（英語）を添える——どの欄がどの見出しになるかを、開かずに言う
+        label={`${section.label}（${section.heading}）`}
         name={section.column}
         value={story[section.column]}
         rows={4}
-        hint={`${section.hint}（作品のページの見出しは ${section.heading}）`}
+        placeholder={section.hint}
       />
     ))}
   </fieldset>
@@ -718,7 +620,7 @@ const DocumentFields = ({
               ? 'サイト設定にメールアドレスがありません。サポートのページに連絡先のメールが出ません（App Store の審査は、サポートの URL に連絡手段を求めます）'
               : undefined
           }
-          hint={`${url} に出る（ページの見出しは ${doc.title}。空ならページは無い）${contact} · ${DOCUMENT_HINT}`}
+          hint={`${url} に出る（空ならページは無い）${contact} · ${DOCUMENT_HINT}`}
         />
       )
     })}
@@ -746,11 +648,9 @@ const ShotFields = ({
   slots: number
 }) => (
   <fieldset class="field field--wide fieldset">
-    <legend class="field__label">ほかの画像（スクリーンショット）</legend>
+    <legend class="field__label">スクリーンショット</legend>
     {/* 行の欄に目に見える名前が無いので、何の列かを頭で言う（読み上げは各欄の aria-label） */}
-    {shots.length ? (
-      <span class="field__hint">いまある画像 — 代替テキスト・並び順（小さいほど先）・外す</span>
-    ) : null}
+    {shots.length ? <span class="field__hint">代替テキスト・並び順・外す</span> : null}
     {shots.map((shot, index) => (
       <div class="shot-row" key={shot.id}>
         {/* 見本。何が写っているかは隣の欄が言うので、ここでは名前を持たせない */}
@@ -796,7 +696,7 @@ const ShotFields = ({
         </label>
       </div>
     ))}
-    {slots ? <span class="field__hint">足す画像 — ファイルと代替テキストの組</span> : null}
+    {slots ? <span class="field__hint">足す画像と、その代替テキスト</span> : null}
     {Array.from({ length: slots }, (_, index) => (
       <div class="shot-row shot-row--new" key={`new-${index}`}>
         <input
@@ -832,12 +732,10 @@ const ShotFields = ({
       </span>
     ) : null}
     <span class="field__hint">
-      作品のページでは、Screenshots のショーケースで表示します。メインの画像が先頭で、
-      ほかの画像は並び順の小さい順に続きます。保存前にプレビューで切り替えを確認できます。1枚ずつ{' '}
-      {SHOT_LIMIT_NOTE}（動画は押して再生。1回の保存で合計 24MB まで） ·
-      公開するときは1枚ずつ代替テキストが必須 ·{' '}
+      メインの画像のあとに、並び順の小さい順で並ぶ · 1枚ずつ {SHOT_LIMIT_NOTE}（1回の保存で合計 24MB
+      まで）· 公開するときは代替テキストが必須 ·{' '}
       {slots
-        ? `${MAX_SHOTS} 枚まで。もっと足すときは、保存してから開き直すと空いた欄が出る`
+        ? `${MAX_SHOTS} 枚まで。もっと足すときは、保存してから開き直す`
         : `${MAX_SHOTS} 枚に達している。足すときは、外してから保存する`}
     </span>
   </fieldset>
@@ -861,6 +759,14 @@ const ItemForm = (props: ItemFormData) => {
   ]
   // 年の欄の頭が数字4桁でなければ、並びに使われない（保存は止めない）
   const unordered = d.year !== '' && yearFrom(d.year) === null
+  // 部品の切り替えと畳んだ欄の頭に出す数（いま保存されているもの。打っている途中の数ではない）
+  const imageCount = (item?.imageUrl ? 1 : 0) + (item?.shots.length ?? 0)
+  const storyCount =
+    STORY_SECTIONS.filter(({ column }) => d.story[column].trim()).length + (d.body.trim() ? 1 : 0)
+  const linkCount = d.links.filter((link) => link.label || link.url).length
+  const documentCount = ITEM_DOCUMENTS.filter(
+    (doc) => itemDocument(d.documents, doc.key).length,
+  ).length
 
   return (
     <AdminLayout
@@ -874,37 +780,41 @@ const ItemForm = (props: ItemFormData) => {
     >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">
-            作品 / {KIND_LABEL[props.type]} / {item ? '編集' : '追加'}
-          </span>
+          <a class="crumbs" href={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}>
+            ← 作品
+          </a>
           <h1>{item ? item.title : '新しい作品'}</h1>
         </div>
-        {item ? (
-          <div class="admin-head__actions">
-            <a
-              class="btn btn--ghost"
-              href={`/admin/preview/items/${item.id}`}
-              data-saved-preview=""
-              target="_blank"
-              rel="noreferrer"
-            >
-              保存済み内容をプレビュー
-            </a>
-            {item.published && itemHref(item) ? (
-              <a
-                class="btn btn--ghost"
-                href={itemHref(item) ?? ''}
-                target="_blank"
-                rel="noreferrer"
-              >
-                公開ページを見る ↗
-              </a>
-            ) : null}
-          </div>
+        {/*
+          見る手は公開ページだけ。保存済みの内容は、開いた直後の横の完成形と「保存前にプレビュー」が
+          同じものを描くので、押し手を別に持たない
+        */}
+        {item?.published && itemHref(item) ? (
+          <a class="btn btn--ghost" href={itemHref(item) ?? ''} target="_blank" rel="noreferrer">
+            公開ページを見る ↗
+          </a>
         ) : null}
       </div>
       {props.publishBlocked ? <p class="banner banner--error">{PUBLISH_BLOCKED}</p> : null}
-      <p class="form-note">入力中の内容と選んだ画像は、保存前にプレビューで確認できます。</p>
+      {/*
+        区分は追加のときにここで選ぶ（欄の一部が区分で変わるので、選ぶと欄ごと描き直す）。
+        編集では「設定」の部品で変えられる
+      */}
+      {item ? null : (
+        <nav class="tabs" aria-label="区分">
+          {/* 下に部品の切り替えが並ぶので、こちらが何の選択かを頭で言う */}
+          <span class="tabs__label">区分</span>
+          {ITEM_KINDS.map((kind) => (
+            <a
+              key={kind.key}
+              href={`/admin/items/new?type=${kind.key}`}
+              aria-current={props.type === kind.key ? 'page' : undefined}
+            >
+              {kind.label}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {/* 画像を受け取るので multipart。アバターのフォーム（MemberForm）と同じ */}
       <form
@@ -913,471 +823,486 @@ const ItemForm = (props: ItemFormData) => {
         enctype="multipart/form-data"
         class="form"
       >
-        {/* 区分は、追加ではタブが決める。編集では下の「詳細設定」で変えられる */}
         {item ? null : <input type="hidden" name="type" value={props.type} />}
         <FormKey value={props.formKey} />
         <FormVersion value={props.version ?? item?.updatedAt ?? 'new'} />
-        <FormSection
-          title="基本情報"
-          note="タイトルだけでも下書きとして保存できます。公開するときは説明文も必要です。"
-        >
-          {/*
-            作品名は一覧の行の題・作品のページの見出しに出る。長さは公開する
-            ときにだけ見る（MAX_CHARS.itemTitle。理由は src/blocks.ts）
-          */}
-          <Field
-            label="タイトル"
-            name="title"
-            value={d.title}
-            required
-            maxlength={MAX_CHARS.itemTitle}
-            hint={`${MAX_CHARS.itemTitle} 字まで（一覧の行の題と作品のページの見出しに出る）`}
-            error={props.errors?.title}
-          />
-          <Area
-            label="説明文"
-            name="summary"
-            value={d.summary}
-            rows={3}
-            /*
-              一覧の行は説明を行数で切らずに全部出す。長いと一覧が縦に伸びるので、
-              目録の2文ぶん（MAX_CHARS.itemSummary）で止める。
-
-              説明は目録の文なので常体（〜する。〜した。）。本文（下の欄）は
-              「です・ます」。作品のページでは説明のすぐ下に本文の小節（Story）が
-              続けて読まれるので、文体で目録と本文を分ける（CLAUDE.md「文言」）
-            */
-            hint={`「何であるか。何をしたか。」の2文を常体で（〜する。〜した。）· ${MAX_CHARS.itemSummary} 字まで（公開するときは必須——一覧と作品のページの説明文になる）`}
-            maxlength={MAX_CHARS.itemSummary}
-            error={props.errors?.summary}
-          />
-        </FormSection>
         {/*
-          一覧の行の左に出る札（プラットフォームか業界・年・状態）。畳んだ「任意」の欄に入れていたころは、
-          題だけで保存した作品が年の無いまま一覧の最後に並び、札も空で、開いて探すまで理由が
-          分からなかった。年は並びを決めるので、いつも見えるところに置く
+          部品の切り替え（AdminForm.tsx の FormParts）。数は、その部品にいま入っているもの——開かなくても
+          どこに何があるか分かる。補助が動かなければ切り替えは出ず、下の部品が上から順に全部並ぶ
         */}
-        <FormSection
-          title="一覧の札"
-          note="一覧の行の左に出る札と、並びを決める年です。年の新しい作品ほど先に並びます。"
-        >
-          {props.type === 'app' ? (
+        <FormParts
+          label="編集する内容"
+          parts={[
+            { id: 'basic', label: '基本' },
+            { id: 'images', label: '画像', count: imageCount },
+            {
+              id: 'story',
+              label: '本文',
+              count: storyCount ? `${storyCount}/${STORY_SECTIONS.length}` : null,
+            },
+            { id: 'links', label: 'リンク', count: linkCount },
+            { id: 'documents', label: '規約', count: documentCount },
+            { id: 'settings', label: '設定' },
+          ]}
+        />
+        <FormPart id="basic">
+          <FormSection title="名前と説明">
+            {/*
+              作品名は一覧の行の題・作品のページの見出しに出る。長さは公開する
+              ときにだけ見る（MAX_CHARS.itemTitle。理由は src/blocks.ts）
+            */}
+            <Field
+              label="タイトル"
+              name="title"
+              value={d.title}
+              required
+              maxlength={MAX_CHARS.itemTitle}
+              count
+              wide
+              error={props.errors?.title}
+            />
+            <Area
+              label="説明文"
+              name="summary"
+              value={d.summary}
+              rows={3}
+              /*
+                一覧の行は説明を行数で切らずに全部出す。長いと一覧が縦に伸びるので、
+                目録の2文ぶん（MAX_CHARS.itemSummary）で止める。
+
+                説明は目録の文なので常体（〜する。〜した。）。本文（「本文」の部品）は
+                「です・ます」。作品のページでは説明のすぐ下に本文の小節（Story）が
+                続けて読まれるので、文体で目録と本文を分ける（CLAUDE.md「文言」）
+              */
+              placeholder="何であるか。何をしたか。"
+              hint="常体の2文（〜する。〜した。）。公開するときは必須"
+              maxlength={MAX_CHARS.itemSummary}
+              count
+              error={props.errors?.summary}
+            />
+          </FormSection>
+          {/*
+            一覧の行に出るもの（札・技術・実績値）。畳んだ「任意」の欄に入れていたころは、
+            題だけで保存した作品が年の無いまま一覧の最後に並び、札も空で、開いて探すまで理由が
+            分からなかった。年は並びを決めるので、いつも見えるところに置く
+          */}
+          <FormSection title="一覧の札" note="年の新しい作品ほど先に並びます。">
+            {props.type === 'app' ? (
+              <Select
+                label="プラットフォーム"
+                name="platformKey"
+                value={d.platformKey}
+                error={props.errors?.platformKey}
+                options={[
+                  { value: '', label: '（なし）' },
+                  ...props.platforms.map((platform) => ({
+                    value: platform.key,
+                    label: platform.label,
+                  })),
+                ]}
+              />
+            ) : (
+              <Field
+                label="業界"
+                name="category"
+                value={d.category}
+                placeholder="金融系基幹システム"
+              />
+            )}
+            {/*
+              年の書き方は経歴（「2024.03 — 現在」）とそろえる。「2024 —」と書いて
+              いたころは、ダッシュの先が空いたまま書きかけに見えた。一覧の並び
+              （新しい順）は頭の数字4桁だけで決まる（items.year_from。DB が year から
+              作る列で、知らせは同じ規則の src/lib/format.ts の yearFrom）ので、
+              「2024 — 現在」でも 2024 として並ぶ。
+
+              頭が数字4桁でない年（「令和6」「FY2024」）は保存を止めない（表示の
+              書き方は自由）が、並びに使われないことをその場で言う——言わないと、
+              一覧の最後に回った理由がどこにも見えない
+            */}
+            <Field
+              label="年"
+              name="year"
+              value={d.year}
+              placeholder="2026 / 2024 — 現在"
+              warning={
+                unordered
+                  ? '頭が数字4桁ではないので、並びに使われません（一覧では年の無い作品と一緒に最後に並びます）'
+                  : undefined
+              }
+              hint="続いているものは「2024 — 現在」"
+            />
+            {/*
+              状態は説明文に書かず、ここで選ぶ（説明文に書くと、発売や公開のたびに文を直すことになる）。
+              札は英語で出るので、選択肢に札の言葉を添える（src/domain.ts の ITEM_STATUSES）
+            */}
             <Select
-              label="プラットフォーム"
-              name="platformKey"
-              value={d.platformKey}
-              error={props.errors?.platformKey}
+              label="状態"
+              name="status"
+              value={d.status}
+              error={props.errors?.status}
               options={[
                 { value: '', label: '（なし）' },
-                ...props.platforms.map((platform) => ({
-                  value: platform.key,
-                  label: platform.label,
+                ...ITEM_STATUSES.map((status) => ({
+                  value: status.key,
+                  label: `${status.label}（${status.name}）`,
                 })),
               ]}
-              hint="一覧の行と作品のページに出る札。名前を揃えるため、選択肢から選ぶ"
             />
-          ) : (
             <Field
-              label="業界"
-              name="category"
-              value={d.category}
-              placeholder="金融系基幹システム"
-              hint="一覧の行と作品のページに出る札（どの業界・分野の仕事か）"
+              label="タグ"
+              name="tags"
+              value={d.tags}
+              error={props.errors?.tags}
+              placeholder="Swift, SwiftUI"
+              hint="技術の名前をカンマ区切りで"
             />
-          )}
-          {/*
-            年の書き方は経歴（「2024.03 — 現在」）とそろえる。「2024 —」と書いて
-            いたころは、ダッシュの先が空いたまま書きかけに見えた。一覧の並び
-            （新しい順）は頭の数字4桁だけで決まる（items.year_from。DB が year から
-            作る列で、知らせは同じ規則の src/lib/format.ts の yearFrom）ので、
-            「2024 — 現在」でも 2024 として並ぶ。
-
-            頭が数字4桁でない年（「令和6」「FY2024」）は保存を止めない（表示の
-            書き方は自由）が、並びに使われないことをその場で言う——言わないと、
-            一覧の最後に回った理由がどこにも見えない
-          */}
-          <Field
-            label="年"
-            name="year"
-            value={d.year}
-            placeholder="2026 / 2024 — 現在"
-            warning={
-              unordered
-                ? '頭が数字4桁ではないので、並びに使われません（一覧では年の無い作品と一緒に最後に並びます）'
-                : undefined
-            }
-            hint="終わったものは「2026」、続いているものは「2024 — 現在」。一覧は頭の数字4桁で新しい順に並ぶ"
-          />
-          {/*
-            状態は説明文に書かず、ここで選ぶ（説明文に書くと、発売や公開のたびに文を直すことになる）。
-            札は英語で出るので、選択肢に札の言葉を添える（src/domain.ts の ITEM_STATUSES）
-          */}
-          <Select
-            label="状態"
-            name="status"
-            value={d.status}
-            error={props.errors?.status}
-            options={[
-              { value: '', label: '（なし）' },
-              ...ITEM_STATUSES.map((status) => ({
-                value: status.key,
-                label: `${status.label}（${status.name}）`,
-              })),
-            ]}
-            hint="一覧の行と作品のページの札に、年のあとに英語で出る。発売・公開したら切り替える"
-          />
-          {/*
-            選択肢に無い種類は、ここに書いて保存すれば選択肢に足して付ける（readItemForm）。
-            別の画面で足してから戻ると、開いたままのフォームの選択肢には出ず、打った内容を
-            捨てて開き直すことになる
-          */}
-          {props.type === 'app' ? (
+            {/*
+              実績値はどちらの区分も同じ欄（個人開発ならダウンロード数・利用者数など）。
+              業務にだけ出していたころは、同じ一覧の中で個人開発の行だけ成果の数字を持てなかった
+            */}
+            <fieldset class="field field--wide fieldset">
+              <legend class="field__label">実績値（1つだけ）</legend>
+              <div class="metric-row">
+                <input
+                  class="input"
+                  type="text"
+                  name="metricValue"
+                  value={d.metricValue}
+                  placeholder={METRIC_EXAMPLE[props.type].value}
+                  aria-label="実績値の値"
+                />
+                <input
+                  class="input"
+                  type="text"
+                  name="metricUnit"
+                  value={d.metricUnit}
+                  placeholder={METRIC_EXAMPLE[props.type].unit}
+                  aria-label="実績値の単位"
+                />
+                <input
+                  class="input"
+                  type="text"
+                  name="metricNote"
+                  value={d.metricNote}
+                  placeholder={METRIC_EXAMPLE[props.type].note}
+                  aria-label="実績値の添え"
+                />
+              </div>
+              {/* 添えは値のあとに続けて読まれる（METRIC_NOTE_HINT を見ること） */}
+              <span class="field__hint">{METRIC_NOTE_HINT}</span>
+            </fieldset>
+            {/*
+              選択肢に無い種類は、ここに書いて保存すれば選択肢に足して付ける（readItemForm）。
+              別の画面で足してから戻ると、開いたままのフォームの選択肢には出ず、打った内容を
+              捨てて開き直すことになる。たまにしか使わないので畳んでおき、書いてあるとき・
+              弾いたときは開いて返す
+            */}
+            {props.type === 'app' ? (
+              <details
+                class="field field--wide more"
+                open={Boolean(props.errors?.platformNew || d.platformNew)}
+              >
+                <summary class="more__summary">選択肢に無いとき</summary>
+                <span class="field">
+                  <input
+                    class={props.errors?.platformNew ? 'input input--error' : 'input'}
+                    type="text"
+                    name="platformNew"
+                    value={d.platformNew}
+                    maxlength={PLATFORM_LABEL_MAX}
+                    placeholder="例: VS Code"
+                    aria-label="選択肢に足すプラットフォームの名前"
+                    aria-describedby={
+                      props.errors?.platformNew
+                        ? 'field-platformNew-error field-platformNew-hint'
+                        : 'field-platformNew-hint'
+                    }
+                    aria-invalid={props.errors?.platformNew ? 'true' : undefined}
+                  />
+                  {props.errors?.platformNew ? (
+                    <span class="field__error" id="field-platformNew-error">
+                      {props.errors.platformNew}
+                    </span>
+                  ) : null}
+                  <span class="field__hint" id="field-platformNew-hint">
+                    保存すると選択肢に足して、この作品に付けます。直す・消すのは{' '}
+                    <a href="/admin/platforms" target="_blank" rel="noreferrer">
+                      プラットフォームの選択肢 ↗
+                    </a>
+                  </span>
+                </span>
+              </details>
+            ) : null}
+          </FormSection>
+        </FormPart>
+        <FormPart id="images">
+          <FormDetails
+            title="画像"
+            status={imageCount ? `${imageCount} 枚` : undefined}
+            note="メインの画像・アイコン・スクリーンショット"
+            errors={props.errors}
+            fields={['image', 'imageAlt', 'icon', 'newShot', 'shots', 'shotOrder']}
+          >
             <label class="field">
-              <span class="field__label" id="field-platformNew-label">
-                選択肢に無いとき
-              </span>
+              <span class="field__label">メインの画像</span>
               <input
-                class={props.errors?.platformNew ? 'input input--error' : 'input'}
-                type="text"
-                name="platformNew"
-                value={d.platformNew}
-                maxlength={PLATFORM_LABEL_MAX}
-                placeholder="例: VS Code"
-                aria-labelledby="field-platformNew-label"
-                aria-describedby={
-                  props.errors?.platformNew
-                    ? 'field-platformNew-error field-platformNew-hint'
-                    : 'field-platformNew-hint'
-                }
-                aria-invalid={props.errors?.platformNew ? 'true' : undefined}
+                class={props.errors?.image ? 'input input--file input--error' : 'input input--file'}
+                type="file"
+                name="image"
+                accept={IMAGE_ACCEPT}
               />
-              {props.errors?.platformNew ? (
-                <span class="field__error" id="field-platformNew-error">
-                  {props.errors.platformNew}
+              {props.errors?.image ? (
+                <span class="field__error" id="field-image-error">
+                  {props.errors.image}
                 </span>
               ) : null}
-              <span class="field__hint" id="field-platformNew-hint">
-                書いて保存すると、選択肢に足してこの作品に付けます。名前を直す・消すのは{' '}
-                <a href="/admin/platforms" target="_blank" rel="noreferrer">
-                  プラットフォームの選択肢 ↗
-                </a>
+              <span class="field__hint">
+                {item?.imageUrl
+                  ? `選ぶと差し替わる · ${IMAGE_LIMIT_NOTE}`
+                  : `ショーケースの先頭と共有カードに使う · ${IMAGE_LIMIT_NOTE}`}
               </span>
             </label>
-          ) : null}
-        </FormSection>
-        <FormDetails
-          title="画像を追加する"
-          status={`${(item?.imageUrl ? 1 : 0) + (item?.shots.length ?? 0)} 枚`}
-          note="メイン画像・アイコン・スクリーンショット（任意）"
-          errors={props.errors}
-          fields={['image', 'imageAlt', 'icon', 'newShot', 'shots', 'shotOrder']}
-        >
-          <label class="field">
-            <span class="field__label">画像</span>
-            <input
-              class={props.errors?.image ? 'input input--file input--error' : 'input input--file'}
-              type="file"
-              name="image"
-              accept={IMAGE_ACCEPT}
-            />
-            {props.errors?.image ? (
-              <span class="field__error" id="field-image-error">
-                {props.errors.image}
-              </span>
-            ) : null}
-            <span class="field__hint">
-              {item?.imageUrl
-                ? `選ぶと差し替わる。空なら今のまま · ${IMAGE_LIMIT_NOTE}`
-                : `メインの画像。${IMAGE_LIMIT_NOTE} · ショーケースの先頭と共有カードに使います`}
-            </span>
-          </label>
-          {/*
-            代替テキストは画像そのものと別の欄。作品のページではこの画像が作品の
-            見た目を伝える手段（読み上げでは代替テキストがその代わり）なので、画像を
-            公開するなら空にできない（公開の関門 publishErrors）。下書きでは空のまま保存できる
-          */}
-          <Field
-            label="画像の代替テキスト"
-            name="imageAlt"
-            value={d.imageAlt}
-            error={props.errors?.imageAlt}
-            hint="画像に何が写っているかを1文で。画像を公開するときは必須"
-          />
-          {item?.imageUrl ? (
-            <div class="field field--wide">
-              {/*
-                見本は説明の組の絵と同じ枠。ほかの画像があると作品のページではショーケースの
-                先頭に出るので、どこに出るかは枠ではなく役目（作品の顔）で言う
-              */}
-              <span class="field__label">いまのメインの画像（ショーケースの先頭・共有カード）</span>
-              {/* 見本。何が写っているかは上の欄が言うので、ここでは名前を持たせない */}
-              <Shot src={item.imageUrl} alt="" />
-              <label class="check">
-                <input type="checkbox" name="removeImage" value="1" checked={d.removeImage} />
-                画像を外す
-              </label>
-            </div>
-          ) : null}
-          {/*
-            アイコンは題の左に小さく出る飾り（代替テキストは持たない。名前は隣の題が言う）。
-            正方形で描くので、正方形の画像を勧める
-          */}
-          <label class="field">
-            <span class="field__label">アイコン</span>
-            <input
-              class={props.errors?.icon ? 'input input--file input--error' : 'input input--file'}
-              type="file"
-              name="icon"
-              accept={IMAGE_ACCEPT}
-            />
-            {props.errors?.icon ? (
-              <span class="field__error" id="field-icon-error">
-                {props.errors.icon}
-              </span>
-            ) : null}
-            <span class="field__hint">
-              {item?.iconUrl
-                ? `選ぶと差し替わる。空なら今のまま · ${IMAGE_LIMIT_NOTE}`
-                : `正方形の画像（アプリのアイコンなど）。${IMAGE_LIMIT_NOTE} · 一覧の行と作品のページで、題の左に小さく出る`}
-            </span>
-          </label>
-          {item?.iconUrl ? (
-            <div class="field">
-              <span class="field__label">いまのアイコン</span>
-              <img class="icon-preview" src={item.iconUrl} alt="" width="64" height="64" />
-              <label class="check">
-                <input type="checkbox" name="removeIcon" value="1" checked={d.removeIcon} />
-                アイコンを外す
-              </label>
-            </div>
-          ) : null}
-          <ShotFields
-            shots={d.shots}
-            alts={d.newShotAlts}
-            errors={props.errors}
-            slots={Math.max(0, Math.min(SHOT_SLOTS, MAX_SHOTS - d.shots.length))}
-          />
-        </FormDetails>
-        <FormDetails
-          title="取り組みの内容を書く"
-          note="背景・取り組み・工夫・成果（任意）"
-          errors={props.errors}
-          fields={['body', ...STORY_SECTIONS.map(({ column }) => column)]}
-        >
-          {/*
-            本文は作品のページの説明の下に、小節「Story」として出る（一覧には
-            出ない）。空なら小節は作らない。長さに上限は無い（ページは縦に読む）
-          */}
-          <StoryFields story={d.story} body={d.body} error={props.errors?.body} />
-        </FormDetails>
-        <FormDetails
-          title="リンクを追加する"
-          note="リポジトリ・サービス・関連ページ（任意）"
-          errors={props.errors}
-          fields={['links']}
-        >
-          {/*
-            行ごとの検査は readLinks。知らせは何行目かで言うので、行の順は
-            送った順のまま描き直す（submittedItem）
-          */}
-          <fieldset class="field field--wide fieldset">
-            <legend class="field__label">リンク</legend>
-            {links.map((link, index) => {
-              // 弾いたあとの描き直しでだけ、通らなかった行に印を付ける
-              const bad = props.errors?.links ? linkProblem(link.label, link.url) : null
-              return (
-                <div class="link-row" key={index}>
-                  <input
-                    class={bad ? 'input input--error' : 'input'}
-                    type="text"
-                    name="linkLabel"
-                    value={link.label}
-                    placeholder="Repository"
-                    aria-label={`リンク ${index + 1} のラベル`}
-                  />
-                  {/* type=url は / で始まるサイト内 URL を送信前に弾く。許可する URL は readLinks が見る */}
-                  <input
-                    class={bad ? 'input input--error' : 'input'}
-                    type="text"
-                    inputmode="url"
-                    name="linkUrl"
-                    value={link.url}
-                    placeholder="https://"
-                    aria-label={`リンク ${index + 1} の URL`}
-                  />
-                </div>
-              )
-            })}
-            <AddRow rows=".link-row" />
-            {props.errors?.links ? (
-              <span class="field__error" id="field-links-error">
-                {props.errors.links}
-              </span>
-            ) : null}
-            <span class="field__hint">
-              ラベルと URL は両方入れる。URL は https:// か mailto: か / から
-            </span>
             {/*
-              押し手にするのは1本目だけ（並びで選ぶ。作品に1本。schema の items.lead_link）。
-              一覧の行と作品のページで墨の四角になる（components.tsx の LinkRow）
+              代替テキストは画像そのものと別の欄。作品のページではこの画像が作品の
+              見た目を伝える手段（読み上げでは代替テキストがその代わり）なので、画像を
+              公開するなら空にできない（公開の関門 publishErrors）。下書きでは空のまま保存できる
             */}
-            <label class="check">
-              <input type="checkbox" name="leadLink" value="1" checked={d.leadLink} />
-              1本目を押し手にする
-            </label>
-            <span class="field__hint">
-              購入・ダウンロード・インストールの入口を、一覧の行と作品のページで墨の四角のボタンにします。ラベルは英語の短い動詞で（例:
-              Buy・Download・Install・App Store）
-            </span>
-          </fieldset>
-        </FormDetails>
-        <FormDetails
-          title="成果の数字を追加する"
-          note="ダウンロード数・利用者数・削減量など（任意）"
-          errors={props.errors}
-          fields={['metricValue', 'metricUnit', 'metricNote']}
-        >
-          {/*
-            実績値はどちらの区分も同じ欄（個人開発ならダウンロード数・利用者数など）。
-            業務にだけ出していたころは、同じ一覧の中で個人開発の行だけ成果の数字を持てなかった
-          */}
-          <fieldset class="field field--wide fieldset">
-            <legend class="field__label">実績値 — 1項目に1つだけ</legend>
-            <div class="metric-row">
-              <input
-                class="input"
-                type="text"
-                name="metricValue"
-                value={d.metricValue}
-                placeholder={METRIC_EXAMPLE[props.type].value}
-                aria-label="実績値の値"
-              />
-              <input
-                class="input"
-                type="text"
-                name="metricUnit"
-                value={d.metricUnit}
-                placeholder={METRIC_EXAMPLE[props.type].unit}
-                aria-label="実績値の単位"
-              />
-              <input
-                class="input"
-                type="text"
-                name="metricNote"
-                value={d.metricNote}
-                placeholder={METRIC_EXAMPLE[props.type].note}
-                aria-label="実績値の添え"
-              />
-            </div>
-            {/* 添えは値のあとに続けて読まれる（METRIC_NOTE_HINT を見ること） */}
-            <span class="field__hint">{METRIC_NOTE_HINT}</span>
-          </fieldset>
-        </FormDetails>
-        <FormDetails
-          title="担当とタグを設定する"
-          note="担当メンバー・技術のタグ（任意）"
-          errors={props.errors}
-          fields={['memberId', 'tags']}
-        >
-          <Select
-            label="担当メンバー"
-            name="memberId"
-            value={d.memberId}
-            error={props.errors?.memberId}
-            options={[
-              { value: '', label: '（なし）' },
-              ...props.members.map((member) => ({ value: String(member.id), label: member.name })),
-            ]}
-          />
-          <Field
-            label="タグ"
-            name="tags"
-            value={d.tags}
-            error={props.errors?.tags}
-            hint="カンマ区切り"
-          />
-        </FormDetails>
-        <FormDetails
-          title="プライバシーポリシーとサポートを書く"
-          status={`${ITEM_DOCUMENTS.filter((doc) => itemDocument(d.documents, doc.key).length).length} ページ`}
-          note="販売するアプリの規約と問い合わせのページ（任意）"
-          errors={props.errors}
-          fields={ITEM_DOCUMENTS.map(({ key }) => key)}
-        >
-          <DocumentFields
-            documents={d.documents}
-            type={props.type}
-            slug={item?.slug ?? null}
-            contactEmail={props.contactEmail}
-          />
-        </FormDetails>
-        <FormDetails
-          title="詳細設定"
-          note={
-            item ? 'ページの URL・同じ年の中での並び順・区分' : 'ページの URL・同じ年の中での並び順'
-          }
-          errors={props.errors}
-          fields={['slug', 'sortOrder']}
-        >
-          {/*
-            この作品だけを指す URL。一覧の URL（/projects/3）は並べ替えるたびに
-            別の作品を指すので、貼るならこちら。変えてよい——前の URL は新しい
-            URL へ 301 で送る（item_slug_redirects）。それを書く前に言っておく
-          */}
-          <Field
-            label="URL の末尾"
-            name="slug"
-            value={d.slug}
-            error={props.errors?.slug}
-            hint={
-              item?.slug
-                ? `${itemHref({ type: props.type, slug: '<slug>' })} になる。変えると、前の URL は新しい URL へ転送する。空にしたときはいまのまま`
-                : `${itemHref({ type: props.type, slug: '<slug>' })} になる。空なら作品名から作る（日本語だけの題からは作れないので自動生成になる）`
-            }
-          />
-          {/*
-            並びは年が先に効き、同じ年の中でこの数。個人開発と業務は公開ページで
-            1つの一覧に混ざるので、この数も区分をまたいで比べる（queries.ts の
-            itemOrder）。「小さいほど先」とだけ書いていたころは、1 を付けても年が
-            古い作品は後ろのままで、理由が分からなかった
-          */}
-          <Field
-            label="並び順"
-            name="sortOrder"
-            value={d.sortOrder}
-            error={props.errors?.sortOrder}
-            hint="同じ年の中で、小さいほど先。個人開発と業務をまたいで比べる（同じ数なら先に作ったほう）。10刻み"
-          />
-          {/*
-            区分（個人開発 / 業務）を変える。保存の側は前から区分の変更を受けていた（前の区分の URL は
-            公開ページが 301 で寄せる）が、フォームが hidden で固定していて、変えるには消して作り直す
-            しかなかった。区分ごとの欄（プラットフォーム / 業界）は、保存したあとの画面で入れ替わる
-          */}
-          <SlugRedirects
-            redirects={(props.redirects ?? []).map((slug) => ({
-              slug,
-              href: itemHref({ type: props.type, slug }) ?? slug,
-            }))}
-            dropped={props.submitted?.dropRedirect ? JSON.parse(props.submitted.dropRedirect) : []}
-            others="ほかの作品"
-          />
-          {item ? (
-            <Select
-              label="区分"
-              name="type"
-              value={props.type}
-              options={ITEM_KINDS.map((kind) => ({ value: kind.key, label: kind.label }))}
-              hint="変えて保存すると、札の欄（プラットフォーム / 業界）が入れ替わります。前の URL は新しい URL へ転送します"
+            <Field
+              label="メインの画像の代替テキスト"
+              name="imageAlt"
+              value={d.imageAlt}
+              error={props.errors?.imageAlt}
+              placeholder="何が写っているかを1文で"
+              hint="画像を公開するときは必須"
             />
-          ) : null}
-        </FormDetails>
+            {item?.imageUrl ? (
+              <div class="field field--wide">
+                <span class="field__label">いまのメインの画像</span>
+                {/* 見本。何が写っているかは上の欄が言うので、ここでは名前を持たせない */}
+                <Shot src={item.imageUrl} alt="" />
+                <label class="check">
+                  <input type="checkbox" name="removeImage" value="1" checked={d.removeImage} />
+                  画像を外す
+                </label>
+              </div>
+            ) : null}
+            {/*
+              アイコンは題の左に小さく出る飾り（代替テキストは持たない。名前は隣の題が言う）。
+              正方形で描くので、正方形の画像を勧める
+            */}
+            <label class="field">
+              <span class="field__label">アイコン</span>
+              <input
+                class={props.errors?.icon ? 'input input--file input--error' : 'input input--file'}
+                type="file"
+                name="icon"
+                accept={IMAGE_ACCEPT}
+              />
+              {props.errors?.icon ? (
+                <span class="field__error" id="field-icon-error">
+                  {props.errors.icon}
+                </span>
+              ) : null}
+              <span class="field__hint">
+                {item?.iconUrl ? '選ぶと差し替わる' : '正方形の画像。題の左に小さく出る'}
+              </span>
+            </label>
+            {item?.iconUrl ? (
+              <div class="field">
+                <span class="field__label">いまのアイコン</span>
+                <img class="icon-preview" src={item.iconUrl} alt="" width="64" height="64" />
+                <label class="check">
+                  <input type="checkbox" name="removeIcon" value="1" checked={d.removeIcon} />
+                  アイコンを外す
+                </label>
+              </div>
+            ) : null}
+            <ShotFields
+              shots={d.shots}
+              alts={d.newShotAlts}
+              errors={props.errors}
+              slots={Math.max(0, Math.min(SHOT_SLOTS, MAX_SHOTS - d.shots.length))}
+            />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="story">
+          <FormDetails
+            title="本文"
+            status={storyCount ? `${storyCount}/${STORY_SECTIONS.length}` : undefined}
+            note="背景・取り組み・工夫・成果"
+            errors={props.errors}
+            fields={['body', ...STORY_SECTIONS.map(({ column }) => column)]}
+          >
+            {/*
+              本文は作品のページの説明の下に、小節「Story」として出る（一覧には
+              出ない）。空なら小節は作らない。長さに上限は無い（ページは縦に読む）
+            */}
+            <StoryFields story={d.story} body={d.body} error={props.errors?.body} />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="links">
+          <FormDetails
+            title="リンク"
+            status={linkCount ? `${linkCount} 本` : undefined}
+            note="リポジトリ・サービス・関連ページ"
+            errors={props.errors}
+            fields={['links']}
+          >
+            {/*
+              行ごとの検査は readLinks。知らせは何行目かで言うので、行の順は
+              送った順のまま描き直す（submittedItem）
+            */}
+            <fieldset class="field field--wide fieldset">
+              <legend class="field__label">ラベルと URL</legend>
+              {links.map((link, index) => {
+                // 弾いたあとの描き直しでだけ、通らなかった行に印を付ける
+                const bad = props.errors?.links ? linkProblem(link.label, link.url) : null
+                return (
+                  <div class="link-row" key={index}>
+                    <input
+                      class={bad ? 'input input--error' : 'input'}
+                      type="text"
+                      name="linkLabel"
+                      value={link.label}
+                      placeholder="Repository"
+                      aria-label={`リンク ${index + 1} のラベル`}
+                    />
+                    {/* type=url は / で始まるサイト内 URL を送信前に弾く。許可する URL は readLinks が見る */}
+                    <input
+                      class={bad ? 'input input--error' : 'input'}
+                      type="text"
+                      inputmode="url"
+                      name="linkUrl"
+                      value={link.url}
+                      placeholder="https://"
+                      aria-label={`リンク ${index + 1} の URL`}
+                    />
+                  </div>
+                )
+              })}
+              <AddRow rows=".link-row" />
+              {props.errors?.links ? (
+                <span class="field__error" id="field-links-error">
+                  {props.errors.links}
+                </span>
+              ) : null}
+              <span class="field__hint">URL は https:// か mailto: か / から</span>
+              {/*
+                押し手にするのは1本目だけ（並びで選ぶ。作品に1本。schema の items.lead_link）。
+                一覧の行と作品のページで墨の四角になる（components.tsx の LinkRow）
+              */}
+              <label class="check">
+                <input type="checkbox" name="leadLink" value="1" checked={d.leadLink} />
+                1本目を押し手にする
+              </label>
+              <span class="field__hint">
+                購入・ダウンロードの入口を墨のボタンにします。ラベルは英語の短い動詞で（Buy・Download・Install）
+              </span>
+            </fieldset>
+          </FormDetails>
+        </FormPart>
+        <FormPart id="documents">
+          <FormDetails
+            title="規約とサポート"
+            status={documentCount ? `${documentCount} ページ` : undefined}
+            note="販売するアプリのプライバシーポリシーと問い合わせのページ"
+            errors={props.errors}
+            fields={ITEM_DOCUMENTS.map(({ key }) => key)}
+          >
+            <DocumentFields
+              documents={d.documents}
+              type={props.type}
+              slug={item?.slug ?? null}
+              contactEmail={props.contactEmail}
+            />
+          </FormDetails>
+        </FormPart>
+        <FormPart id="settings">
+          <FormDetails
+            title="設定"
+            note={item ? '担当・ページの URL・並び順・区分' : '担当・ページの URL・並び順'}
+            errors={props.errors}
+            fields={['memberId', 'slug', 'sortOrder']}
+          >
+            <Select
+              label="担当メンバー"
+              name="memberId"
+              value={d.memberId}
+              error={props.errors?.memberId}
+              options={[
+                { value: '', label: '（なし）' },
+                ...props.members.map((member) => ({
+                  value: String(member.id),
+                  label: member.name,
+                })),
+              ]}
+            />
+            {/*
+              この作品だけを指す URL。変えてよい——前の URL は新しい URL へ 301 で送る
+              （item_slug_redirects）。それを書く前に言っておく
+            */}
+            <Field
+              label="URL の末尾"
+              name="slug"
+              value={d.slug}
+              error={props.errors?.slug}
+              hint={
+                item?.slug
+                  ? `${itemHref({ type: props.type, slug: '<slug>' })} になる。変えても前の URL は転送する`
+                  : `${itemHref({ type: props.type, slug: '<slug>' })} になる。空なら作品名から作る`
+              }
+            />
+            {/*
+              並びは年が先に効き、同じ年の中でこの数。個人開発と業務は公開ページで
+              1つの一覧に混ざるので、この数も区分をまたいで比べる（queries.ts の
+              itemOrder）。「小さいほど先」とだけ書いていたころは、1 を付けても年が
+              古い作品は後ろのままで、理由が分からなかった
+            */}
+            <Field
+              label="並び順"
+              name="sortOrder"
+              value={d.sortOrder}
+              error={props.errors?.sortOrder}
+              hint="同じ年の中で、小さいほど先（10刻み）"
+            />
+            <SlugRedirects
+              redirects={(props.redirects ?? []).map((slug) => ({
+                slug,
+                href: itemHref({ type: props.type, slug }) ?? slug,
+              }))}
+              dropped={
+                props.submitted?.dropRedirect ? JSON.parse(props.submitted.dropRedirect) : []
+              }
+              others="ほかの作品"
+            />
+            {/*
+              区分（個人開発 / 業務）を変える。前の区分の URL は公開ページが 301 で寄せる。
+              区分ごとの欄（プラットフォーム / 業界）は、保存したあとの画面で入れ替わる
+            */}
+            {item ? (
+              <Select
+                label="区分"
+                name="type"
+                value={props.type}
+                options={ITEM_KINDS.map((kind) => ({ value: kind.key, label: kind.label }))}
+                hint="変えて保存すると、札の欄（プラットフォーム / 業界）が入れ替わります"
+              />
+            ) : null}
+            {/* 削除は保存の帯に置かない（保存の隣にあると押し間違える）。いちばん後ろの部品の足元 */}
+            {item ? (
+              <DeleteLink
+                href={`/admin/items/${item.id}/delete?from=edit`}
+                label="この作品を削除…"
+              />
+            ) : null}
+          </FormDetails>
+        </FormPart>
 
         <div class="form-foot">
           <PublishToggle published={d.published} />
           <FormActions
-            cancelHref={item ? `/admin/items#item-row-${item.id}` : '/admin/items'}
             previewAction={item ? `/admin/preview/items/${item.id}` : '/admin/preview/items'}
-            deleteHref={item ? `/admin/items/${item.id}/delete?from=edit` : undefined}
           />
         </div>
       </form>
@@ -1780,7 +1705,7 @@ async function placeImages(
 
   1本ずつ await すると、途中で落ちたときに半分だけ書かれる——子の総入れ替えは
   DELETE が先なので、INSERT が落ちると前のタグとリンクだけが消える（束縛変数の
-  上限でタグの INSERT が落ちて、実際にそうなった）。構成の並べ替え（queries.ts の
+  上限でタグの INSERT が落ちて、実際にそうなった）。構成の並びの振り直し（queries.ts の
   reorderBlocks）が batch なのと同じ理由。
 
   新しく作るときは親の id がまだ無い。そこで子の行は親を slug で引く
@@ -2261,7 +2186,7 @@ itemRoutes.get('/items/:id/delete', async (c) => {
           {images ? (
             <>
               <br />
-              画像の控えは90日間残り、概要の「外した画像」から保存し直せます。
+              画像の控えは90日間残り、サイト設定の「画像と容量」から保存し直せます。
             </>
           ) : null}
           <br />

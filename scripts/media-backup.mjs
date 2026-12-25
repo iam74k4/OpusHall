@@ -97,13 +97,13 @@ export async function mediaBackup({ mode, directory, local = false, persistTo, s
   let queries
   if (snapshot) {
     // 検証対象は書き換わり続ける本番ではなく、実際に取得した D1 の写し。
-    const state = await mkdtemp(join(tmpdir(), 'opushall-media-snapshot-'))
+    const state = await mkdtemp(join(tmpdir(), 'opusmeum-media-snapshot-'))
     try {
       for (const file of [snapshot.schema, snapshot.data]) {
         await run([
           'd1',
           'execute',
-          'opushall',
+          'opusmeum',
           '--local',
           '--persist-to',
           state,
@@ -116,7 +116,7 @@ export async function mediaBackup({ mode, directory, local = false, persistTo, s
           await run([
             'd1',
             'execute',
-            'opushall',
+            'opusmeum',
             '--local',
             '--persist-to',
             state,
@@ -132,7 +132,7 @@ export async function mediaBackup({ mode, directory, local = false, persistTo, s
   } else {
     queries = JSON.parse(
       (
-        await run(['d1', 'execute', 'opushall', ...location, '--json', '--command', referenceSql])
+        await run(['d1', 'execute', 'opusmeum', ...location, '--json', '--command', referenceSql])
       ).toString(),
     )
   }
@@ -140,7 +140,7 @@ export async function mediaBackup({ mode, directory, local = false, persistTo, s
     ...new Set(
       queries
         .flatMap((result) => result.results)
-        // 前の音楽の札のジャケット（site.musicArt。札は外した。行と画像を管理画面の概要の口で片付けるまで控えに含める）は1行に1曲で並ぶ
+        // 前の音楽の札のジャケット（site.musicArt。札は外した。行と画像を管理画面の「画像と容量」の口で片付けるまで控えに含める）は1行に1曲で並ぶ
         .flatMap((row) => String(row.url).split('\n'))
         .map((url) => url.replace(/^\/images\//, ''))
         .filter((key) => mediaKey.test(key)),

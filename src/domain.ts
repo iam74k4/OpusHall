@@ -121,6 +121,12 @@ export type ItemImage = {
   height: number | null
 }
 
+// 入口に置く作品1件（components.tsx の Featured）が読む列だけ
+export type FeaturedItem = Pick<
+  ItemView,
+  'type' | 'slug' | 'title' | 'year' | 'category' | 'imageUrl' | 'platformLabel'
+>
+
 // 作品1件を画面に出す形（src/db/queries.ts の toItemView が DB の行から開く）
 export type ItemView = Item & {
   tags: string[]

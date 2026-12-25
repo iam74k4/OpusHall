@@ -5,7 +5,6 @@ import { accountRoutes } from './account'
 import { authRoutes } from './auth'
 import { blockPreviewRoutes } from './block-preview'
 import { blockRoutes } from './blocks'
-import { dashboardRoutes } from './dashboard'
 import { itemRoutes } from './items'
 import { mediaRoutes } from './media'
 import { memberRoutes } from './members'
@@ -40,7 +39,12 @@ walled.route('/', previewRoutes)
 walled.route('/', blockPreviewRoutes)
 walled.use('*', touchSiteOnWrite)
 
-walled.route('/', dashboardRoutes)
+/*
+  入ってすぐの画面は作品の一覧。概要の画面は持たない——中身がほかの画面の写し（目次と同じ
+  行き先のカード・一覧と同じ作品・サイト設定と同じ受付状況）で、開くたびに1画面ぶん遠回りに
+  なっていた。ログインの往復とブックマークは /admin に着くので、ここで送る
+*/
+walled.get('/', (c) => c.redirect('/admin/items', 302))
 walled.route('/', memberRoutes)
 walled.route('/', itemRoutes)
 walled.route('/', platformRoutes)

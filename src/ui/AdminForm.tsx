@@ -8,11 +8,31 @@ import { AVAILABILITY, SITE_SETTING_LIMITS, type SiteSettings } from '../site'
 
 type FieldFeedback = { name: string; error?: string; warning?: string; hint?: string }
 
-const describedBy = (props: FieldFeedback) =>
-  (['error', 'warning', 'hint'] as const)
-    .filter((kind) => props[kind])
+const describedBy = (props: FieldFeedback & { counted?: boolean }) =>
+  [
+    ...(['error', 'warning', 'hint'] as const).filter((kind) => props[kind]),
+    ...(props.counted ? ['count'] : []),
+  ]
     .map((kind) => `field-${props.name}-${kind}`)
     .join(' ') || undefined
+
+/*
+  欄の頭（ラベルと、上限のある欄の字数）。字数は初め「32 字まで」で、管理画面の補助
+  （form-behavior.ts）が打つたびに「12 / 32」へ書き換える——上限をヒントの文に書いていたころは、
+  あと何字かは保存して弾かれるまで分からなかった。補助が動かなくても上限は読める
+*/
+const FieldHead = (props: { label: string; name: string; maxlength?: number; count?: boolean }) => (
+  <span class="field__head">
+    <span class="field__label" id={`field-${props.name}-label`}>
+      {props.label}
+    </span>
+    {props.count && props.maxlength ? (
+      <span class="field__count" id={`field-${props.name}-count`} data-count={props.maxlength}>
+        {props.maxlength} 字まで
+      </span>
+    ) : null}
+  </span>
+)
 
 // 欄の名前はラベルだけ。修正理由とヒントは別の説明として、その欄へ結び付ける。
 const Feedback = (props: FieldFeedback) => (
@@ -98,6 +118,41 @@ export const FormSection = (props: {
   </section>
 )
 
+/*
+  長いフォームを部品に分ける（作品・メンバー・サイト設定）。FormParts は部品の名前を並べた切り替えで、
+  FormPart はその中身。**切り替えるのは管理画面の補助（form-behavior.ts）**——動けば、選んだ部品だけを
+  出す（タブ）。補助が動かなければ切り替えは隠れたまま（初めは hidden）で、部品は上から順に全部並ぶ
+  （畳んだ欄 FormDetails は畳んだまま）。どちらでも欄は全部フォームの中にあり、保存は同じ。
+
+  count は、その部品にいま入っているものの数（画像 5・リンク 2）。開かなくても、どこに何があるか分かる
+*/
+export type FormPartTab = { id: string; label: string; count?: number | string | null }
+
+export const FormParts = ({ parts, label }: { parts: FormPartTab[]; label: string }) => (
+  <div class="parts" role="tablist" aria-label={label} data-parts="" hidden>
+    {parts.map((part) => (
+      <button
+        type="button"
+        role="tab"
+        class="parts__tab"
+        id={`tab-${part.id}`}
+        data-tab={part.id}
+        aria-controls={`part-${part.id}`}
+        key={part.id}
+      >
+        {part.label}
+        {part.count ? <span class="parts__count">{part.count}</span> : null}
+      </button>
+    ))}
+  </div>
+)
+
+export const FormPart = ({ id, children }: { id: string; children?: Child }) => (
+  <div class="part" id={`part-${id}`} data-part={id}>
+    {children}
+  </div>
+)
+
 // 畳んだ欄で保存が止まったときは、その理由が隠れないように開いて返す。
 export const FormDetails = (props: {
   title: string
@@ -138,18 +193,20 @@ export const Field = (props: {
   placeholder?: string
   // 上限がある欄には付ける（Area の maxlength の注記と同じ）
   maxlength?: number
+  // 上限までの字数を欄の頭に出す（FieldHead）。名前と目録の文のように、長さを見ながら書く欄だけ
+  count?: boolean
+  // 欄の格子の1行ぶん全部を取る（既定は半分。Area は逆で、half が半分にする）
+  wide?: boolean
 }) => (
-  <label class="field">
-    <span class="field__label" id={`field-${props.name}-label`}>
-      {props.label}
-    </span>
+  <label class={props.wide ? 'field field--wide' : 'field'}>
+    <FieldHead {...props} />
     <input
       class={props.error ? 'input input--error' : 'input'}
       type={props.type ?? 'text'}
       inputmode={props.inputmode}
       name={props.name}
       aria-labelledby={`field-${props.name}-label`}
-      aria-describedby={describedBy(props)}
+      aria-describedby={describedBy({ ...props, counted: Boolean(props.count && props.maxlength) })}
       aria-invalid={props.error ? 'true' : undefined}
       value={props.value ?? ''}
       required={props.required}
@@ -178,6 +235,9 @@ export const Area = (props: {
   */
   required?: boolean
   maxlength?: number
+  // 上限までの字数を欄の頭に出す（Field の count と同じ）
+  count?: boolean
+  placeholder?: string
   /*
     欄の格子の半分の幅に置く（既定は1行ぶん全部）。短い複数行の欄（大見出し）を、
     隣の1行の欄と並べるときだけ。広げると隣の欄の横が空く
@@ -185,18 +245,17 @@ export const Area = (props: {
   half?: boolean
 }) => (
   <label class={props.half ? 'field' : 'field field--wide'}>
-    <span class="field__label" id={`field-${props.name}-label`}>
-      {props.label}
-    </span>
+    <FieldHead {...props} />
     <textarea
       class={props.error ? 'input input--area input--error' : 'input input--area'}
       name={props.name}
       aria-labelledby={`field-${props.name}-label`}
-      aria-describedby={describedBy(props)}
+      aria-describedby={describedBy({ ...props, counted: Boolean(props.count && props.maxlength) })}
       aria-invalid={props.error ? 'true' : undefined}
       rows={props.rows ?? 4}
       required={props.required}
       maxlength={props.maxlength}
+      placeholder={props.placeholder}
     >
       {props.value ?? ''}
     </textarea>
@@ -402,9 +461,7 @@ export function readPairRows(form: FormData, field: string): { text: string; err
 }
 
 /*
-  受付状況の4つの欄（Contact の Availability）。置くのはサイト設定と、概要の「受付状況」の
-  2か所——状態はよく変わるので、概要から1回の保存で変えられるようにした
-  （src/routes/admin/dashboard.tsx・src/routes/admin/site-settings.tsx の /site/availability）。
+  受付状況の4つの欄（Contact の Availability。サイト設定に置く）。
   状態は選ぶだけで、公開ページの文は状態ごとに決まっている（src/site.ts の AVAILABILITY）。
   押して選べるよう、選択肢は並べて見せ（ラジオ）、それぞれに公開ページに出る文を添える
 */
@@ -453,7 +510,7 @@ export const AvailabilityFields = (props: {
         name="availabilityReply"
         value={props.site.availabilityReply}
         placeholder="2日以内"
-        hint="「Response」の行。空なら出しません"
+        hint="Response の行"
         maxlength={SITE_SETTING_LIMITS.availabilityReply}
         error={props.errors?.availabilityReply}
       />
@@ -462,7 +519,7 @@ export const AvailabilityFields = (props: {
         name="availabilityHours"
         value={props.site.availabilityHours}
         placeholder="平日 20–24時・土日（日本時間）"
-        hint="「Hours」の行。空なら出しません"
+        hint="Hours の行"
         maxlength={SITE_SETTING_LIMITS.availabilityHours}
         error={props.errors?.availabilityHours}
       />
@@ -471,7 +528,7 @@ export const AvailabilityFields = (props: {
         name="availabilityFormat"
         value={props.site.availabilityFormat}
         placeholder="オンライン"
-        hint="「Format」の行。空なら出しません"
+        hint="Format の行"
         maxlength={SITE_SETTING_LIMITS.availabilityFormat}
         error={props.errors?.availabilityFormat}
       />
@@ -502,52 +559,57 @@ export const PublishToggle = ({ published }: { published: number }) => (
     <span class="toggle__track" aria-hidden="true">
       <span class="toggle__knob" />
     </span>
-    <span class="toggle__text">
-      公開する<span class="toggle__hint">保存すると反映。外すと下書き</span>
-    </span>
+    {/* 保存の帯の中に居るので、保存で反映されることは並びが言う（説明の1行を持たない。帯が2段になる） */}
+    <span class="toggle__text">公開する</span>
   </label>
 )
 
-export const FormActions = ({
-  cancelHref,
-  deleteHref,
-  deleteLabel = 'この作品を削除…',
-  previewAction,
-}: {
-  cancelHref: string
-  deleteHref?: string
-  deleteLabel?: string
-  previewAction?: string
-}) => (
+/*
+  保存の帯の押す手。並びは「保存前にプレビュー」→「保存」（保存がいちばん右）だが、HTML の順は
+  保存が先——Enter による送信は最初の submit へ進むので、保存を先に置いて CSS の order で右へ送る。
+
+  帯に置くのはこの2つだけ。キャンセルは持たない（やめる手は頭の「← 作品」。帯に並べると狭い画面で
+  2段になり、入力欄を隠す）。削除も置かない（DeleteLink をフォームの足元に置く。保存の隣にあると
+  押し間違える）
+*/
+export const FormActions = ({ previewAction }: { previewAction?: string }) => (
   <div class="form-actions">
-    {deleteHref ? (
-      <a class="btn btn--link btn--danger" href={deleteHref}>
-        {deleteLabel}
-      </a>
-    ) : (
-      <span />
-    )}
-    <div class="form-actions__right">
-      <a class="btn btn--ghost" href={cancelHref}>
-        キャンセル
-      </a>
-      {/* Enter による送信も、これまでどおり保存へ進む。最初の submit を保存にする。 */}
-      <button class="btn btn--primary" type="submit">
-        保存
+    <button class="btn btn--primary" type="submit">
+      保存
+    </button>
+    {previewAction ? (
+      <button
+        class="btn btn--ghost"
+        type="submit"
+        formaction={previewAction}
+        formtarget="_blank"
+        formnovalidate
+      >
+        保存前にプレビュー
       </button>
-      {previewAction ? (
-        <button
-          class="btn btn--ghost"
-          type="submit"
-          formaction={previewAction}
-          formtarget="_blank"
-          formnovalidate
-        >
-          保存前にプレビュー
-        </button>
-      ) : null}
-    </div>
+    ) : null}
   </div>
+)
+
+/*
+  一覧をさがす欄（作品の一覧）。打った語を含む行だけを残す——動かすのは管理画面の補助
+  （form-behavior.ts の data-filter）。サーバーへは送らない（フォームではない）ので、補助が動くまで
+  隠しておく（hidden。補助が外す）。rows は残す・隠す行を選ぶセレクタ
+*/
+export const ListSearch = ({ label, rows }: { label: string; rows: string }) => (
+  <div class="list-search" data-filter={rows} hidden>
+    <input class="input" type="search" aria-label={label} placeholder={label} />
+    <p class="list-search__none" role="status" data-filter-none="" hidden>
+      あてはまる行がありません
+    </p>
+  </div>
+)
+
+// 削除の確認画面への入口（編集フォームのいちばん後ろの部品の足元に置く）
+export const DeleteLink = ({ href, label }: { href: string; label: string }) => (
+  <a class="btn btn--link btn--danger delete-link" href={href}>
+    {label}
+  </a>
 )
 
 export const Confirm = (props: {

@@ -2,19 +2,22 @@ import type { Child } from 'hono/jsx'
 import { blockLines, blockShown, blockTexts, blockType, itemStory, memberUnits } from '../../blocks'
 import type * as schema from '../../db/schema'
 import { KIND_LABEL, KIND_NAME } from '../../domain'
-import { parsePairs } from '../../lib/format'
+import { findHit, findWords, parsePairs } from '../../lib/format'
 import { plainText } from '../../lib/markdown'
 import { heroRoleWords, SITE } from '../../site'
 import {
   Contact,
   Cta,
   Eyebrow,
+  Featured,
   FilterLinks,
+  Finder,
   Hero,
   HeroRoles,
   HiddenHeading,
   ItemRow,
   ItemStories,
+  itemFindText,
   LinkList,
   langOf,
   MemberCardCompact,
@@ -23,6 +26,7 @@ import {
   NowList,
   Numbers,
   OwnSocials,
+  Peek,
   Phrases,
   ProfileWhole,
   Screen,
@@ -32,7 +36,7 @@ import {
   Timeline,
   TypedWords,
 } from '../../ui/components'
-import { siteCountsOf, soloMember, type TopData } from './data'
+import { FIND_FROM, siteCountsOf, soloMember, type TopData } from './data'
 import { memberHref } from './member-page'
 import {
   describe,
@@ -152,9 +156,9 @@ export function renderBlock(
         }
       }
       /*
-        入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。絵も
-        件数の帯も置かない——最初の画面の主役は字で、件数（「07 Projects」「Since 2024」）は数の
-        少なさを目立たせるだけだった。
+        入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。件数の
+        帯は置かない——件数（「07 Projects」「Since 2024」）は数の少なさを目立たせるだけだった。
+        右下の作品1件（Featured）は、広い枠でだけ余白に出る（CSS が決める。app.css の .featured）。
 
         大見出しは打ち替える言葉（サイト設定の heroRoles。何をする人か）。言葉が2つ以上なら、
         下に職種の一覧を並べ、いま打っている言葉に印を付ける（待たずに全部を読める）。その人の
@@ -210,6 +214,7 @@ export function renderBlock(
                 ) : null}
               </div>
             ) : null}
+            {data.featured ? <Featured item={data.featured} /> : null}
           </Hero>
         ),
       }
@@ -227,6 +232,18 @@ export function renderBlock(
       */
       // 公開中の項目がある区分が1つだけなら、その区分（見出しの添えになる）
       const soleKind = kinds.length === 1 ? kinds[0] : undefined
+      /*
+        Projects のページ（find を渡されたとき）だけが、さがす欄と横の見本を持つ。全体ページと
+        管理画面のプレビューは素の一覧のまま（find を渡さない）。行は全部描き、語に当たらない行を
+        隠す——補助（src/ui/site-behavior.ts）が語を消したら、その場で戻せるように。
+        さがす欄は作品が FIND_FROM 件に届いたサイトにだけ出す（貼られた ?q= の URL では件数に
+        かかわらず出す——語を消す手が無くなる）
+      */
+      const live = !whole && data.find !== undefined
+      const find = live ? (data.find ?? '') : ''
+      const words = findWords(find)
+      const shown = projects.rows.filter((item) => findHit(itemFindText(item), words)).length
+      const finder = live && (projects.total >= FIND_FROM || find !== '')
       return {
         id,
         slug: id,
@@ -256,12 +273,13 @@ export function renderBlock(
                   隣の絞り込み（All / Personal / Work）が同じ言葉を並べる。
                   区分が1つのサイトでは絞り込みが並ばない（FilterLinks）ので、何の
                   一覧かを言うのはこの添えだけになる。見出しのすぐ後ろには、
-                  いま並んでいる行の数（count）
+                  いま並んでいる行の数（count。さがす欄で減っていれば「02 / 07」。of）
                 */}
                 <SectionHead
                   title="Projects"
                   note={soleKind ? KIND_NAME[soleKind] : undefined}
-                  count={projects.rows.length}
+                  count={shown}
+                  of={live ? projects.rows.length : undefined}
                   h1={!whole}
                 />
                 {/*
@@ -270,31 +288,55 @@ export function renderBlock(
                   （aria-current）が別のページを「いまのページ」と名乗っていた
                 */}
                 {whole ? null : (
-                  <FilterLinks
-                    base={options.projectsBase ?? `/${id}`}
-                    kinds={kinds}
-                    members={members.map((member) => ({ slug: member.slug, name: member.name }))}
-                    filter={filter}
-                  />
+                  <div class="screen-tools">
+                    <FilterLinks
+                      base={options.projectsBase ?? `/${id}`}
+                      kinds={kinds}
+                      members={members.map((member) => ({ slug: member.slug, name: member.name }))}
+                      filter={filter}
+                      counts={data.counts}
+                      find={find}
+                    />
+                    {finder ? <Finder action={`/${id}`} filter={filter} find={find} /> : null}
+                  </div>
                 )}
               </>
             }
           >
             {projects.rows.length ? (
-              // 行を縦に並べる（索引）。並びは新しい順（src/db/queries.ts の itemOrder）
-              <div class="entries">
-                {projects.rows.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    showMember={showMember}
-                    showKind={!soleKind}
-                    level={whole ? 3 : 2}
-                  />
-                ))}
+              /*
+                行を縦に並べる（索引）。並びは新しい順（src/db/queries.ts の itemOrder）。
+                Projects のページでは、行の横に見本の枠を置く（Peek。補助が動くまで出ない）
+              */
+              <div class="listing" data-listing={live ? '' : undefined}>
+                <div class="entries">
+                  {projects.rows.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      showMember={showMember}
+                      showKind={!soleKind}
+                      level={whole ? 3 : 2}
+                      live={live ? { hidden: !findHit(itemFindText(item), words) } : undefined}
+                    />
+                  ))}
+                </div>
+                {live ? <Peek /> : null}
               </div>
-            ) : (
-              <p class="filter-empty">この条件に当てはまるものはまだありません</p>
+            ) : null}
+            {/*
+              絞り込みにもさがす欄の語にも当たる行が無いとき。行があるあいだも置いておく
+              （hidden。補助が打つたびに出し入れし、role="status" で読み上げに伝える）
+            */}
+            {shown && !live ? null : (
+              <p
+                class="filter-empty"
+                role="status"
+                data-find-none=""
+                hidden={shown > 0 || undefined}
+              >
+                この条件に当てはまるものはまだありません
+              </p>
             )}
             {/*
               作品の本文。ページごとの URL では作品のページの小節（#story）にしか

@@ -5,6 +5,7 @@ import appCss from '../../public/app.css'
 import previewCss from '../../public/preview.css'
 import type { Item } from '../db/schema'
 import {
+  type FeaturedItem,
   ITEM_KIND_KEYS,
   type ItemDocumentKey,
   type ItemFilter,
@@ -18,10 +19,12 @@ import {
   type KindCounts,
   type PublicMember,
   type StoryPart,
+  totalOf,
 } from '../domain'
 import {
   type CareerDetail,
   type CareerGroup,
+  FIND_MAX,
   headlineLines,
   headlineText,
   initials,
@@ -49,6 +52,8 @@ import {
   isContactEmail,
   isDiscordName,
   isDiscordUrl,
+  MAIL_DRAFT_MAX,
+  MAIL_TOPICS,
   SITE,
   type SiteSettings,
 } from '../site'
@@ -58,6 +63,7 @@ import {
   InstagramIcon,
   MailIcon,
   PencilIcon,
+  SearchIcon,
   Wordmark,
   XIcon,
 } from './icons'
@@ -156,7 +162,7 @@ export const Stylesheets = ({
     <link rel="stylesheet" href={STYLESHEETS.app} />
     {/*
       上の帯・見出し・作品名と名前に使う Poppins の 500・600・700 と、節の見出しと英大文字の札の
-      OpusHall Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
+      OpusMeum Display の 500・700 を、CSS を読み終える前から取りに行く（CSS の @font-face で
       見つけてからだと、その往復のぶん字の差し替えが遅れる。600 は入口では使わず、先に取らないと
       初めて開いた Projects の作品名が一瞬だけ代わりの書体で出た）。400 は画像の番号
       （.gallery__count）だけなので、見つけてからでよい。URL は app.css の @font-face と同じ
@@ -185,14 +191,14 @@ export const Stylesheets = ({
     />
     <link
       rel="preload"
-      href="/assets/opushall-display-500.55d60053.woff2"
+      href="/assets/opusmeum-display-500.9ed13a6c.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
     />
     <link
       rel="preload"
-      href="/assets/opushall-display-700.1f444d9c.woff2"
+      href="/assets/opusmeum-display-700.4a12a91f.woff2"
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -210,16 +216,16 @@ export const Stylesheets = ({
 export const ColorSchemeMeta = () => <meta name="color-scheme" content="light" />
 
 /*
-  favicon。ロゴの印（入れ子の Λ）を墨の角丸の四角に載せたもの（Projects の OpusHall のアイコンと
+  favicon。印（壁に掛けた額と落款の絵）を墨の角丸の四角に載せたもの（Projects の OpusMeum のアイコンと
   同じ1枚。src/ui/logo.ts の iconSvg）を SVG のまま読ませ、読めない環境には同じ絵の PNG を渡す
-  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、Λ が白いから——透明のままだと
-  明るいタブの帯では Λ が消える。
+  （どちらも scripts/logo/export.mjs が書き出す）。地を敷くのは、絵の線が白いから——透明のままだと
+  明るいタブの帯では絵が消える。
   PNG はタブの 32px と、検索結果の印の 96px（Google は 48px の倍数の正方形を求める）。
   公開・管理・404 の外枠がどれも置く。
 
   URL には印の形から作った版（?v=…。CSS と同じ作り方）を付ける。Google は favicon を URL
-  ごとに覚えていて、同じ URL の中身を Λ に替えてから10日以上たっても、検索結果には前の
-  ブラックホールの絵が出続けた。形（iconSvg）を変えた日に URL も変わるので、次にトップを
+  ごとに覚えていて、同じ URL の中身を替えてから10日以上たっても、検索結果には前の
+  絵が出続けた。形（iconSvg）を変えた日に URL も変わるので、次にトップを
   読んだときに新しい印として取り直す。PNG も同じ iconSvg から書き出すので、版は SVG の
   2つの形（角丸・四角）で足りる。配り方は版の無い素材のまま（public/_headers の既定）
 */
@@ -245,7 +251,7 @@ export const FaviconLinks = () => (
 )
 
 /*
-  上の帯の左端のロゴ（ワードマーク OPUSHΛLL）。押すと入口へ。大きさは1つだけ
+  上の帯の左端のロゴ（ワードマーク OPUSMEUM）。押すと入口へ。大きさは1つだけ
   （app.css の --brand-h）。
 
   絵は aria-hidden で、リンクの名前は .sr-only の字（サイトの名前）が持つ（WCAG 4.1.2。
@@ -329,7 +335,9 @@ export const Avatar = ({
   2つの言語で2度言うだけになる（CLAUDE.md「文言」）。
 
   count は見出しのすぐ後ろに添える件数（Projects の「07」。いま並んでいる行の数）。
-  2桁にそろえた数字で、読み上げには「7 件」と数える言葉を添える。
+  2桁にそろえた数字で、読み上げには「7 件」と数える言葉を添える。of を渡すと、さがす欄で
+  行が減っているあいだ「02 / 07」と全体の数を添える（数字は補助 site-behavior.ts が
+  打つたびに書き直すので、書き直す先に印を付ける。countText と同じ字を補助も作る）。
 
   sub は「ページの中の小節」で、その段（2 か 3）の見出しを小さい組（.head--sub）で
   出す。作品のページの本文の小節「Story」（h1 の作品名の下の h2。ItemStory）と、
@@ -351,6 +359,7 @@ export const SectionHead = ({
   title,
   note,
   count,
+  of,
   h1,
   sub,
   chapter,
@@ -362,6 +371,7 @@ export const SectionHead = ({
   title: string
   note?: string
   count?: number
+  of?: number
   h1?: boolean
   sub?: 2 | 3
   chapter?: boolean
@@ -386,7 +396,11 @@ export const SectionHead = ({
       )}
       {count === undefined ? null : (
         <span class="head__count">
-          {twoDigits(count)}
+          {of === undefined ? (
+            twoDigits(count)
+          ) : (
+            <span data-find-count="">{countText(count, of)}</span>
+          )}
           <span class="sr-only"> 件</span>
         </span>
       )}
@@ -470,8 +484,7 @@ export const Screen = ({
   本文が続く読み物の頭で、本文の列と同じ左の軸に立てる。
 
   cover は入口（.hero--cover）。札・大見出し・リード文・押し手を左の軸に積む。
-  HTML に絵は置かない——字が最初の画面の主役（前は右半分に絵と図を置き、最初の画面の6割を
-  装飾が占めていた）。
+  字が最初の画面の主役で、絵は広い枠の右下の作品1件（Featured）だけ。
 */
 export const Hero = ({
   profile,
@@ -559,6 +572,9 @@ export const HeadlinePhrases = ({ text }: { text: string }) => (
 
 // 2桁にそろえた番号（01・02 …）。Projects の件数とギャラリーの番号で同じ書き方
 const twoDigits = (value: number) => String(value).padStart(2, '0')
+// 見出しの件数の字。全部出ていれば「07」、さがす欄で減っていれば「02 / 07」
+const countText = (shown: number, of: number) =>
+  shown === of ? twoDigits(of) : `${twoDigits(shown)} / ${twoDigits(of)}`
 
 /*
   見出しの上に添える小さな札（入口の「名前・所在地」、全体ページの頭の職種）。
@@ -660,6 +676,25 @@ export const Cta = ({
     </span>
   </a>
 )
+
+/*
+  入口の右下の作品1件（src/db/queries.ts の findFeaturedItem）。画像・題・札を1つのリンクに
+  する。広い枠でだけ見える（app.css の .featured）——狭い画面では入口を1画面に収めるほうを取る。
+  画像の alt は空（すぐ下の題がリンクの名前になり、画像の説明は作品のページにある）
+*/
+export const Featured = ({ item }: { item: FeaturedItem }) => {
+  const href = itemHref(item)
+  const meta = [item.platformLabel ?? item.category, item.year].filter(Boolean).join(' · ')
+  return href && item.imageUrl ? (
+    <a class="featured" href={href}>
+      <span class="featured__shot">
+        <img src={item.imageUrl} alt="" loading="lazy" decoding="async" />
+      </span>
+      <span class="featured__title">{item.title}</span>
+      {meta ? <span class="featured__meta">{meta}</span> : null}
+    </a>
+  ) : null
+}
 
 /*
   見出しの下に絞り込みを持つ節（Projects）。中身を「見出しの箱」と「本文の箱」の
@@ -801,13 +836,47 @@ export const itemTransition = (item: { slug: string | null }) =>
   showKind は行の札に区分（個人開発 / 業務）を出すか。区分が1つのサイトでは見出しの添えが
   言うので、行には出さない（同じ「個人開発」が見出しと全部の行に並んだ）
 */
+/*
+  さがす欄（Finder）が当てる字。行に出ている字（題・説明・札・技術・担当）を空白でつないだもの。
+  サーバーはこれに語を当てて行を隠し（renderBlock）、補助は行の data-find に同じ字を読む
+*/
+export const itemFindText = (item: ItemView) =>
+  [
+    item.title,
+    item.summary,
+    KIND_NAME[item.type],
+    item.platformLabel ?? item.category,
+    item.year,
+    itemStatusName(item.status),
+    ...item.tags,
+    item.memberName,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/*
+  横の見本（Peek）に、画像の無い作品が出す大きな字。実績値があれば値と単位、無ければ
+  プラットフォームか業界、それも無ければ区分。絵の代わりの絵は置かない（字で言う）
+*/
+const peekText = (item: ItemView) =>
+  item.metricValue
+    ? [item.metricValue, item.metricUnit].filter(Boolean).join(' ')
+    : (item.platformLabel ?? item.category ?? KIND_NAME[item.type])
+
 export const ItemRow = ({
   item,
   showMember,
   showKind = true,
   level = 3,
+  live,
 }: {
   item: ItemView
+  /*
+    Projects のページの行だけが持つ。さがす欄と横の見本（補助 site-behavior.ts）が読む字を行に
+    持たせ、?q= に当たらない行は hidden で描く（行は消さない——補助が語を消したら戻せるように）。
+    全体ページの行は持たない（さがす欄も見本も置かない）
+  */
+  live?: { hidden: boolean }
   /*
     行の題の見出しの段。Projects のページでは節の見出しが h1 なので h2、全体ページ（/all）では
     節が h2 なので h3（renderBlock の whole）。どちらでも h3 にしていたころは、Projects の
@@ -845,7 +914,15 @@ export const ItemRow = ({
   )
   return (
     // id は作品のページの「← Projects」の着地点（itemCardId）
-    <article class="entry" id={itemCardId(item)}>
+    <article
+      class="entry"
+      id={itemCardId(item)}
+      hidden={live?.hidden || undefined}
+      data-find={live ? itemFindText(item) : undefined}
+      data-peek={live && item.imageUrl ? item.imageUrl : undefined}
+      data-peek-alt={live && item.imageUrl && item.imageAlt ? item.imageAlt : undefined}
+      data-peek-text={live && !item.imageUrl ? peekText(item) : undefined}
+    >
       <ul class="entry__meta">
         {showKind ? <li lang="en">{KIND_NAME[item.type]}</li> : null}
         {where ? <li lang={langOf(where)}>{where}</li> : null}
@@ -1540,19 +1617,77 @@ export const Band = ({
   同じものを付ける。付け忘れると、目次から一覧へ戻った瞬間に絞り込みだけが
   静かに外れる。
 */
-export const filterQuery = (filter: ItemFilter) => {
+export const filterQuery = (filter: ItemFilter, find = '') => {
   const params = new URLSearchParams()
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.member) params.set('member', filter.member)
+  // さがす欄の語（Projects のページの中の手だけが付ける。目次の行き先には付けない）
+  if (find) params.set('q', find)
   const query = params.toString()
   return query ? `?${query}` : ''
 }
 
 /*
+  一覧をさがす欄（Projects のページ）。GET のフォームで、送ると ?q= の付いた同じページが開く
+  （サーバーが当たらない行を隠して描く。規則は lib/format.ts の findWords / findHit）。補助
+  （site-behavior.ts）が動けば、打つたびにその場で隠し直す。いまの絞り込み（区分・名前）は
+  hidden の欄で持って回る。送る押し手は置かない——欄が1つのフォームは Enter で送られる。
+  字は英語（押す手の決まり。CLAUDE.md「文言」）
+*/
+export const Finder = ({
+  action,
+  filter,
+  find,
+}: {
+  action: string
+  filter: ItemFilter
+  find: string
+}) => (
+  <form class="finder" method="get" action={action} data-finder="">
+    {filter.kind ? <input type="hidden" name="kind" value={filter.kind} /> : null}
+    {filter.member ? <input type="hidden" name="member" value={filter.member} /> : null}
+    <SearchIcon />
+    <input
+      class="finder__input"
+      type="search"
+      name="q"
+      value={find}
+      maxlength={FIND_MAX}
+      placeholder="Search"
+      aria-label="Search projects"
+      autocomplete="off"
+      lang="en"
+    />
+  </form>
+)
+
+/*
+  横の見本（Projects のページ。広い画面でマウスのあるときだけ）。行に重ねるか、キーボードで
+  題に止まると、その作品の画像（無ければ大きな字）と題、画像の説明をここに出す。中身は補助
+  （site-behavior.ts）が行から写すので、ここは空の枠だけ——補助が印（data-peek）を立てるまで
+  CSS が出さず、行の幅も変わらない。行にある字の写しなので、読み上げには流さない（aria-hidden）。
+  絵は行の中には置かない（行の高さがそろわなくなる。ItemRow）
+*/
+export const Peek = () => (
+  <aside class="peek" data-peek-pane="" aria-hidden="true">
+    {/* 絵の要素は補助が足す（src の無い img を HTML に置かない——読めない画像として数えられる） */}
+    <div class="peek__shot" data-peek-shot="">
+      <p class="peek__big" data-peek-big="" hidden />
+    </div>
+    <p class="peek__title" data-peek-title="" />
+    <p class="peek__note" data-peek-note="" />
+  </aside>
+)
+
+/*
   絞り込み（字の手。いま効いているものに下線）。
 
   ボタンではなくリンクで、押すと絞り込んだ一覧のページへ移る。絞り込みを
-  持っているのはサーバーで、公開ページは JavaScript を1バイトも持たない。
+  持っているのはサーバーで、補助（site-behavior.ts）が動かなくても成り立つ。
+
+  区分の手には、その区分の件数を添える（counts。サイト全体の数なので、名前で絞り込んで
+  いるあいだは添えない——出ている行の数と合わなくなる）。さがす欄の語（find）は、手を
+  押しても外れないように行き先へ付けて回る。
 
   2つの軸は独立に効く。いま効いている手をもう一度押すと、その軸だけ外れる。
   「All」は両方外す。
@@ -1571,22 +1706,34 @@ export const FilterLinks = ({
   kinds,
   members,
   filter,
+  counts,
+  find = '',
 }: {
   base: string
   kinds: ItemKind[]
   members: { slug: string; name: string }[]
   filter: ItemFilter
+  counts?: KindCounts
+  find?: string
 }) => {
-  const href = (next: ItemFilter) => `${base}${filterQuery(next)}`
+  const href = (next: ItemFilter) => `${base}${filterQuery(next, find)}`
   if (kinds.length < 2 && members.length < 2) return null
+  const count = (value: number | undefined) =>
+    value === undefined || filter.member ? null : (
+      <span class="filters__count">
+        {value}
+        <span class="sr-only"> 件</span>
+      </span>
+    )
   return (
-    <nav class="filters" aria-label="一覧を絞り込む">
+    <nav class="filters" aria-label="一覧を絞り込む" data-find-keep="">
       <a
         href={href({ kind: null, member: null })}
         aria-current={!filter.kind && !filter.member ? 'true' : undefined}
         lang="en"
       >
         All
+        {count(counts && totalOf(counts))}
       </a>
       {kinds.length > 1
         ? ITEM_KIND_KEYS.filter((kind) => kinds.includes(kind)).map((kind) => {
@@ -1599,6 +1746,7 @@ export const FilterLinks = ({
                 lang="en"
               >
                 {KIND_NAME[kind]}
+                {count(counts?.[kind])}
               </a>
             )
           })
@@ -1889,7 +2037,7 @@ export const Note = ({
   「## English」で分けた文書だけ）。見出しのすぐ下に、言語の名前を並べる。
 
   Projects の絞り込み（FilterLinks）と同じ字の手で、押した先は同じページの別の URL
-  （?lang=en）——公開ページは script を持たないので、どの言語の節を出すかはサーバーが
+  （?lang=en）——内容は JavaScript 無しで成り立たせるので、どの言語の節を出すかはサーバーが
   決める。最初の言語（日本語）は素の URL（アプリと App Store Connect に登録した URL）で、
   ほかの言語だけ query を付ける。いまの言語に aria-current（下線。色だけで分けない）。
   名前はその言語の字なので、lang と hreflang を付ける（日本語の音声で English と読ませない）。
@@ -2244,7 +2392,7 @@ const DiscordRow = ({ name, url }: { name?: string | null; url?: string | null }
   （一覧の行の題と同じ、左から伸びる線）。リンクは矢印まで含めた行の幅を持つので、リンクに
   引くと線が矢印の下まで伸びる。
 */
-export const ContactList = (links: ContactLinks) => (
+export const ContactList = ({ copy, ...links }: ContactLinks & { copy?: boolean }) => (
   <dl class="contact-list">
     {isContactEmail(links.email) ? (
       <div class="contact-list__row">
@@ -2256,6 +2404,21 @@ export const ContactList = (links: ContactLinks) => (
           <a class="contact-list__link" href={`mailto:${links.email}`}>
             <span class="contact-list__to">{links.email}</span>
           </a>
+          {/* アドレスを写す手。Contact のページだけ（全体ページとサポートには置かない）。補助（site-behavior.ts の CONTACT_INIT）が動くときだけ現れる */}
+          {copy ? (
+            <button
+              class="contact-list__copy"
+              type="button"
+              data-copy={links.email}
+              lang="en"
+              hidden
+            >
+              <span data-copy-text="" aria-live="polite">
+                Copy
+              </span>
+              <span class="sr-only"> email address</span>
+            </button>
+          ) : null}
         </dd>
       </div>
     ) : null}
@@ -2292,6 +2455,11 @@ type AvailabilityValues = Pick<
   'availability' | 'availabilityReply' | 'availabilityHours' | 'availabilityFormat'
 >
 
+// 状態の点。受付状況の表と、上の帯の受付状況（Layout の status）が同じ形で出す
+export const StateDot = ({ state }: { state: AvailabilityState }) => (
+  <span class={`availability__dot availability__dot--${state}`} aria-hidden="true" />
+)
+
 const availabilityRows = (site: AvailabilityValues) => {
   const state: AvailabilityState | null = isAvailabilityState(site.availability)
     ? site.availability
@@ -2314,12 +2482,7 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
           <div class="availability__row" key={row.label}>
             <dt lang="en">{row.label}</dt>
             <dd>
-              {row.state ? (
-                <span
-                  class={`availability__dot availability__dot--${row.state}`}
-                  aria-hidden="true"
-                />
-              ) : null}
+              {row.state ? <StateDot state={row.state} /> : null}
               {row.value}
             </dd>
           </div>
@@ -2328,6 +2491,34 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
     </div>
   ) : null
 }
+
+/*
+  相談の下書き。種類を選んで一言書くと、件名と本文の入ったメールを開く。組むのは補助
+  （site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden のまま。連絡先の
+  表のメールがいつもの手）。送るのは読む人のメールのアプリで、このサイトは何も受け取らない
+*/
+const MailDraft = ({ email }: { email: string }) => (
+  <div class="draft" data-draft={email} hidden>
+    <SideHeading level={2} text="Draft a mail" />
+    <fieldset class="draft__topics">
+      <legend class="sr-only">ご相談の種類</legend>
+      {MAIL_TOPICS.map((topic, index) => (
+        <label class="draft__topic" key={topic.label}>
+          <input type="radio" name="topic" value={topic.subject} checked={index === 0} />
+          <span>{topic.label}</span>
+        </label>
+      ))}
+    </fieldset>
+    <textarea
+      class="draft__text"
+      rows={3}
+      maxlength={MAIL_DRAFT_MAX}
+      aria-label="やりたいこと"
+      placeholder="やりたいことを一言"
+    />
+    <Cta href={`mailto:${email}`}>Open mail</Cta>
+  </div>
+)
 
 // 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
 export const Steps = ({ pairs, level }: { pairs: Pair[]; level: 2 | 3 }) =>
@@ -2366,10 +2557,14 @@ export const Contact = ({
               <Phrases text={lead} />
             </p>
           ) : null}
-          <ContactList {...links} />
+          <ContactList {...links} copy={!whole} />
         </div>
         <Availability site={availability} level={whole ? 3 : 2} />
       </div>
+      {/* 受付を止めているあいだと、全体ページ（1枚の文書）には置かない */}
+      {!whole && availability.availability !== 'closed' && isContactEmail(links.email) ? (
+        <MailDraft email={links.email} />
+      ) : null}
       <Steps pairs={steps} level={whole ? 3 : 2} />
     </div>
   </Screen>

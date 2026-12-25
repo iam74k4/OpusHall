@@ -82,6 +82,7 @@ async function snapshot(c: Context<AppEnv>) {
     showMember: showMemberOf(blocks, members),
     band: bandOf(blocks, counts),
     profile: profileOf(blocks, members),
+    featured: items.find((item) => item.imageUrl),
   }
   return { database, members, items, blocks, site, data }
 }

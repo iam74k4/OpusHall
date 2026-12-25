@@ -3,7 +3,7 @@ import type { User } from './db/schema'
 export type Env = {
   DB: D1Database
   /*
-    アバターと作品の画像（avatars/・items/）と、外した音楽の札のジャケット（music/。概要の口で片付けるまで）。R2 が未有効なので当面ここ。
+    アバターと作品の画像（avatars/・items/）と、外した音楽の札のジャケット（music/。「画像と容量」の口で片付けるまで）。R2 が未有効なので当面ここ。
     ほかに1行だけ、公開ページの写しの内容の版（site:version。src/lib/page-cache.ts）。
     /images/* は IMAGE_KEY で3つの置き場しか開かないので、この行は外から読めない
   */
@@ -27,7 +27,7 @@ export type Env = {
   /*
     wrangler dev だけで使う（.dev.vars に http://localhost:8787）。提供元へ渡す
     コールバックの origin。wrangler dev は Worker に見せる URL を routes の
-    opushall.dev に書き換えるので、リクエストからは組めない（src/lib/oauth.ts の callbackUrl）
+    opusmeum.dev に書き換えるので、リクエストからは組めない（src/lib/oauth.ts の callbackUrl）
   */
   OAUTH_REDIRECT_ORIGIN?: string
   /*

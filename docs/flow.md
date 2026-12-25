@@ -103,7 +103,11 @@ Projects、個人ページは Profile か Team）。先頭の Hero へはロゴ�
 絞り込み（区分・メンバー）は**ページを移る**。絞り込みの手はリンクで、押すと絞り込んだ一覧の
 ページへ遷移する。絞り込みは目次の Projects の行き先にも同じ query が付いて、目次から
 一覧へ戻っても外れない。もう一度同じ手を押すとその軸だけ外れる（「All」は両方）。
-内容と導線は SSR で成立し、公開ページは JavaScript を1本も持たない。
+内容と導線は SSR で成立する。公開ページの補助（`src/ui/site-behavior.ts` の1本）は、動けば足す
+手触りだけ——Projects のさがす欄は、補助があれば打つたびにその場で行を隠し、無ければ Enter で
+`?q=` の付いた同じページへ移る（サーバーが同じ規則で行を隠して描く）。広い画面でマウスがあれば、
+行に重ねた作品の画像と題が行の横の見本に出る。Contact では、アドレスを写す手と、件名と本文を
+組んでメールを開く相談の下書きが出る（無ければ連絡先の表のメールから）。
 
 作品1件のページ（`/apps/item/<slug>` ・ `/works/item/<slug>`）は、一覧の行を開いたものと、
 本文を書いた作品なら説明の下の小節「Story」（`#story`）。画像（あれば）はここに大きく出る
@@ -145,7 +149,7 @@ Projects、個人ページは Profile か Team）。先頭の Hero へはロゴ�
   一覧だけが絞られる
 
 全体ページ（`/all`）は公開ページからリンクしない（足元は著作権表示と行き先だけ）。
-管理画面の「ページ構成」から開く（`sitemap.xml` にも載る）。印刷・Ctrl-F・翻訳・全体の点検のための
+管理画面の全体プレビュー（「公開中の画面を見る ↗」）から開く（`sitemap.xml` にも載る）。印刷・Ctrl-F・翻訳・全体の点検のための
 1本で、サイトの全部が1つの文書に並ぶ。詳しくは [screens.md](./screens.md#全体ページ)。
 
 管理画面へは、**ログインしている人にだけ**上の帯に出る「管理画面」から行く（訪問者の
@@ -156,15 +160,15 @@ Projects、個人ページは Profile か Team）。先頭の Hero へはロゴ�
 | 見ているページ | 行き先 |
 |---|---|
 | 入口（Hero） | サイト設定（大見出しの打ち替える言葉・リード文。札の名前と所在地はプロフィールから、その人の編集で直す） |
-| Projects | 作品の一覧（`/admin/items`。個人開発 / 業務のタブ） |
+| Projects | 作品の一覧（`/admin/items`） |
 | Team（2人以上のサイト） | プロフィールの一覧 |
-| Contact | サイト設定（`/admin/site`。文言・公開する宛先・受付状況・相談の流れを編集）。受付状況は概要（`/admin`）からも変えられる |
+| Contact | サイト設定（`/admin/site`。文言・公開する宛先・受付状況・相談の流れを編集） |
 | 打ち込むブロック（ひとこと・メモ …） | そのブロックの編集 |
 | 全体ページ（`/all`）・0件のトップ | ページ構成 |
 | 作品1件 | その項目の編集 |
 | 個人ページ（1人のサイトのプロフィールも） | その人の編集 |
 
-同じタブで開く（管理画面の「サイトを見る ↗」は別タブ。両方を別タブにすると、
+同じタブで開く（管理画面の「公開サイト ↗」は別タブ。両方を別タブにすると、
 直して見に行くたびにタブが増える）。
 
 機械に読ませる `/robots.txt` と `/sitemap.xml` は、人の導線には出てこない。
@@ -172,57 +176,56 @@ Projects、個人ページは Profile か Team）。先頭の Hero へはロゴ�
 
 ## 管理側
 
-ログイン後は概要から次の設定に進む。左の並びは日本語の1行（概要・プロフィール・作品・
-ページ構成・サイト設定）で、画面の見出しも同じ名前。メンバーと作品は「一覧 → フォーム」で開き、
+ログイン後は作品の一覧が開く（`/admin` は `/admin/items` へ送る）。左の並びは日本語の3つ
+（作品・プロフィール・サイト設定）で、画面の見出しも同じ名前。たまにしか開かないページ構成と
+「画像と容量」は、サイト設定の足元から開く。メンバーと作品は「一覧 → フォーム」で開き、
 保存するとその編集画面へ戻る（追加なら足した行の編集画面。続けて直せる）。ブロックの保存は構成の
 その行へ戻る。削除は確認を挟んで一覧へ。一覧の行の名前を押すと、その行の編集画面が開く。メンバーが1人のあいだは
 「プロフィール」が一覧を飛ばしてその人の編集画面を開く（保存のあとの知らせもそこで出し、2人目を
-足す手もそこに置く）。保存済みの内容は下書きもプレビューできる。メンバー・作品・ブロック・
+足す手もそこに置く）。一覧の「見る」は、公開中の行は公開ページ、下書きの行は保存済みのプレビュー。
+メンバー・作品・ブロック・
 サイト設定の入力中の内容も、選んだ画像とともにダイアログで確認してから保存できる。編集の枠が
 広い画面では、フォームの右に完成形を置き、書くそばから描き直す（保存はしない）。
 
 ```mermaid
 flowchart TD
     Login["ログイン<br>GET /admin/login"]
-    Dashboard["概要・次の設定<br>GET /admin"]
     Preview["管理者専用プレビュー<br>/admin/preview/*<br>保存・公開はしない"]
     Members["プロフィールの一覧<br>GET /admin/members<br>1人なら 303 でその人の編集へ"]
     Account["アカウント<br>GET /admin/account"]
-    Items["作品（個人開発 / 業務）<br>GET /admin/items?type="]
+    Items["作品（個人開発 / 業務を1つの一覧）<br>GET /admin/items<br>GET /admin はここへ 302"]
     MForm["Member フォーム<br>/members/new ・ /:id/edit"]
     IForm["Item フォーム<br>/items/new ・ /:id/edit"]
     MDel["削除の確認<br>GET /members/:id/delete"]
     IDel["削除の確認<br>GET /items/:id/delete"]
     Blocks["ページ構成<br>GET /admin/blocks"]
+    Media["画像と容量<br>GET /admin/media"]
     BForm["ブロックフォーム<br>/blocks/new?type= ・ /:id/edit"]
     BDel["外す確認<br>GET /blocks/:id/delete"]
     SiteSettings["サイト設定<br>GET /admin/site"]
     Public["公開ページ<br>/ ・ /all"]
 
-    Login -->|"GitHub / Google でログイン（認証の節）<br>成功 → 303（?next= があればそこへ）"| Dashboard
-    Dashboard --> Members
-    Dashboard --> Items
-    Dashboard --> Blocks
-    Dashboard --> SiteSettings
-    Dashboard -->|"保存済み全体を確認"| Preview
-    MForm -->|"保存済みは別タブ / 入力中はダイアログ"| Preview
-    IForm -->|"保存済みは別タブ / 入力中はダイアログ"| Preview
-    BForm -->|"保存済みは別タブ / 入力中はダイアログ"| Preview
+    Login -->|"GitHub / Google でログイン（認証の節）<br>成功 → 303（?next= があればそこへ）"| Items
+    Items -->|"左ナビの足元「全体プレビュー ↗」（どの画面からも）"| Preview
+    Items -->|"下書きの行の「プレビュー」（ダイアログ）"| Preview
+    Members -->|"下書きの行の「プレビュー」（ダイアログ）"| Preview
+    MForm -->|"入力中の内容をダイアログで"| Preview
+    IForm -->|"入力中の内容をダイアログで"| Preview
+    BForm -->|"入力中の内容をダイアログで"| Preview
     SiteSettings -->|"フォームをプレビューに POST・保存しない"| Preview
     Members <-->|"左ナビの足元の名前"| Account
     Account -->|"すべての端末からログアウト<br>POST /admin/account/logout-all → 303 ?out=all"| Login
     Members <-->|"左ナビ"| Items
-    Items <-->|"左ナビ"| Blocks
-    Blocks <-->|"左ナビ"| SiteSettings
+    Members <-->|"左ナビ"| SiteSettings
+    SiteSettings <-->|"足元の「ページ構成 →」 / 「← サイト設定」"| Blocks
+    SiteSettings <-->|"足元の「画像と容量 →」 / 「← サイト設定」"| Media
     SiteSettings -->|"POST → 303 ?saved=1<br>不正な値なら 400"| SiteSettings
 
-    Blocks -->|"↑↓ POST /:id/move → 303 #block-id"| Blocks
     Blocks -->|"公開/下書き POST /:id/publish → 303 #block-id"| Blocks
     Blocks -->|"公開にするのを関門が止めた → 303 /:id/edit?publish=blocked"| BForm
     Blocks -->|"足す（決まった中身）<br>POST /admin/blocks → 303 #block-id"| Blocks
-    Blocks -->|"サイトを見る ↗"| Public
-    Blocks -->|"保存済みの全体をプレビュー ↗"| Preview
-    Members -->|"サイトで見る ↗（公開中の行）"| Public
+    Items -->|"公開ページ ↗（公開中の行）"| Public
+    Members -->|"公開ページ ↗（公開中の行）"| Public
     Public -->|"上の帯の「管理画面」（ログイン中だけ。その画面を直す場所へ）"| Members
     Blocks -->|"足す（打ち込む）/ 編集"| BForm
     BForm -->|"POST → 303 ?saved=1 / ?saved=draft"| Blocks
@@ -232,23 +235,21 @@ flowchart TD
     BDel -->|"POST → 303 ?deleted=1"| Blocks
     BDel -->|"キャンセル（編集から来たら編集へ）"| BForm
 
-    Members -->|"名前・編集 / ＋ メンバーを追加"| MForm
+    Members -->|"名前 / ＋ メンバーを追加"| MForm
     MForm -->|"POST → 303 /:id/edit?saved=1 / ?saved=draft<br>（同じ編集画面の同じ位置へ）"| MForm
-    MForm -->|"キャンセル"| Members
+    MForm -->|"← プロフィール（頭の戻る手）"| Members
     MForm -->|"入力エラー → 400<br>打った内容は残したまま描き直す"| MForm
 
-    Items -->|"名前・編集 / ＋ 作品を追加"| IForm
+    Items -->|"名前 / ＋ 作品を追加（区分はフォームの頭で選ぶ）"| IForm
     IForm -->|"POST → 303 /:id/edit?saved=1 / ?saved=draft<br>（同じ編集画面の同じ位置へ）"| IForm
-    IForm -->|"キャンセル"| Items
+    IForm -->|"← 作品（頭の戻る手）"| Items
     IForm -->|"入力エラー → 400"| IForm
 
-    Members -->|"ゴミ箱"| MDel
-    MForm -->|"削除"| MDel
+    MForm -->|"削除（「設定」の足元）"| MDel
     MDel -->|"POST → 303 ?deleted=1"| Members
     MDel -->|"キャンセル（来た画面へ）"| Members
 
-    Items -->|"ゴミ箱"| IDel
-    IForm -->|"削除"| IDel
+    IForm -->|"削除（「設定」の足元）"| IDel
     IDel -->|"POST → 303 ?deleted=1"| Items
     IDel -->|"キャンセル（来た画面へ）"| Items
 ```
@@ -261,21 +262,23 @@ flowchart TD
 「1度目に作ったものに書きました」まで言う）。JS の有無にかかわらずサーバーで重複を止める。「この並びから始める」は1文の INSERT で、決まった中身のブロックは DB の
 部分一意索引で、同時に来た2本目を止める。
 
-左ナビの足元の「サイトを見る ↗」は、どの画面からも公開ページを別タブで開く。
+左ナビの足元の「公開サイト ↗」は、どの画面からも公開ページを別タブで開く。
 
 下書きで保存したときは `?saved=draft` を返し、「下書きで保存しました。サイトには
 まだ出ていません」と言い分ける。「保存しました」だけだと、サイトに出たと思われる。
 書くブロック（ひとこと・数字 …）もメンバー・項目と同じく下書きから始める。
 
-削除の確認は、来た画面へキャンセルで戻す。編集フォームの「削除」から来たときは
+編集フォームにキャンセルの押し手は無い（保存の帯は公開の切り替え・保存・保存前にプレビューの1段。
+やめるときは頭の「← 作品」か左の並びで出る）。
+
+削除の確認は、来た画面へキャンセルで戻す。メンバーと作品の削除は編集フォームの「設定」の足元からで、
 `?from=edit` が付いていて、キャンセルで編集フォームへ戻る（一覧へ飛ばすと、
 直しかけていた行を探し直すことになる）。
 
-構成の ↑↓ と「公開／下書き」は、行ごとの小さなフォーム。1回押すごとに1つ動いて
-一覧に戻る。ドラッグ&ドロップにしないのは、JavaScript を増やさないため。
-戻り先には `#block-<id>` を付け、触った行へ着地させる（行の枠がアクセント色になる）。
-足したブロックは Contact の手前に入る——末尾に付けると締めの連絡先の後ろに
-来てしまい、↑ を何度も押して運ぶことになる。
+構成・作品・メンバーの「公開／下書き」は、行ごとの小さなフォーム。押すと一覧に戻る。
+戻り先には `#block-<id>`（作品は `#item-row-<id>`）を付け、触った行へ着地させる（行の枠が
+アクセント色になる）。行を前後に動かす手は持たない——足したブロックは Contact の手前に入り
+（末尾に付けると締めの連絡先の後ろに来てしまう）、作品とメンバーの順は編集画面の「並び順」の数。
 
 **公開の関門は「published が 1 になるとき」に1か所**（`src/blocks.ts` の
 `publishErrors`）。ブロックを新しく書く・編集で公開にする・構成の一覧の「公開する」・
@@ -320,8 +323,9 @@ flowchart TD
 サイト設定は一覧を持たず、保存すると同じ画面に戻る。固定の項目を
 編集するので、「どれを編集中か」を示す一覧が要らない。
 
-保存して同じ編集画面へ戻ったときは、最後に触った欄を保存前と同じ高さに戻し、開いていた畳んだ欄も
-開き直す（`src/ui/admin-behavior.ts`。JS が無ければ画面の頭から）。頭の「保存しました」が画面の外に
+保存して同じ編集画面へ戻ったときは、選んでいた部品（切り替え。`src/ui/form-behavior.ts`）のまま、最後に
+触った欄を保存前と同じ高さに戻し、開いていた畳んだ欄も開き直す（`src/ui/admin-behavior.ts`。JS が無ければ
+画面の頭から）。頭の「保存しました」が画面の外に
 出るので、そのときは上に貼り付ける。
 
 ## 認証

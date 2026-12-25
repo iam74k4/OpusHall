@@ -75,7 +75,7 @@
   渡して開く（OAuth は通らない）。
 
   寸法3通りを、URL ごと・姿ごとに。書体の組は1つ（見出しの欧文は Poppins、英大文字の見出しと
-  札は OpusHall Display。見た目を選ぶ口は持たない）——前は管理画面の「見た目」の3書体を
+  札は OpusMeum Display。見た目を選ぶ口は持たない）——前は管理画面の「見た目」の3書体を
   body の data-typeface で差し替えて測っていた。
 
   `npm test` とは分けてある。あちらは workerd の中で D1 と KV ごと動かす場所で、
@@ -112,7 +112,7 @@ const SLACK = 1
 const ANCHORED = 'main > section:first-child'
 
 // src/lib/auth.ts の SESSION_COOKIE と sessionKey（SHA-256 の16進）と同じ
-const SESSION_COOKIE = 'opushall_session'
+const SESSION_COOKIE = 'opusmeum_session'
 
 /*
   ログインした姿のためのセッション。使い捨ての D1 に owner を1人と、その

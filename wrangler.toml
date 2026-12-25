@@ -1,4 +1,4 @@
-name = "opushall"
+name = "opusmeum"
 account_id = "360a84624267a606e9d58788216eb46d"
 main = "src/index.tsx"
 # テスト（vitest-plugin 同梱の workerd）が対応する最新日付に合わせている。
@@ -7,10 +7,11 @@ main = "src/index.tsx"
 compatibility_date = "2026-08-22"
 
 # 本番は独自ドメイン。DNS が Cloudflare 管理下にあるので custom domain として割り当てる。
-# 先頭が公開先（wrangler dev は先頭のホストを Worker に見せる）。2つめは前の名前（AstLog）の
-# ドメインで、同じパスへ 301 で送るためだけに受ける（src/index.tsx の LEGACY_HOSTS の転送。
-# 貼られたリンクを殺さない）。外すのは、前のドメインを手放す日
+# 先頭が公開先（wrangler dev は先頭のホストを Worker に見せる）。2つめからは前の名前
+# （OpusHall・AstLog）のドメインで、同じパスへ 301 で送るためだけに受ける（src/index.tsx の
+# LEGACY_HOSTS の転送。貼られたリンクを殺さない）。外すのは、そのドメインを手放す日
 routes = [
+  { pattern = "opusmeum.dev", custom_domain = true },
   { pattern = "opushall.dev", custom_domain = true },
   { pattern = "astlog.dev", custom_domain = true },
 ]
@@ -41,16 +42,18 @@ fallthrough = true
 binding = "CF_VERSION_METADATA"
 
 # --- 作成してから id を入れ、コミットすること -----------------------------
-#   wrangler d1 create opushall
-# 前の名前（astlog）で作った D1 は名前を替えられないので、名前の合う D1 を作って中身を写した
-# （README の「名前を替えたときの移り方」）。前の D1 は控えとして残してある
+#   wrangler d1 create opusmeum
+# database_name はこのリポジトリの中の呼び名で、コマンド（wrangler d1 … opusmeum）は下の
+# database_id を引く。D1 は名前を替えられないので、ダッシュボードの名前は前の名前（opushall）の
+# まま。名前までそろえるなら、名前の合う D1 を作って中身を写す（README の「名前を替えたときの
+# 移り方」の 9）
 #   wrangler kv namespace create MEDIA
 # ローカル（wrangler dev・テスト）は id を見ないので、この値のままでも動く。
 # id は秘密ではない。TO_BE_CREATED のままだと、本番に触れる入口（deploy ワークフロー・
 # npm run deploy / db:migrate）が scripts/check-ids.mjs で止まる。
 [[d1_databases]]
 binding = "DB"
-database_name = "opushall"
+database_name = "opusmeum"
 database_id = "4a522025-102e-45f1-a95a-8a7b1f54cbc7"
 migrations_dir = "drizzle"
 

@@ -146,6 +146,81 @@ describe('スタイルシートの分け方', () => {
     expect(layer(pinned)).toBeGreaterThan(layer(bodyOf(adminSheet, '.form-foot,')))
   })
 
+  it('フォームの部品・切り替え・さがす欄は、hidden を display より強くする規則と組で持つ', () => {
+    /*
+      切り替え（.parts）とさがす欄（.list-search）は hidden のまま出し、form-behavior.ts が外す。
+      選んでいない部品（.part）と当たらない行（.row）は補助が hidden を付ける。4つとも display を
+      持つので、hidden 属性の display: none が負ける——畳む規則が無いと、JS なしで動かない
+      切り替えが出て、選んでいない部品もさがして外した行も全部出たままになる
+    */
+    for (const hidden of [
+      '.part[hidden],\n.parts[hidden] {',
+      '.list-search[hidden],\n.row[hidden] {',
+    ]) {
+      expect(bodyOf(adminSheet, hidden)).toBe('display: none;')
+    }
+    // 付けるのは補助（属性の名前は AdminForm.tsx と form-behavior.ts の2か所にある）
+    expect(ADMIN_BEHAVIOR).toContain("querySelectorAll('[data-parts]')")
+    expect(ADMIN_BEHAVIOR).toContain("querySelectorAll('[data-filter]')")
+    // 切り替えは横に送る1行（折り返さない）で、的は --tap
+    const parts = bodyOf(adminSheet, '.parts {')
+    expect(parts).toContain('overflow-x: auto')
+    expect(parts).not.toContain('flex-wrap')
+    const tab = bodyOf(adminSheet, '.parts__tab {')
+    expect(tab).toContain('min-height: var(--tap)')
+    expect(tab).toContain('flex: none')
+    // 選んだ部品は墨の四角（色だけでなく aria-selected で言う）
+    expect(bodyOf(adminSheet, ".parts__tab[aria-selected='true'] {")).toContain(
+      'background: var(--accent)',
+    )
+    // 切り替えが動いているあいだだけ、畳んだ欄の頭を出さない（JS なしでは頭を押して開ける）
+    expect(
+      bodyOf(adminSheet, '.form[data-parted] .part > .form-details > .form-details__summary {'),
+    ).toBe('display: none;')
+    expect(adminSheet).not.toMatch(
+      /(?<!\[data-parted\] \.part > \.form-details > )\.form-details__summary \{\s*display: none/,
+    )
+  })
+
+  it('プレビューの見る幅の切り替えは広い画面でだけ出し、「スマホ」は枠を電話の幅にする', () => {
+    /*
+      狭い画面ではダイアログがもう電話の幅で、切り替えても何も変わらない——素では出さず、
+      900 の括りで出す。枠の幅は :root の段（check:fit の設計サイズの電話と同じ 390）。付ける
+      属性の名前（data-view）は AdminLayout・admin-behavior.ts・admin.css の3か所にある
+    */
+    expect(blockAt(adminSheet, '.editor-preview__views {')).toContain('display: none')
+    expect(blockAt(adminSheet, '@media (min-width: 900px)')).toMatch(
+      /\.editor-preview__views \{\s*display: flex;/,
+    )
+    const phone = bodyOf(adminSheet, ".editor-preview[data-view='phone'] iframe {")
+    expect(phone).toContain('width: var(--admin-phone-width)')
+    // 罫線は幅の外（内側に取ると、中の画面が電話の幅より 2px 狭い）
+    expect(phone).toContain('box-sizing: content-box')
+    expect(phone).toContain('max-width: 100%')
+    expect(sheet).toMatch(/--admin-phone-width: 390px;/)
+    expect(ADMIN_BEHAVIOR).toContain("panel.querySelectorAll('button[data-view]')")
+    // 選んだほうは塗りで言うので、強制色では下線に言い直す（選んだ部品も同じ）
+    const forced = blockAt(adminSheet, '@media (forced-colors: active)')
+    expect(forced).toContain(".editor-preview__views [aria-pressed='true']")
+    expect(forced).toContain(".parts__tab[aria-selected='true']")
+  })
+
+  it('保存の帯は1段——公開の切り替え・保存・保存前にプレビューだけを横に並べる', () => {
+    /*
+      キャンセルと削除も帯に居たころは、電話の幅で2段（136px）になり、貼り付いた帯が画面の
+      6分の1を隠した。送ってきた先の欄が帯に隠れないための余白（--admin-bar-space）は帯の高さと
+      組で、帯を太らせたらこの段も
+    */
+    const bar = bodyOf(adminSheet, '.form-foot,\n.form > .form-actions {')
+    expect(bar).toContain('position: sticky')
+    expect(bar).toContain('bottom: 0')
+    expect(bar).toContain('env(safe-area-inset-bottom)')
+    expect(adminSheet).not.toContain('.form-actions__right')
+    expect(sheet).toMatch(/--admin-bar-space: 96px;/)
+    // 削除は帯の外（いちばん後ろの部品の足元）に、的は --tap
+    expect(bodyOf(adminSheet, '.delete-link {')).toContain('min-height: var(--tap)')
+  })
+
   it('作品のリンクの組は、1列に積んでも組の中より組の間を広く空ける', () => {
     /*
       600 未満はラベルと URL が1列に積まれる。同じ間隔で6段に並んでいたころは、
@@ -1111,7 +1186,7 @@ describe('部品の作法', () => {
       'top: calc(var(--sp-6) + (var(--entry-title-lh) - var(--entry-icon)) / 2)',
     )
     expect(sheet).not.toContain('.entry__title--icon')
-    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    const wide = blockAt(sheet, '@container entries (min-width: 660px)')
     expect(bodyOf(wide, '.entry__icon {')).toContain(
       'left: calc(var(--entry-meta) + var(--sp-7) - var(--entry-icon) - var(--sp-3))',
     )
@@ -1172,6 +1247,38 @@ describe('部品の作法', () => {
     expect(bodyOf(sheet, '.toc a {')).toContain('min-height: var(--tap)')
     expect(bodyOf(sheet, '.top__admin {')).toContain('min-height: var(--tap)')
     expect(bodyOf(blockAt(sheet, '@media (pointer: coarse)'), ':root {')).toContain('--tap: 44px')
+  })
+
+  it('絞り込みの手は、指では幅も --tap に届く', () => {
+    /*
+      字の手は高さだけ --tap にしても、短い字（All は 15px ほど）の幅が足りない。指の括りで
+      左右に空きを足す——空きは2つで --tap の残り（44 − 15）を超える段。手のあいだは空きが
+      作るので gap を外し、先頭の字が左の軸から動かないよう、帯を同じだけ左へ引く
+    */
+    const coarse = blockAt(sheet, '@media (pointer: coarse)')
+    expect(bodyOf(coarse, '.filters a {')).toContain('padding-inline: var(--sp-5)')
+    const band = bodyOf(coarse, '.filters {')
+    expect(band).toContain('column-gap: 0')
+    expect(band).toContain('margin-inline-start: calc(var(--sp-5) * -1)')
+    const step = Number.parseFloat(
+      bodyOf(sheet, ':root {').match(/--sp-5:\s*([\d.]+)px/)?.[1] ?? '0',
+    )
+    expect(step * 2).toBeGreaterThanOrEqual(44 - 15)
+  })
+
+  it('管理画面の一覧の行の名前は、行の高さを変えずに的を --tap まで広げる', () => {
+    /*
+      編集へ入る手は行の名前だけ（「編集」の印は外した）。字の高さのままだと指の姿で 22px しか
+      無かった。::after を上下へ広げる——min-height にすると一覧が行の数だけ伸びる。
+      min の 0px は、2行に折り返して --tap より高くなった名前の的を縮めないため
+    */
+    const reach = ruleWith(adminSheet, 'inset: min(0px, (100% - var(--tap)) / 2) 0')
+    expect(reach.selector).toContain('.row__title::after')
+    expect(reach.selector).toContain('a.row__sub::after')
+    expect(reach.body).toContain('position: absolute')
+    // 広げる先（::after）の基準は名前そのもの
+    expect(bodyOf(adminSheet, '.row__title,\na.row__sub {')).toContain('position: relative')
+    expect(bodyOf(adminSheet, '.row__title {')).not.toContain('min-height')
   })
 
   it('管理画面への入口は目次のぼかしに触れず、電話の幅では鉛筆だけ', () => {
@@ -1288,13 +1395,19 @@ describe('一覧の行', () => {
     expect(html).not.toContain('--cols')
   })
 
-  it('行の区画は幅ごとに組み替える。600 以上は札・本文・矢印を横に並べ、区画の幅は :root の段', () => {
-    // 600 未満は札と矢印の下に本文を積む。矢印はどの幅でも行の右端の列
+  it('行の区画は行の枠の幅で組み替える。広い枠は札・本文・矢印を横に並べ、区画の幅は :root の段', () => {
+    // 狭い枠は札と矢印の下に本文を積む。矢印はどの幅でも行の右端の列
     const narrow = bodyOf(sheet, '.entry {')
     expect(narrow).toContain('grid-template-columns: minmax(0, 1fr) auto')
     expect(narrow).toContain("'meta go'")
     expect(narrow).toContain("'main main'")
-    const wide = blockAt(sheet, '@media (min-width: 600px)')
+    /*
+      画面の幅（@media）では決めない。横に見本（Peek）が出ると、画面は広いまま行の枠だけが
+      狭くなり、狭い枠に3区画が詰まった。行の並び（.entries）を容器にして、その幅に聞く
+    */
+    expect(bodyOf(sheet, '.entries {')).toContain('container: entries / inline-size')
+    expect(blockAt(sheet, '@media (min-width: 600px)')).not.toMatch(/\.entry\b/)
+    const wide = blockAt(sheet, '@container entries (min-width: 660px)')
     const row = bodyOf(wide, '.entry {')
     expect(row).toContain("'meta main go'")
     for (const token of ['--entry-meta', '--entry-go']) {
@@ -1305,6 +1418,53 @@ describe('一覧の行', () => {
     expect(row).toContain('minmax(0, 1fr)')
     // 札と矢印は題の1行目の高さにそろえる（題の行の高さを :root で持つ）
     expect(bodyOf(sheet, ':root {')).toContain('--entry-title-lh: calc(var(--fs-display-xs) * 1.3)')
+  })
+
+  it('横の見本は、補助が印を立てた広い枠でマウスのあるときだけ出す。素では枠ごと出さない', () => {
+    /*
+      見本（components.tsx の Peek）は補助（site-behavior.ts）が中身を写す空の枠。素で出すと、
+      JavaScript の無いブラウザと電話で、空の枠が行の幅を削る。指では行に「重ねる」が無い
+    */
+    expect(bodyOf(sheet, '.peek {')).toContain('display: none')
+    // 出すかどうかは本文の枠の幅に聞く（画面の幅ではなく。左の柱があるぶん、枠は画面より狭い）
+    expect(sheet).toMatch(/\n\.screen-body \{\s*container: listing \/ inline-size;/)
+    const hover = blockAt(sheet, '@media (hover: hover)')
+    const wide = blockAt(hover, '@container listing (min-width: 860px)')
+    const listing = bodyOf(wide, '.listing[data-peek] {')
+    expect(listing).toContain('grid-template-columns: minmax(0, 1fr) var(--peek-w)')
+    const pane = bodyOf(wide, '.listing[data-peek] > .peek {')
+    expect(pane).toContain('display: block')
+    // 行を送っても見本は帯の下に残る
+    expect(pane).toContain('position: sticky')
+    expect(pane).toContain('top: var(--top-clear)')
+    // 枠の形は先に決める（絵に合わせない）。絵は切らない
+    const shot = bodyOf(sheet, '.peek__shot {')
+    expect(shot).toContain('aspect-ratio: var(--thumb-ratio)')
+    expect(bodyOf(sheet, '.peek__shot img {')).toContain('object-fit: contain')
+    for (const token of ['--peek-w', '--peek-gap', '--finder-w']) {
+      expect(bodyOf(sheet, ':root {'), token).toMatch(new RegExp(`${token}:`))
+    }
+  })
+
+  it('hidden で隠す行と見本の中身は、display の指定に打ち消されない', () => {
+    /*
+      さがす欄の語に当たらない行（.entry は grid）と、見本の絵と字の切り替え（img は block）。
+      どちらも display を持つので、hidden だけでは消えない——画像の無い作品に前の作品の絵が残った
+    */
+    expect(bodyOf(sheet, '.entry[hidden] {')).toContain('display: none')
+    expect(bodyOf(sheet, '.peek__shot > [hidden] {')).toContain('display: none')
+    expect(bodyOf(sheet, '.filter-empty[hidden] {')).toContain('display: none')
+  })
+
+  it('さがす欄は箱を持たず、下の1本の罫線で欄と分かる。的の高さは --tap', () => {
+    const finder = bodyOf(sheet, '.finder {')
+    expect(finder).toContain('border-bottom: 1px solid var(--line-strong)')
+    expect(finder).toContain('min-height: var(--tap)')
+    expect(finder).not.toMatch(/border-radius|background|box-shadow/)
+    // 絞り込みもさがす欄も出ないサイトでは、段ごと畳む（見出しの下に空の間を残さない）
+    expect(bodyOf(sheet, '.screen-tools:empty {')).toContain('display: none')
+    // 紙では押せないので落とす
+    expect(blockAt(sheet, '@media print')).toMatch(/\.finder,/)
   })
 
   it('行と行のあいだは1本の罫線。箱（枠・面・影・角）に入れない', () => {
@@ -1338,7 +1498,7 @@ describe('一覧の行', () => {
 /*
   天体の飾りは持たない。前は名前（AstLog = astro ＋ log）に合わせて、経歴の星座と四芒星・
   個人ページの顔の軌道の輪と衛星・読み込みの幕で回るロゴの O を CSS で描いていたが、
-  名前を OpusHall に替えたときに持ち主が外した。規則や段が残ると、使われない飾りの決まりが
+  名前を OpusMeum に替えたときに持ち主が外した。規則や段が残ると、使われない飾りの決まりが
   残り続ける。
 */
 describe('天体の飾りを持たない', () => {
@@ -1432,11 +1592,11 @@ describe('文字の段', () => {
     /*
       前は英字の札（技術の小見出し・見出しの件数・404 の番号・ADMIN）が等幅で、節の見出し
       と英字の書体が1ページに2つ並んだ。いまは字を大文字にする札と数字だけの札を、ロゴの
-      OPUSHΛLL と同じ字（OpusHall Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
+      OPUSMEUM と同じ字（OpusMeum Display）1つで組む。和文が入りうる札には :lang(en) でだけ掛ける
     */
     expect(sheets).not.toContain('--font-mono')
     expect(bodyOf(sheet, ':root {')).toContain(
-      "--font-caps: 'OpusHall Display', var(--font-latin);",
+      "--font-caps: 'OpusMeum Display', var(--font-latin);",
     )
     const caps = rules
       .filter((rule) => /font-family:\s*var\(--font-caps\)/.test(rule.body))
@@ -1470,21 +1630,21 @@ describe('文字の段', () => {
     }
   })
 
-  it('矢印はどの書体の中でもロゴの字の矢印（--font-sans の先頭の OpusHall Arrows）', () => {
+  it('矢印はどの書体の中でもロゴの字の矢印（--font-sans の先頭の OpusMeum Arrows）', () => {
     /*
       本文・目次・押し手・管理画面の矢印（→ ← ↗ ↑ ↓）は、それぞれの書体の細い矢印だった。
-      矢印だけを拾う面（unicode-range）を本文の書体の先頭に置き、ファイルは OpusHall Display と
+      矢印だけを拾う面（unicode-range）を本文の書体の先頭に置き、ファイルは OpusMeum Display と
       同じものを読む（別のファイルにすると、名前を書き換え忘れた片方が古い字のまま残る）
     */
-    expect(bodyOf(sheet, ':root {')).toMatch(/--font-sans:\s*'OpusHall Arrows',/)
+    expect(bodyOf(sheet, ':root {')).toMatch(/--font-sans:\s*'OpusMeum Arrows',/)
     const faces = [...sheet.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((found) => found[1] ?? '')
     const src = (family: string, weight: number) =>
       faces
         .filter((face) => face.includes(`font-family: '${family}'`))
         .find((face) => face.includes(`font-weight: ${weight}`))
     for (const weight of [500, 700]) {
-      const arrows = src('OpusHall Arrows', weight)
-      const caps = src('OpusHall Display', weight)
+      const arrows = src('OpusMeum Arrows', weight)
+      const caps = src('OpusMeum Display', weight)
       expect(arrows, `${weight}`).toContain('unicode-range: U+2190-2199')
       expect(arrows?.match(/url\('([^']+)'\)/)?.[1], `${weight}`).toBe(
         caps?.match(/url\('([^']+)'\)/)?.[1],
@@ -1814,7 +1974,7 @@ describe('動き', () => {
         'animation-delay: calc(var(--reveal-from) + var(--stagger) * 4)',
       ],
       [
-        '.hero--cover > .hero__actions',
+        '.hero--cover > :is(.hero__actions, .featured)',
         'animation-delay: calc(var(--reveal-from) + var(--stagger) * 5)',
       ],
     ] as const) {
@@ -1828,6 +1988,20 @@ describe('動き', () => {
     ).toContain('width: var(--caret-w)')
   })
 
+  it('入口の作品は素では畳み、本文の枠が広いときだけ出す。大見出しは2列を使う', () => {
+    expect(bodyOf(sheet, '.featured {')).toContain('display: none')
+    const wide = blockAt(sheet, '@container page (min-width: 760px) {')
+    expect(bodyOf(wide, '.hero--cover > .featured {')).toContain('display: grid')
+    expect(bodyOf(wide, '.hero--cover:has(> .featured) > h1 {')).toContain('grid-column: 1 / -1')
+    expect(sheet).toMatch(/\.frame > main \{[^}]*container: page \/ inline-size/)
+  })
+
+  it('補助が出す手（写す・相談の下書き）と帯の受付状況は、出すときまで畳む', () => {
+    // 部品の display が hidden を打ち消すと、動かない手が見えてしまう
+    expect(bodyOf(sheet, '.contact-list__copy[hidden],')).toContain('display: none')
+    expect(bodyOf(sheet, '.top__status {')).toContain('display: none')
+  })
+
   it('締めの幕開け（Contact）は入口と同じ rise と間で、1文 → 表の行 → 相談の流れの順に1回だけ', () => {
     expect(bodyOf(sheet, '.contact__main > .contact__lead,')).toContain(
       'animation: rise var(--dur-reveal) var(--ease) both',
@@ -1836,7 +2010,7 @@ describe('動き', () => {
     expect(bodyOf(sheet, '.contact .availability > * {')).toContain(
       'animation-delay: calc(var(--stagger) * 5)',
     )
-    expect(bodyOf(sheet, '.contact .steps {')).toContain(
+    expect(bodyOf(sheet, '.contact :is(.draft, .steps) {')).toContain(
       'animation-delay: calc(var(--stagger) * 6)',
     )
     expect(bodyOf(sheet, '.contact .contact-list__row:nth-child(1) {')).toContain(

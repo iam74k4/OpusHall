@@ -23,7 +23,7 @@ export const SHOT_LIMIT_NOTE = `${IMAGE_LIMIT_NOTE}・動画は位置情報を�
   画像は KV に置く。R2 が未有効なのと、画像は読むばかりで書き換えが稀なため。
   置くのは2つの置き場——メンバーの顔（avatars/）と作品のスクリーンショット（items/）。
   もう1つの music/ は外した音楽の札のジャケットで、新しくは置かない（KV に残った画像を
-  概要の1回きりの口（src/routes/admin/media.tsx の /media/music）で片付けるまで、読む・控える・
+  「画像と容量」の1回きりの口（src/routes/admin/media.tsx の /media/music）で片付けるまで、読む・控える・
   数える側だけが名前を持つ）。
   取り込みの経路と検査（種類と大きさ）は1本で、置き場の名前だけが違う。種類を決めたら、
   撮った場所などの付け足しを外してから置く（src/lib/image-metadata.ts の stripMetadata。

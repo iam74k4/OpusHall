@@ -8,7 +8,7 @@ import { Wordmark } from './icons'
 /*
   管理画面の外枠。900px 以上で左ナビ、それ未満では上のナビになる（CSS 側）。
   節の名前は日本語の1行（画面の見出しも同じ名前）。英語の名前と日本語の添えの2行にして
-  いたころは、どれが名前か分からなかった。狭い画面では3列に分けて全項目を表示する。
+  いたころは、どれが名前か分からなかった。狭い画面でも3つが1行に並ぶ。
 
   色と書体は公開ページと同じ1つ（app.css の段）。選ばせる口は持たない。
 */
@@ -26,7 +26,7 @@ const AdminHead = ({ title }: { title: string }) => (
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <ColorSchemeMeta />
     <meta name="robots" content="noindex" />
-    <title>{title} — OpusHall Admin</title>
+    <title>{title} — OpusMeum Admin</title>
     <FaviconLinks />
     <Stylesheets admin />
   </head>
@@ -35,7 +35,7 @@ const AdminHead = ({ title }: { title: string }) => (
 export const AdminLayout = (props: {
   title: string
   // 目次のどの行にも印を付けない画面（管理画面の中の 404）は 'none'
-  active: 'dashboard' | 'members' | 'items' | 'blocks' | 'site' | 'account' | 'none'
+  active: 'members' | 'items' | 'site' | 'account' | 'none'
   // いま誰として入っているか（最後にログインしたアカウントの @ログイン名かメールアドレス）
   account: string
   flash?: string | null
@@ -61,18 +61,17 @@ export const AdminLayout = (props: {
             <Wordmark class="admin-wordmark" />
             <span>ADMIN</span>
           </span>
+          {/*
+            行き先は3つ——作品・プロフィール・サイト設定。入ってすぐの画面は作品の一覧で、概要の
+            画面は持たない（中身がほかの画面の写しで、目次と同じ行き先のカードを並べていた）。
+            ページ構成と画像の容量は、たまにしか開かないのでサイト設定の足元から入る
+          */}
           <nav class="admin-nav__links">
-            <a href="/admin" aria-current={props.active === 'dashboard' ? 'page' : undefined}>
-              概要
-            </a>
-            <a href="/admin/members" aria-current={props.active === 'members' ? 'page' : undefined}>
-              プロフィール
-            </a>
             <a href="/admin/items" aria-current={props.active === 'items' ? 'page' : undefined}>
               作品
             </a>
-            <a href="/admin/blocks" aria-current={props.active === 'blocks' ? 'page' : undefined}>
-              ページ構成
+            <a href="/admin/members" aria-current={props.active === 'members' ? 'page' : undefined}>
+              プロフィール
             </a>
             <a href="/admin/site" aria-current={props.active === 'site' ? 'page' : undefined}>
               サイト設定
@@ -145,6 +144,31 @@ export const AdminLayout = (props: {
           <div>
             <h2 id="editor-preview-title">完成形を確認</h2>
             <p role="status">入力中の内容・まだ保存されていません</p>
+          </div>
+          {/*
+            見る幅の切り替え。枠（iframe）の幅を替えるだけで、公開ページは枠の幅で組み直る
+            （admin-behavior.ts）。広い画面でだけ出す——狭い画面ではダイアログがもう電話の幅。
+            何を替える手かは、手それぞれの読み上げの名前が言う（見た目の字を含める。WCAG 2.5.3）
+          */}
+          <div class="editor-preview__views">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              data-view="wide"
+              aria-pressed="true"
+              aria-label="PC の幅で見る"
+            >
+              PC
+            </button>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              data-view="phone"
+              aria-pressed="false"
+              aria-label="スマホの幅で見る"
+            >
+              スマホ
+            </button>
           </div>
           <button type="button" class="btn btn--ghost" data-close-preview>
             プレビューを閉じる

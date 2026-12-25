@@ -27,16 +27,3 @@ export const BlockIllustration = ({ type }: { type: string }) => (
     )}
   </div>
 )
-
-export const PlacementHint = ({
-  label,
-  children,
-}: {
-  label: string
-  children?: import('hono/jsx').Child
-}) => (
-  <aside class="placement-hint">
-    <span>{label}</span>
-    <p>{children}</p>
-  </aside>
-)

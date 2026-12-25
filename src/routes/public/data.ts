@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import type { SiteCounts } from '../../blocks'
 import type * as schema from '../../db/schema'
 import {
+  type FeaturedItem,
   ITEM_KIND_KEYS,
   type ItemFilter,
   type ItemKind,
@@ -11,6 +12,7 @@ import {
   totalOf,
 } from '../../domain'
 import type { AppEnv } from '../../env'
+import { FIND_MAX } from '../../lib/format'
 import { hasContact, SITE, type SiteSettings } from '../../site'
 
 /*
@@ -97,10 +99,17 @@ export type TopData = {
   // 一覧の行に担当者を出すか（showMemberOf）
   showMember: boolean
   /*
+    一覧をさがす欄の語（?q=。readFind）。Projects のページを描くときだけ渡す——ほかのページと
+    全体ページにはさがす欄が無い
+  */
+  find?: string
+  /*
     入口（Hero のページ）に置く一覧への1本（「Projects →」）のもと。
     全体ページ（/all）では null——全部が同じ文書に並ぶので、送り出す先が無い。
   */
   band: BandData | null
+  // 入口に置く作品1件（queries.ts の findFeaturedItem）。入口のページを描くときだけ渡す
+  featured?: FeaturedItem | null
   /*
     1人のサイトで Team を置いているなら、その人（profileOf）。Team のブロックは
     ページを作らず、その位置にこの人のページが並ぶ。全体ページでは Team のカードの
@@ -153,6 +162,19 @@ export function readFilter(c: Context<AppEnv>, kinds: ItemKind[], members: Publi
   const filter: ItemFilter = { kind, member: member?.slug ?? null }
   return { filter, memberId: member?.id ?? null }
 }
+
+/*
+  さがす欄を出す作品の数。これより少ない一覧は1〜2画面で見渡せるので、欄を置かない
+  （管理画面の一覧の「さがす欄」と同じ考え。src/routes/admin/items.tsx の SEARCH_FROM）
+*/
+export const FIND_FROM = 6
+
+/*
+  さがす欄の語（?q=）を読む。前後の空白を落とし、長さを切る（lib/format.ts の FIND_MAX）。
+  絞り込み（ItemFilter）には入れない——目次の行き先に付けて回るものではなく、DB にも聞かない
+  （行は全部描いて、当たらない行を隠す。blocks.tsx の projects）
+*/
+export const readFind = (c: Context<AppEnv>) => (c.req.query('q') ?? '').trim().slice(0, FIND_MAX)
 
 // 絞り込みの無い素のサイト（作品・個人ページ・sitemap が目次に使う）
 export const NO_FILTER: ItemFilter = { kind: null, member: null }

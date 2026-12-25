@@ -197,7 +197,7 @@ export function paragraphs(text: string): string[] {
 }
 
 /*
-  いまが日本で何年か。足元の著作権表示（© 2026 OpusHall）に使う。
+  いまが日本で何年か。足元の著作権表示（© 2026 OpusMeum）に使う。
 
   以前は「© 2026」と字で書いてあった。年が明けると、どの画面の足元も
   去年のまま残る——しかも誰も直す日を覚えていない種類の古さで、
@@ -354,4 +354,25 @@ export function chunk<T>(rows: T[], size: number): T[][] {
     parts.push(rows.slice(i, i + step))
   }
   return parts
+}
+
+/*
+  一覧をさがす欄の規則（公開ページの Projects と、その補助 src/ui/site-behavior.ts）。
+
+  打った語を空白で区切り、全部の語が行の字（題・説明・札・技術）に入っていれば当たり。全角と半角・
+  大文字と小文字は区別しない（NFKC で畳んでから比べる）。サーバーは ?q= でこの規則のまま行を隠して
+  描き、補助は打つたびに同じ規則で隠し直す——規則を変えるなら、補助の fold と words も一緒に
+  （サーバー側は test/find.test.ts、同じ語を両方に当てて比べるのは scripts/check-site.mjs）。
+
+  語は 40 字で切る。URL に乗る字なので、長さを決めておく（写しの鍵にもなる）。
+*/
+export const FIND_MAX = 40
+export const foldText = (text: string) => text.normalize('NFKC').toLowerCase()
+export const findWords = (query: string | undefined | null) =>
+  foldText((query ?? '').slice(0, FIND_MAX))
+    .split(/\s+/)
+    .filter(Boolean)
+export const findHit = (text: string, words: string[]) => {
+  const folded = foldText(text)
+  return words.every((word) => folded.includes(word))
 }

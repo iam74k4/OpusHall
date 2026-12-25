@@ -4,6 +4,7 @@ import { itemDocument } from '../src/blocks'
 import { saveSiteSettings } from '../src/db/queries'
 import * as schema from '../src/db/schema'
 import { documentBlocks, documentLanguages } from '../src/lib/markdown'
+import { SITE_CSP } from '../src/ui/site-behavior'
 import {
   db,
   form,
@@ -124,8 +125,8 @@ describe('プライバシーポリシーのページ', () => {
     await seedAppMixer()
     const response = await get('/apps/item/appmixer/privacy')
     expect(response.status).toBe(200)
-    // 公開ページの決まり（script なし）のまま
-    expect(response.headers.get('content-security-policy')).toContain("script-src 'none'")
+    // 公開ページの決まり（補助1本のハッシュだけ）のまま
+    expect(response.headers.get('content-security-policy')).toContain(`script-src '${SITE_CSP}'`)
     const html = await response.text()
     const main = mainOf(html)
 
@@ -142,8 +143,9 @@ describe('プライバシーポリシーのページ', () => {
     expect(html).toContain(
       '<meta name="description" content="AppMixer のプライバシーポリシーです。"/>',
     )
-    // 構造化データは作品のページだけが持つ。このページは script を1本も持たない
-    expect(html).not.toContain('<script')
+    // 構造化データは作品のページだけが持つ。このページの script は公開ページの補助の1本だけ
+    expect(html).not.toContain('application/ld+json')
+    expect(html.match(/<script/g)).toHaveLength(1)
   })
 
   it('「## 日本語」「## English」で分けた文書は、素の URL で日本語の節だけ。頭に切り替え', async () => {
@@ -357,7 +359,7 @@ describe('管理画面の欄', () => {
     const item = await seedAppMixer({ support: '' })
     const signed = await signIn()
     const html = await (await signed(`/admin/items/${item.id}/edit`)).text()
-    expect(html).toContain('プライバシーポリシーとサポートを書く')
+    expect(html).toContain('規約とサポート')
     expect(html).toMatch(/<textarea[^>]*name="privacy"[^>]*>最終更新日/)
     expect(html).toMatch(/<textarea[^>]*name="support"[^>]*><\/textarea>/)
     expect(html).toContain(`${SITE.origin}/apps/item/appmixer/privacy に出る`)

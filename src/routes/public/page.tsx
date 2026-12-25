@@ -8,7 +8,7 @@ import type { AppEnv } from '../../env'
 import { getSessionUser, sessionCookie } from '../../lib/auth'
 import type { NavLink, Page } from '../../lib/sequence'
 import { SITE } from '../../site'
-import { Layout, type OgImage } from '../../ui/Layout'
+import { Layout, type OgImage, type StatusLink } from '../../ui/Layout'
 
 /*
   管理画面への入口（上の帯の AdminLink）の行き先。ログインしている人にだけ返し、
@@ -115,6 +115,8 @@ export async function screenPage(
     opening?: boolean
     // 1人のサイトの持ち主。左の柱の名札になる（src/ui/Layout.tsx の owner）
     owner?: PublicMember
+    // 上の帯の受付状況（site.ts の statusLink）
+    status?: StatusLink
   },
 ) {
   return c.html(
@@ -129,6 +131,7 @@ export async function screenPage(
       image={page.image}
       opening={page.opening}
       owner={page.owner}
+      status={page.status}
     >
       {page.node}
     </Layout>,

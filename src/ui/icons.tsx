@@ -7,10 +7,10 @@ import { arrowShape } from './letters'
 import { WORDMARK } from './logo'
 
 /*
-  ワードマーク（OPUSHΛLL）。形は logo.ts が正で、字の色を継ぐ（currentColor）。大きさは CSS の
+  ワードマーク（OPUSMEUM）。形は logo.ts が正で、字の色を継ぐ（currentColor）。大きさは CSS の
   高さで決める（幅は viewBox の縦横比から）。上の帯・ログイン画面・読み込みの幕が同じ1つを
   置く（class だけ替える）。読み上げには出さない——名前は置く側が字で持つ
-  （.sr-only の OpusHall）
+  （.sr-only の OpusMeum）
 */
 export const Wordmark = ({ class: className }: { class: string }) => (
   <svg
@@ -20,7 +20,7 @@ export const Wordmark = ({ class: className }: { class: string }) => (
     aria-hidden="true"
     focusable="false"
   >
-    <path d={WORDMARK.lambda} />
+    <path d={WORDMARK.fills} />
     <path d={WORDMARK.strokes} fill="none" stroke="currentColor" stroke-width={WORDMARK.stroke} />
   </svg>
 )
@@ -81,6 +81,14 @@ export const ExternalIcon = () => (
     <path d="M7 3H3V13H13V9" {...stroke} />
     <path d={EXTERNAL_ARROW.strokes} {...stroke} />
     <path d={EXTERNAL_ARROW.fills} fill="currentColor" />
+  </svg>
+)
+
+// 虫めがね（公開ページの一覧をさがす欄）。正円と、右下へ出る1本の柄
+export const SearchIcon = () => (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" {...stroke}>
+    <circle cx="6.75" cy="6.75" r="4.5" />
+    <path d="M10 10L14.25 14.25" />
   </svg>
 )
 

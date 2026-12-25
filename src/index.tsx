@@ -20,7 +20,7 @@ import {
   Phrases,
   Stylesheets,
 } from './ui/components'
-import { GALLERY_CSP, isGalleryPage } from './ui/gallery-behavior'
+import { SITE_CSP } from './ui/site-behavior'
 
 const app = new Hono<AppEnv>()
 
@@ -30,10 +30,11 @@ const app = new Hono<AppEnv>()
 
   CSP は、注入口（受け入れる前に上がった SVG・javascript: の href・本文の抜け）が
   1つ見つかってもスクリプトを走らせない最後の壁。
-  - 公開は原則 script-src 'none'。作品ページだけ GALLERY_BEHAVIOR の SHA-256 を許す。
-    JSなしでも全画像を読める。管理内のプレビューは親のコードが初期化する（sandbox 内の script は禁止）。
-    管理画面は ADMIN_BEHAVIOR の SHA-256 だけを許す。JSON-LD（type="application/ld+json"）は
-    実行されないデータなので、none でも止まらない
+  - 公開ページ（HTML）は SITE_BEHAVIOR の SHA-256 だけを許す（さがす欄・横の見本・作品の
+    ショーケース。src/ui/site-behavior.ts）。どれも無くても内容と導線は成り立つ。HTML でない応答
+    （転送・robots・sitemap）とログインの画面は script-src 'none'。管理内のプレビューは親のコードが
+    初期化する（sandbox 内の script は禁止）。管理画面は ADMIN_BEHAVIOR の SHA-256 だけを許す。
+    JSON-LD（type="application/ld+json"）は実行されないデータなので、どの約束でも止まらない
   - style-src に 'unsafe-inline'——ページの切り替えの名前（view-transition-name）と
     アバターの寸法（--avatar-size）を style 属性で渡している。スクリプトではない
   - img-src は 'self' だけ——favicon は public/assets のファイル、ロゴはページに直に描く SVG。
@@ -103,10 +104,8 @@ app.use(async (c, next) => {
               "img-src 'self'",
               "img-src 'self' blob:",
             )
-          : !admin &&
-              isGalleryPage(c.req.path) &&
-              /^text\/html/.test(headers.get('content-type') ?? '')
-            ? PAGE_CSP.replace("script-src 'none'", `script-src '${GALLERY_CSP}'`)
+          : !admin && /^text\/html/.test(headers.get('content-type') ?? '')
+            ? PAGE_CSP.replace("script-src 'none'", `script-src '${SITE_CSP}'`)
             : PAGE_CSP,
     )
   }
@@ -122,7 +121,7 @@ app.use(async (c, next) => {
 })
 
 /*
-  前の名前（AstLog）のドメインは、同じパスと query のまま公開先へ 301 で送る（CLAUDE.md
+  前の名前（OpusHall・AstLog）のドメインは、同じパスと query のまま公開先へ 301 で送る（CLAUDE.md
   「前の URL は殺さない」）。行き先がデータで動かないので素の 301（movedTo の no-cache は
   要らない）。上のヘッダの1本の内側で、写しより外側に置く——前のドメインの応答を写しに置かず、
   管理画面も含めて全部の URL を送る（前のドメインのクッキーは公開先へ送られないので、
@@ -227,8 +226,8 @@ app.notFound((c) => {
         </div>
         <div class="empty-state">
           <p>消したあとか、URL が変わったのかもしれません。</p>
-          <a class="btn btn--primary" href="/admin">
-            概要へ戻る
+          <a class="btn btn--primary" href="/admin/items">
+            作品の一覧へ
           </a>
         </div>
       </AdminLayout>,

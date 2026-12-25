@@ -13,7 +13,7 @@ const details = (html: string, title: string) =>
 describe('管理フォームの入力とプレビュー導線', () => {
   it('共通ナビを飛ばし、管理内容へキーボードのフォーカスを移せる入口を先頭に置く', async () => {
     const signed = await signIn()
-    for (const path of ['/admin', '/admin/members/new', '/admin/site']) {
+    for (const path of ['/admin/items', '/admin/members/new', '/admin/site']) {
       const response = await signed(path)
       expect(response.status).toBe(200)
       const html = await response.text()
@@ -30,8 +30,8 @@ describe('管理フォームの入力とプレビュー導線', () => {
   it('新規の主要入力を先頭に出し、任意の項目は畳んでも送信できる欄として残す', async () => {
     const signed = await signIn()
     for (const [path, firstField, optionalTitle] of [
-      ['/admin/members/new', 'name', 'プロフィールを詳しく書く'],
-      ['/admin/items/new?type=app', 'title', '画像を追加する'],
+      ['/admin/members/new', 'name', 'About'],
+      ['/admin/items/new?type=app', 'title', '画像'],
     ] as const) {
       const response = await signed(path)
       expect(response.status).toBe(200)
@@ -40,7 +40,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
         html.indexOf('<details class="form-details"'),
       )
       expect(details(html, optionalTitle)).not.toMatch(/^<details[^>]*\bopen\b/)
-      const advanced = details(html, '詳細設定')
+      const advanced = details(html, '設定')
       expect(advanced).toContain('name="slug"')
       expect(advanced).toContain('name="sortOrder"')
       expect(advanced).not.toContain('disabled')
@@ -56,7 +56,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
           expect(input).toContain(`inputmode="${mode}"`)
         }
       }
-      expect(html).toContain('保存前にプレビューで')
+      expect(html).toContain('保存前にプレビュー')
       expect(html).toContain(
         `formaction="/admin/preview/${firstField === 'name' ? 'members' : 'items'}"`,
       )
@@ -66,7 +66,12 @@ describe('管理フォームの入力とプレビュー導線', () => {
     }
   })
 
-  it('下書きにも保存済みプレビューを出し、公開中の項目には公開ページを別のリンクとして出す', async () => {
+  /*
+    見る手は1つにする。一覧の行は、公開中なら公開ページ、下書きなら保存済みのプレビュー（2つ並べると、
+    公開中の行では同じものが2回開いた）。編集画面は公開ページだけ——保存済みの内容は、開いた直後の
+    横の完成形と「保存前にプレビュー」が同じものを描く
+  */
+  it('一覧の「見る」は、公開中は公開ページ・下書きは保存済みのプレビュー。編集画面は保存前プレビュー', async () => {
     const member = await seedMember({ published: 0, slug: 'draft-member' })
     const item = await seedItem({ published: 0, slug: 'draft-app' })
     const publicMember = await seedMember({ name: '公開メンバー', slug: 'public-member' })
@@ -79,49 +84,33 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const list = await signed(`/admin/${kind}`)
       expect(list.status).toBe(200)
       const html = await list.text()
-      expect(html).toContain(`href="/admin/preview/${kind}/${draft.id}"`)
-      expect(html).toContain(`href="/admin/preview/${kind}/${published.id}"`)
+      // 下書きの行: 同じダイアログで開く保存済みのプレビュー（JavaScript が無ければ別タブ）
+      expect(html).toContain(
+        `href="/admin/preview/${kind}/${draft.id}" data-saved-preview="" target="_blank" rel="noreferrer"`,
+      )
+      expect(html).not.toContain(`href="/admin/preview/${kind}/${published.id}"`)
       expect(html).toContain(`href="${publicHref}"`)
       expect(html).not.toContain(
         `href="${kind === 'members' ? '/members/draft-member' : '/apps/item/draft-app'}"`,
       )
-      const edit = await signed(`/admin/${kind}/${draft.id}/edit`)
-      expect(edit.status).toBe(200)
-      const formHtml = await edit.text()
-      expect(formHtml).toContain(`href="/admin/preview/${kind}/${draft.id}"`)
-      expect(formHtml).toContain('保存済み内容をプレビュー')
-      expect(formHtml).toContain(`formaction="/admin/preview/${kind}/${draft.id}"`)
-      expect(formHtml).toContain('保存前にプレビューで')
+      for (const [row, live] of [
+        [draft, false],
+        [published, true],
+      ] as const) {
+        const formHtml = await (await signed(`/admin/${kind}/${row.id}/edit`)).text()
+        expect(formHtml).toContain(`formaction="/admin/preview/${kind}/${row.id}"`)
+        expect(formHtml).not.toContain('保存済み内容をプレビュー')
+        expect(formHtml.includes('公開ページを見る ↗')).toBe(live)
+      }
     }
-  })
-
-  /*
-    同じ「保存済みの内容を見る」手が、作品はダイアログ（矢印なし）、メンバーとブロックは別タブ（↗）で、
-    文言も「保存済み内容を…」「保存済みを…」の2通りだった。どこでも同じ名前で、同じダイアログに開く
-    （admin-behavior.ts が a[data-saved-preview] を拾う。JavaScript が無ければ別タブ）
-  */
-  it('保存済みのプレビューは、作品・メンバー・ブロックのどこでも同じ名前・同じ開き方', async () => {
-    const member = await seedMember()
-    await seedMember({ slug: 'second', name: '星野', sortOrder: 20 })
-    const item = await seedItem()
+    // ブロックの編集画面も同じ（保存前プレビューの1つ）
     const [block] = await db()
       .insert(schema.blocks)
       .values({ type: 'note', title: 'メモ', body: '本文', published: 1 })
       .returning()
-    const signed = await signIn()
-    for (const [list, kind, id] of [
-      ['/admin/items', 'items', item.id],
-      ['/admin/members', 'members', member.id],
-      ['/admin/blocks', 'blocks', block?.id],
-    ] as const) {
-      const href = `href="/admin/preview/${kind}/${id}" data-saved-preview=""`
-      expect(await (await signed(list)).text(), list).toContain(href)
-      const edit = await (await signed(`/admin/${kind}/${id}/edit`)).text()
-      expect(edit, kind).toMatch(
-        new RegExp(`${href} target="_blank" rel="noreferrer">\\s*保存済み内容をプレビュー\\s*</a>`),
-      )
-      expect(edit, kind).not.toContain('保存済みをプレビュー')
-    }
+    const blockForm = await (await signed(`/admin/blocks/${block?.id}/edit`)).text()
+    expect(blockForm).toContain(`formaction="/admin/preview/blocks/${block?.id}"`)
+    expect(blockForm).not.toContain('data-saved-preview=""')
   })
 
   /*
@@ -136,7 +125,10 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const html = await response.text()
       expect(html, path).toContain('<aside class="admin-nav">')
       expect(html, path).toContain('<h1>ページが見つかりません</h1>')
-      expect(html, path).toContain('href="/admin"')
+      // 戻る手は作品の一覧（管理画面の入口。概要の画面は無い）
+      expect(html, path).toMatch(
+        /<a class="btn btn--primary" href="\/admin\/items">\s*作品の一覧へ/,
+      )
       expect(html.match(/<h1\b/g), path).toHaveLength(1)
       // 目次のどの行にも「いまのページ」の印を付けない
       expect(html, path).not.toContain('aria-current="page"')
@@ -172,8 +164,8 @@ describe('管理フォームの入力とプレビュー導線', () => {
   it('畳んだメンバーの設定で入力が止まったら、該当するまとまりを開く', async () => {
     const signed = await signIn()
     for (const [values, title, field] of [
-      [{ name: 'テスト', sortOrder: 'bad' }, '詳細設定', 'sortOrder'],
-      [{ name: 'テスト', github: 'http://github.com/example' }, '個人の連絡先を追加する', 'github'],
+      [{ name: 'テスト', sortOrder: 'bad' }, '設定', 'sortOrder'],
+      [{ name: 'テスト', github: 'http://github.com/example' }, '設定', 'github'],
     ] as const) {
       const response = await signed('/admin/members', { method: 'POST', body: form(values) })
       expect(response.status).toBe(400)
@@ -191,17 +183,13 @@ describe('管理フォームの入力とプレビュー導線', () => {
     })
     const signed = await signIn()
     for (const [path, values, title] of [
-      ['/admin/items', { type: 'app', title: 'テスト', memberId: '999' }, '担当とタグを設定する'],
+      ['/admin/items', { type: 'app', title: 'テスト', memberId: '999' }, '設定'],
       [
         '/admin/items',
         { type: 'app', title: 'テスト', linkLabel: 'Repository', linkUrl: '' },
-        'リンクを追加する',
+        'リンク',
       ],
-      [
-        `/admin/items/${item.id}`,
-        { title: 'テスト', summary: '説明。', published: '1' },
-        '画像を追加する',
-      ],
+      [`/admin/items/${item.id}`, { title: 'テスト', summary: '説明。', published: '1' }, '画像'],
     ] as const) {
       const response = await signed(path, { method: 'POST', body: form(values) })
       expect(response.status).toBe(400)
@@ -211,7 +199,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
     }
   })
 
-  it('サイト設定には保存前プレビューと、保存せず確認する説明がある', async () => {
+  it('サイト設定には保存前プレビューがあり、確かめる画面を頭で選べる', async () => {
     const signed = await signIn()
     for (const name of ['site']) {
       const response = await signed(`/admin/${name}`)
@@ -221,8 +209,6 @@ describe('管理フォームの入力とプレビュー導線', () => {
       expect(html).toContain(`formaction="/admin/preview/${name}"`)
       expect(html).toContain('formtarget="_blank"')
       expect(html).toContain('formnovalidate')
-      expect(html).toContain('プレビューは保存されません')
-      expect(html).toContain('保存すると公開中のサイトに反映')
       expect(html).toContain('name="previewScreen"')
       for (const screen of ['hero', 'projects', 'contact', 'all']) {
         expect(html).toContain(`value="${screen}"`)
@@ -328,6 +314,119 @@ describe('書きながら横に完成形を置く', () => {
   })
 })
 
+describe('編集画面の部品と保存の帯', () => {
+  /*
+    編集画面は部品に分かれ（AdminForm.tsx の FormParts / FormPart）、補助が動けば選んだ部品だけを
+    出す。どの欄もどれか1つの部品の中に居る——部品の外に欄を置くと、切り替えても消えない欄が
+    部品の上か下に残る
+  */
+  const partIds = (html: string) =>
+    [...html.matchAll(/<div class="part" id="part-([a-z]+)" data-part="\1">/g)].map((m) => m[1])
+  const tabIds = (html: string) => [...html.matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1])
+
+  it('切り替えの並びと部品の並びは同じ。作品・メンバー・サイト設定のどれも', async () => {
+    const member = await seedMember()
+    const item = await seedItem({ memberId: member.id })
+    const signed = await signIn()
+    for (const [path, ids] of [
+      [
+        `/admin/items/${item.id}/edit`,
+        ['basic', 'images', 'story', 'links', 'documents', 'settings'],
+      ],
+      [
+        '/admin/items/new?type=work',
+        ['basic', 'images', 'story', 'links', 'documents', 'settings'],
+      ],
+      [`/admin/members/${member.id}/edit`, ['basic', 'about', 'skills', 'career', 'settings']],
+      ['/admin/site', ['hero', 'contact', 'availability', 'steps']],
+    ] as const) {
+      const html = await (await signed(path)).text()
+      expect(tabIds(html), path).toEqual(ids)
+      expect(partIds(html), path).toEqual(ids)
+      // 名前のある欄は、どれも部品の中（隠し欄と、完成形の画面を選ぶ欄は別）
+      const first = html.indexOf('<div class="part"')
+      const foot = html.search(/<div class="form-(foot|actions)"/)
+      const outside = `${html.slice(html.indexOf('<form'), first)}${html.slice(foot)}`
+      const loose = [...outside.matchAll(/<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"/g)]
+        .map((m) => m[1])
+        .filter(
+          (name) =>
+            !['_version', 'formKey', 'type', 'previewScreen', 'published'].includes(name ?? ''),
+        )
+      expect(loose, path).toEqual([])
+    }
+  })
+
+  it('保存の帯に居るのは公開の切り替え・保存・保存前にプレビューだけ。削除は最後の部品の足元', async () => {
+    const member = await seedMember()
+    const item = await seedItem({ memberId: member.id })
+    const signed = await signIn()
+    for (const [path, remove] of [
+      [`/admin/items/${item.id}/edit`, `/admin/items/${item.id}/delete?from=edit`],
+      [`/admin/members/${member.id}/edit`, `/admin/members/${member.id}/delete?from=edit`],
+    ] as const) {
+      const html = await (await signed(path)).text()
+      // 帯はフォームの最後の子（フォームの後ろには、プレビューのダイアログなど別の部品が続く）
+      const foot = html.slice(html.indexOf('<div class="form-foot">')).split('</form>')[0] ?? ''
+      expect(foot.match(/<button\b/g), path).toHaveLength(2)
+      expect(foot, path).not.toContain('キャンセル')
+      expect(foot, path).not.toContain(remove)
+      // 削除は「設定」の部品の中に1つだけ（確認の画面へ行くリンク。その場では消さない）
+      const settings = html.slice(
+        html.indexOf('id="part-settings"'),
+        html.indexOf('<div class="form-foot">'),
+      )
+      expect(settings, path).toContain(
+        `class="btn btn--link btn--danger delete-link" href="${remove}"`,
+      )
+      expect(html.split(`href="${remove}"`), path).toHaveLength(2)
+    }
+    // 追加のフォームには削除が無い
+    expect(await (await signed('/admin/items/new?type=app')).text()).not.toContain('delete-link')
+  })
+
+  it('弾いた保存は、直す欄のある部品を開いた姿で返す（補助はそこから開く）', async () => {
+    /*
+      補助は「エラーの欄を持つ部品」から開く（form-behavior.ts）。その印は aria-invalid と
+      .field__error なので、畳んだ欄が開いて返ること（FormDetails）と、欄が印を持つことの両方が要る
+    */
+    const signed = await signIn()
+    const response = await signed('/admin/items', {
+      method: 'POST',
+      body: form({ type: 'app', title: 'テスト', sortOrder: 'bad' }),
+    })
+    expect(response.status).toBe(400)
+    const html = await response.text()
+    const settings = html.slice(
+      html.indexOf('id="part-settings"'),
+      html.indexOf('<div class="form-foot">'),
+    )
+    expect(settings).toMatch(/<details[^>]*\bopen\b/)
+    expect(settings).toMatch(/name="sortOrder"[^>]*aria-invalid="true"/)
+    expect(html.slice(0, html.indexOf('id="part-settings"'))).not.toContain('aria-invalid="true"')
+    expect(ADMIN_BEHAVIOR).toContain('[aria-invalid="true"], .input--error, .field__error')
+  })
+})
+
+describe('プレビューのダイアログ', () => {
+  it('見る幅を選ぶ2つの押し手を持つ。初めは PC', async () => {
+    const signed = await signIn()
+    const html = await (await signed('/admin/site')).text()
+    const dialog =
+      html.slice(html.indexOf('<dialog id="editor-preview"')).split('</dialog>')[0] ?? ''
+    expect(dialog).toContain('<div class="editor-preview__views">')
+    // 何を替える手かは、手それぞれの読み上げの名前が言う（見た目の字を含める）
+    expect(dialog).toMatch(
+      /data-view="wide" aria-pressed="true" aria-label="PC の幅で見る">\s*PC\s*</,
+    )
+    expect(dialog).toMatch(
+      /data-view="phone" aria-pressed="false" aria-label="スマホの幅で見る">\s*スマホ\s*</,
+    )
+    // どちらも type=button（ダイアログの外のフォームを送らない）
+    expect(dialog.match(/<button\b/g)).toHaveLength(dialog.match(/type="button"/g)?.length ?? 0)
+  })
+})
+
 describe('見出しの欄は、どこに出るかで名前を変える', () => {
   /*
     1人のサイトでは、見出しは入口にも個人ページにも出ず、全体ページ（/all）の Profile にだけ出る
@@ -339,7 +438,7 @@ describe('見出しの欄は、どこに出るかで名前を変える', () => {
     const signed = await signIn()
     const solo = await (await signed(`/admin/members/${member.id}/edit`)).text()
     expect(solo).toContain('全体ページの見出し')
-    expect(solo).toContain('入口と個人ページには出さない')
+    expect(solo).toContain('全体ページ（/all）の Profile にだけ出る')
     // 肩書きは、打ち替える言葉が空なら入口の大見出しになる
     expect(solo).toContain('「入口で打ち替える言葉」が空なら、入口の大見出しになる')
     // まだ誰もいないときの追加は、その人が1人目になる
@@ -365,7 +464,6 @@ describe('見出しの欄は、どこに出るかで名前を変える', () => {
     expect(solo).toContain('左の柱と個人ページの名札で、氏名のすぐ下に出る')
     expect(solo).toContain('役割 / 肩書き')
     expect(solo).toContain('左の柱と個人ページの名札で、氏名の下に出る。')
-    expect(solo).toContain('入口の題と検索エンジン向けの情報にも使う')
 
     await seedMember({ slug: 'second', name: '星野' })
     const team = await (await signed(`/admin/members/${member.id}/edit`)).text()

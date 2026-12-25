@@ -1,7 +1,8 @@
-import { and, asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { blockType, DEFAULT_BLOCKS } from '../blocks'
 import {
+  type FeaturedItem,
   ITEM_KIND_KEYS,
   type ItemKind,
   type ItemView,
@@ -152,6 +153,23 @@ export async function listPublishedItems(db: Db, scope: ItemScope = {}): Promise
 }
 
 /*
+  入口に置く作品（blocks.tsx の hero）。公開の並びの先頭から見て、画像を持つ最初の1件。
+  無ければ置かない——画像の無い作品に代わりの絵を作らない。引くのは出す列だけ（本文と子の行は
+  入口に出ない）
+*/
+export async function findFeaturedItem(db: Db): Promise<FeaturedItem | null> {
+  const row = await db.query.items.findFirst({
+    columns: { type: true, slug: true, title: true, year: true, category: true, imageUrl: true },
+    where: and(itemsWhere({}), ne(schema.items.imageUrl, '')),
+    orderBy: itemOrder,
+    with: { platform: { columns: { label: true } } },
+  })
+  if (!row) return null
+  const { platform, ...item } = row
+  return { ...item, platformLabel: platform?.label ?? null }
+}
+
+/*
   前の slug から、いまの作品を引く（src/db/schema.ts の item_slug_redirects）。
   公開中のものだけ——下書きの作品へ送ると、送った先が 404 になる。
   返すのは恒久リンクを組むのに要る2つ（区分と、いまの slug）だけ。
@@ -283,29 +301,6 @@ export async function saveSiteSettings(db: Db, site: SiteSettings, version?: str
   else await write
 }
 
-/*
-  サイト設定の一部の欄だけを書く（概要の「受付状況」。src/routes/admin/site-settings.tsx の
-  /site/availability）。ほかの欄の行には触れない。書いた行の日時が変わるので、開いたままの
-  サイト設定のフォーム（版は site. の行の値と日時。settingsSnapshot）は保存で競合を返す——
-  受付状況を変えたあとに、古い受付状況を含むフォームで上書きしない
-*/
-export async function saveSiteSettingValues(db: Db, values: Partial<SiteSettings>) {
-  const updatedAt = new Date().toISOString()
-  const rows = Object.entries(values).map(([key, value]) => ({
-    key: `site.${key}`,
-    value: value ?? '',
-    updatedAt,
-  }))
-  if (!rows.length) return
-  await db
-    .insert(schema.settings)
-    .values(rows)
-    .onConflictDoUpdate({
-      target: schema.settings.key,
-      set: { value: sql`excluded.value`, updatedAt },
-    })
-}
-
 /* ------------------------------------------------------------- 構成 */
 
 // 構成の行（並び順）。公開ページの並び（publishedBlocks）と管理画面の構成の一覧が読む
@@ -353,7 +348,7 @@ export async function publishedBlocks(db: Db): Promise<schema.Block[]> {
 }
 
 /*
-  並び順を 10 刻みで振り直す。上下入れ替えのたびに呼ぶので、同じ値が並ばない。
+  並び順を 10 刻みで振り直す（足したページを Contact の手前に入れるときに呼ぶ）。同じ値が並ばない。
 
   1行ずつ await せず batch で送る。途中で止まると、振り直しの済んだ行と
   済んでいない行が混じり、同じ sortOrder が並ぶ——この関数が防ぎたかった状態——

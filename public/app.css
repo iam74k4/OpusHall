@@ -1,5 +1,5 @@
 /*
-  OpusHall — 公開ページと管理画面の共通スタイル。
+  OpusMeum — 公開ページと管理画面の共通スタイル。
 
   値を決めるのはこのファイルの :root だけ。各セレクタに生の色やサイズを
   書かないこと。値が散ると、差に意味があるのか後から分からなくなる。
@@ -60,47 +60,47 @@
 }
 
 /*
-  英大文字の見出しと札の書体 OpusHall Display（ロゴと同じ字。src/ui/letters.ts から
+  英大文字の見出しと札の書体 OpusMeum Display（ロゴと同じ字。src/ui/letters.ts から
   scripts/font/build.mjs が組む）。500 はロゴと同じ線の太さで、700 は節の見出しと小さな札。
   名前に中身の版を持つ（Poppins と同じく1年・immutable で配る）
 */
 @font-face {
-  font-family: 'OpusHall Display';
+  font-family: 'OpusMeum Display';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'OpusHall Display';
+  font-family: 'OpusMeum Display';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
 }
 
 /*
-  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusHall Display の字で出す面。--font-sans の先頭に
+  矢印（→ ← ↗ ↑ ↓。U+2190〜2199）だけを OpusMeum Display の字で出す面。--font-sans の先頭に
   置くので、本文・目次・押し手・管理画面のどの書体の中の矢印も、この面が先に拾う（字の
   書体の矢印は細い線の別の形で、ロゴの字と並ばなかった）。unicode-range なので矢印の無い
-  ページでは取りに行かない。ファイルは上の OpusHall Display と同じ（同じ URL を2度取らない）
+  ページでは取りに行かない。ファイルは上の OpusMeum Display と同じ（同じ URL を2度取らない）
 */
 @font-face {
-  font-family: 'OpusHall Arrows';
+  font-family: 'OpusMeum Arrows';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/opushall-display-500.55d60053.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-500.9ed13a6c.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
 @font-face {
-  font-family: 'OpusHall Arrows';
+  font-family: 'OpusMeum Arrows';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/opushall-display-700.1f444d9c.woff2') format('woff2');
+  src: url('/assets/opusmeum-display-700.4a12a91f.woff2') format('woff2');
   unicode-range: U+2190-2199;
 }
 
@@ -111,19 +111,21 @@
   --admin-live-height: calc(100svh - 2 * var(--gutter));
   --admin-preview-width: 1280px;
   --admin-preview-height: 88svh;
+  /* プレビューのダイアログで「スマホ」を選んだときの枠の幅（check:fit の設計サイズの電話と同じ） */
+  --admin-phone-width: 390px;
   --admin-crop-width: 360px;
   --admin-art-size: 96px;
   --admin-thumb-width: 112px;
   --admin-thumb-height: 70px;
-  --admin-bar-space: 136px;
+  --admin-bar-space: 96px;
   --admin-sample-height: 100px;
 
   --font-sans:
-    'OpusHall Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
+    'OpusMeum Arrows', 'Helvetica Neue', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system,
     sans-serif;
   /*
     等幅の書体は持たない。英字だけの札（技術の英大文字の小見出し・見出しの件数・
-    管理画面の ADMIN）は節の見出しと同じ OpusHall Display（--font-caps）で組む——前は等幅で、
+    管理画面の ADMIN）は節の見出しと同じ OpusMeum Display（--font-caps）で組む——前は等幅で、
     1ページに英字の札の書体が2つ並んだ。打ち込んだ文字が入る札は、日本語を1字も含まない
     ときだけ lang="en" が付き（components.tsx の langOf）、英大文字の札の書体はその
     :lang(en) にだけ掛ける。年と期間は「2024 — 現在」と和文を含む書き方に決めた
@@ -145,14 +147,14 @@
   --font-display: var(--font-latin);
 
   /*
-    英大文字の見出しと札の書体（上の @font-face の OpusHall Display。ロゴの OPUSHΛLL と同じ字で、
+    英大文字の見出しと札の書体（上の @font-face の OpusMeum Display。ロゴの OPUSMEUM と同じ字で、
     A は横棒の無い Λ）。大文字・数字といくつかの記号だけを持ち、小文字も大文字の形で出す。
     掛けるのは字を大文字にして字間を取る札（節と章の見出し・On repeat・名前のローマ字・
     連絡先と受付の札・技術の英字の小見出し・ADMIN）と、数字だけの札（件数・相談の流れの番号）
     だけ——目次・押し手・作品名のように大文字と小文字で組むものは --font-display のまま。
     持たない字（& など）は後ろの Poppins に落ちる。読み上げと検索には書いた字のまま渡る
   */
-  --font-caps: 'OpusHall Display', var(--font-latin);
+  --font-caps: 'OpusMeum Display', var(--font-latin);
 
   /* 節の見出し（Cavani の字間の広い大文字）の字間。和文の見出しは -ja（広げすぎると語に読めない） */
   --track-label: 0.42em;
@@ -267,12 +269,12 @@
   --top-clear: calc(var(--top-h) + var(--sp-5));
 
   /*
-    上の帯のロゴ（ワードマーク OPUSHΛLL）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
-    （15px で 111px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
+    上の帯のロゴ（ワードマーク OPUSMEUM）の字の高さ。字の幅は字の高さの --wordmark-ratio 倍
+    （15px で 122px。src/ui/logo.ts の WORDMARK の viewBox の幅 ÷ 高さ。test/theme.test.ts が
     突き合わせる）。ログイン画面のワードマークも同じ規則（.brand__word）
   */
   --brand-h: 15px;
-  --wordmark-ratio: 7.379;
+  --wordmark-ratio: 8.155;
   /*
     帯のロゴの線の太さ（字の高さに対する線の太さ。WORDMARK の stroke ÷ viewBox の高さ。
     test/theme.test.ts が突き合わせる）。ロゴの隣に並ぶ線（600 未満の目次の3本線と ×）を、
@@ -345,6 +347,15 @@
     --entry-title-lh は行の題（--fs-display-xs）の1行の高さで、札と矢印を題の
     1行目の高さにそろえるために読む。
   */
+  /*
+    横の見本（components.tsx の Peek）の幅と、行とのあいだ。幅は本文の枠（.screen-body）の
+    幅に連動する。さがす欄（Finder）の幅
+  */
+  --peek-w: clamp(260px, 32cqi, 340px);
+  --peek-gap: 48px;
+  --finder-w: 220px;
+  /* 入口の作品1件（.featured）の幅。大見出しの下の、文の列の右の余白に収まる */
+  --featured-w: clamp(260px, 30cqi, 340px);
   --entry-meta: 180px;
   --entry-go: var(--sp-6);
   --entry-title-lh: calc(var(--fs-display-xs) * 1.3);
@@ -383,6 +394,8 @@
     1280 以上の本文の列で2列に並び、900 前後と電話では縦に積む。1列は1行約24字以上
   */
   --about-col: 360px;
+  /* アドレスを写す手（.contact-list__copy）の幅。Copy が Copied に変わっても隣の矢印が動かない */
+  --copy-w: 56px;
   /* 受付状況の状態の点（.availability__dot）。字の x の高さほど */
   --state-dot: 0.6em;
 
@@ -714,6 +727,8 @@ body[data-site] > .frame {
 }
 
 .frame > main {
+  /* 入口の作品（.featured）を置けるかを、画面ではなく本文の幅で決める */
+  container: page / inline-size;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -793,7 +808,7 @@ body[data-site] > .frame {
 }
 
 /*
-  ワードマーク（OPUSHΛLL。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
+  ワードマーク（OPUSMEUM。src/ui/icons.tsx の Wordmark）。上の帯とログイン画面。高さで
   大きさを決め、幅は縦横比から。字の色を継ぐ（currentColor）
 */
 .brand__word {
@@ -895,6 +910,19 @@ body[data-site] > .frame {
   color: var(--accent);
   font-size: var(--fs-sm);
   transition: scale var(--dur-spring) var(--ease-spring);
+}
+
+/*
+  受付状況（Layout.tsx の status）。目次を左の柱が受けて帯が空く幅でだけ、帯の右に出す
+  （「ページの外枠」の body[data-pillar] の括り）。狭い帯では目次とメニューに場所を譲る
+*/
+.top__status {
+  display: none;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+  text-underline-offset: var(--sp-1);
 }
 
 /*
@@ -1171,7 +1199,7 @@ body[data-site] > .frame {
 /*
   入口（.hero--cover。components.tsx の Hero の cover）。札・大見出し・リード文・押し手を
   左の軸に縦に積み、本文の面の縦の真ん中に置く（Cavani の入口。上下の auto の余白）。
-  HTML に絵も件数の帯も置かない（components.tsx の Hero の注記）。
+  件数の帯は置かない（components.tsx の Hero の注記）。広い枠では右下に作品1件（下の .featured）。
   Hero は見出しの錨（「ページの外枠」）を持たない。
 */
 .hero--cover {
@@ -1360,6 +1388,73 @@ body[data-site] > .frame {
 
 .cta__arrow {
   transition: translate var(--dur-spring) var(--ease-spring);
+}
+
+/*
+  入口の作品1件（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
+  置く。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
+  （--thumb-ratio）。狭い枠では出さない——入口は1画面に収める
+*/
+.featured {
+  display: none;
+}
+
+.featured__shot {
+  display: block;
+  aspect-ratio: var(--thumb-ratio);
+  margin-bottom: var(--sp-3);
+  background: var(--surface);
+  overflow: clip;
+}
+
+.featured__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.featured__title {
+  justify-self: start;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  transition: background-size var(--dur) var(--ease);
+}
+
+.featured__meta {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+@container page (min-width: 760px) {
+  .hero--cover:has(> .featured) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--featured-w);
+    /* 作品が左の列より高いぶんは最後の段が受ける（職種・リード文・押し手の間を空けない） */
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--sp-7);
+  }
+
+  .hero--cover:has(> .featured) > * {
+    grid-column: 1;
+  }
+
+  .hero--cover:has(> .featured) > h1 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .hero--cover:has(> .featured) > .hero__actions {
+    align-self: start;
+  }
+
+  .hero--cover > .featured {
+    display: grid;
+    grid-area: 2 / 2 / span 3;
+    align-self: start;
+    gap: var(--sp-1);
+  }
 }
 
 /* --- 句読点と折り返し --- */
@@ -2065,7 +2160,8 @@ body[data-site] > .frame {
   絞り込みは1行より長いときだけ、その行の中で横に送る（「ページの外枠」の 899 以下の
   .filters）
 */
-.screen-head > .filters {
+.screen-tools > .filters {
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -2095,6 +2191,23 @@ body[data-site] > .frame {
 
 /* --- 絞り込み --- */
 
+/*
+  絞り込みとさがす欄の1段（Projects のページ）。左に絞り込み、右にさがす欄。入らない幅では
+  さがす欄が次の行へ落ちて幅いっぱいになる。どちらも出ないサイト（区分が1つで作品が少ない）
+  では段ごと畳む——空の段が見出しの下に間を残さないように
+*/
+.screen-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-6);
+}
+
+.screen-tools:empty {
+  display: none;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -2103,7 +2216,8 @@ body[data-site] > .frame {
 
 /*
   絞り込みは字の手（タブ）。ボタンではなくリンクで、押した先は絞り込んだ一覧の
-  URL になる（絞り込みはサーバーが持ち、JavaScript に依存しない）。
+  URL になる（絞り込みはサーバーが持ち、JavaScript に依存しない。隣のさがす欄も、
+  補助が動かなければ GET のフォームとしてサーバーが答える）。
   リンクは inline なので、当たり判定の高さ（--tap）を効かせるために inline-flex にする。
 */
 .filters a {
@@ -2128,11 +2242,82 @@ body[data-site] > .frame {
   text-underline-offset: var(--sp-3);
 }
 
+/*
+  区分の件数。手の字のすぐ後ろに、字より小さく添える（数字だけなので、並びが波打たない
+  ように幅をそろえる）
+*/
+.filters__count {
+  margin-inline-start: var(--sp-2);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
 .filter-empty {
   color: var(--ink-weak);
   font-size: var(--fs-sm);
   padding: var(--sp-6) 0;
   text-align: center;
+}
+
+/* 出し入れは hidden で（補助が打つたびに切り替える。components.tsx の Finder） */
+.filter-empty[hidden] {
+  display: none;
+}
+
+/*
+  さがす欄（components.tsx の Finder）。箱を持たず、下の1本の罫線で欄と分かる形（公開ページは
+  面と枠を並べない）。虫めがねは左、字は本文の書体。的の高さは --tap。幅は :root の段で、
+  入らない幅（電話）では行いっぱいに伸びる
+*/
+.finder {
+  flex: 1 1 var(--finder-w);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink-weak);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.finder:focus-within {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.finder svg {
+  flex: none;
+}
+
+/*
+  欄そのもの。輪郭は欄の罫線が受ける（.finder:focus-within）ので、欄には描かない。
+  ブラウザの検索欄の飾り（丸い角・消す×の大きさ）は持ち込まない
+*/
+.finder__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  appearance: none;
+}
+
+.finder__input::placeholder {
+  color: var(--ink-weak);
+}
+
+/* 消す×（WebKit / Chromium が出す）は残し、色だけ抜く——このサイトは色の付いた手を持たない */
+.finder__input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+.finder__input:focus-visible {
+  outline: none;
 }
 
 /* --- 作品1件のページ --- */
@@ -2206,9 +2391,32 @@ body[data-site] > .frame {
   区画の幅は :root の --entry-*。本文の列が残りを受ける。矢印はどの幅でも行の右端の
   列にあり、本文が折り返しても動かない。
 */
+/*
+  一覧の枠（components.tsx の Peek を持つ Projects のページ）。ふだんは行だけの1列。補助
+  （site-behavior.ts）が見本を出す印（data-peek）を立て、枠が広くてマウスのあるときだけ、
+  行の右に見本の列を足す（入力手段の括り）。見本そのものはここでは出さない
+*/
+.screen-body {
+  container: listing / inline-size;
+}
+
+.peek {
+  display: none;
+}
+
+/*
+  行は自分の枠の幅で姿を変える（下の @container entries）。横に見本が出ると、画面は広いまま
+  行の枠だけが狭くなる——画面の幅で決めると、狭い枠に3区画が詰まる
+*/
 .entries {
+  container: entries / inline-size;
   display: flex;
   flex-direction: column;
+}
+
+/* さがす欄の語に当たらない行（hidden）。.entry の display: grid が hidden を打ち消さないように */
+.entry[hidden] {
+  display: none;
 }
 
 .entry {
@@ -2373,6 +2581,88 @@ body[data-site] > .frame {
   transition:
     color var(--dur-fast) var(--ease),
     translate var(--dur-spring) var(--ease-spring);
+}
+
+/*
+  行の枠が広いとき: 左に札の列を立て、本文をその右に、矢印を右端に置く。札は区画の中で縦に
+  積む。区画の幅は行をまたいで同じなので、札と本文の縦の線が一覧の上から下までそろう。
+  狭い枠（電話・横に見本が出ているとき）は、札を題の上の1行に並べた素の形のまま
+*/
+@container entries (min-width: 660px) {
+  .entry {
+    grid-template-columns: var(--entry-meta) minmax(0, 1fr) var(--entry-go);
+    grid-template-areas: 'meta main go';
+    column-gap: var(--sp-7);
+  }
+
+  .entry__meta {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .entry__icon {
+    left: calc(var(--entry-meta) + var(--sp-7) - var(--entry-icon) - var(--sp-3));
+  }
+
+  .entry:has(.entry__icon) .entry__meta {
+    padding-left: 0;
+  }
+}
+
+/*
+  横の見本（components.tsx の Peek）。行に重ねた作品の画像（無ければ大きな字）と題。枠の形は
+  先に決める（--thumb-ratio。絵に合わせると、行を移るたびに枠の高さが変わる）。絵は切らない
+*/
+.peek__shot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--thumb-ratio);
+  background: var(--surface);
+  overflow: clip;
+}
+
+.peek__shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/*
+  絵と字は片方だけ出す（補助が hidden で切り替える）。img の display: block が hidden を
+  打ち消すので、ここで畳む——畳まないと、画像の無い作品に前の作品の絵が残る
+*/
+.peek__shot > [hidden] {
+  display: none;
+}
+
+/* 画像の無い作品の字（実績値か、プラットフォーム・業界）。絵の代わりの絵は置かない */
+.peek__big {
+  padding: var(--sp-5);
+  font-family: var(--font-display);
+  font-size: var(--fs-display-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.peek__title {
+  margin-top: var(--sp-4);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.peek__note {
+  margin-top: var(--sp-2);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  line-height: 1.7;
 }
 
 /*
@@ -3366,6 +3656,120 @@ body[data-site] > .frame {
   outline-offset: calc(var(--focus-ring) * -1);
 }
 
+/* メールの行は、行き先の右にアドレスを写す手を並べる。手は行の覆い（::before）より上 */
+.contact-list dd:has(> .contact-list__copy) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+}
+
+.contact-list dd:has(> .contact-list__copy) > .contact-list__link {
+  flex: 1;
+  min-width: 0;
+}
+
+.contact-list__copy {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-width: var(--copy-w);
+  min-height: var(--tap);
+  margin-block: calc(var(--sp-3) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-mid);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: end;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
+}
+
+/*
+  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。
+  欄は枠線の四角（公開ページでここだけが書く場所なので、下線1本より書く広さを見せる）。
+  出し入れは hidden（補助が動くときだけ現れる）
+*/
+.contact-list__copy[hidden],
+.draft[hidden] {
+  display: none;
+}
+
+.draft {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-4);
+  max-width: var(--measure);
+}
+
+.draft > .side-head {
+  margin-bottom: 0;
+}
+
+.draft__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.draft__topic {
+  position: relative;
+}
+
+/* 選ぶ印は札が受ける。欄は札いっぱいに重ねて透かす（押す面とフォーカスはこの欄のもの） */
+.draft__topic input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.draft__topic span {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  font-size: var(--fs-sm);
+}
+
+.draft__topic input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.draft__topic input:focus-visible + span {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: var(--focus-ring);
+}
+
+.draft__text {
+  width: 100%;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.draft__text::placeholder {
+  color: var(--ink-weak);
+}
+
 .empty {
   color: var(--ink-weak);
   font-size: var(--fs-sm);
@@ -3414,6 +3818,11 @@ body[data-site] > .frame {
     flex: none;
   }
 
+  /* さがす欄は絞り込みの右に、決まった幅で（600 未満は次の行で幅いっぱい） */
+  .finder {
+    max-width: var(--finder-w);
+  }
+
   /* 連絡先の表: 札の列を左に立て、行き先をその右に並べる（600 未満は札の下に積む） */
   .contact-list__row {
     grid-template-columns: var(--contact-label) minmax(0, 1fr);
@@ -3422,29 +3831,6 @@ body[data-site] > .frame {
 
   .contact-list dt {
     align-self: center;
-  }
-
-  /*
-    一覧の行: 左に札の列を立て、本文をその右に、矢印を右端に置く。札は区画の中で縦に積む。
-    区画の幅は行をまたいで同じなので、札と本文の縦の線が一覧の上から下までそろう
-  */
-  .entry {
-    grid-template-columns: var(--entry-meta) minmax(0, 1fr) var(--entry-go);
-    grid-template-areas: 'meta main go';
-    column-gap: var(--sp-7);
-  }
-
-  .entry__meta {
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .entry__icon {
-    left: calc(var(--entry-meta) + var(--sp-7) - var(--entry-icon) - var(--sp-3));
-  }
-
-  .entry:has(.entry__icon) .entry__meta {
-    padding-left: 0;
   }
 
   /*
@@ -3589,6 +3975,31 @@ body[data-site] > .frame {
     background-size: 100% 1px;
   }
 
+  /*
+    横の見本の列（components.tsx の Peek）。マウスのあるときだけ——指では行に「重ねる」が無く、
+    触れた行はそのまま作品のページへ移る。本文の枠が狭いとき（行が 500px を切る）も出さない。
+    見本は帯の下に貼り付き、行を送っても画面に残る。いま見本に出ている行は、矢印の色で言う
+  */
+  @container listing (min-width: 860px) {
+    .listing[data-peek] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--peek-w);
+      column-gap: var(--peek-gap);
+      align-items: start;
+    }
+
+    .listing[data-peek] > .peek {
+      display: block;
+      position: sticky;
+      top: var(--top-clear);
+      padding-top: var(--sp-6);
+    }
+
+    .entry[data-peeked] .entry__go {
+      color: var(--ink);
+    }
+  }
+
   .member:hover {
     border-color: var(--line-strong);
     background: var(--surface-hover);
@@ -3654,6 +4065,15 @@ body[data-site] > .frame {
     text-decoration-color: currentColor;
   }
 
+  .featured:hover .featured__title {
+    background-size: 100% 1px;
+  }
+
+  .top__status:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
   .contact-list__row:has(.contact-list__link):hover .contact-list__to {
     background-size: 100% 1px;
   }
@@ -3672,6 +4092,20 @@ body[data-site] > .frame {
 @media (pointer: coarse) {
   :root {
     --tap: 44px;
+  }
+
+  /*
+    絞り込みの手は字が短い（All は幅 15px ほど）。高さだけ --tap にしても、指では幅が
+    足りずに隣を押す。字の左右に空きを足して的の幅も --tap に届かせ、手のあいだは
+    その空きが作る（gap は外す）。先頭の字は左の軸のまま——空きのぶん、帯ごと左へ引く
+  */
+  .filters {
+    column-gap: 0;
+    margin-inline-start: calc(var(--sp-5) * -1);
+  }
+
+  .filters a {
+    padding-inline: var(--sp-5);
   }
 }
 
@@ -3745,7 +4179,7 @@ body[data-site] > .frame {
 /* ====================================================== 動き */
 
 /*
-  サイトの動き。どれも CSS だけで（公開ページは script を持たない）、動きを減らす設定では
+  サイトの動き。どれも CSS だけで（補助の script は動きを付けない）、動きを減らす設定では
   上の @media (prefers-reduced-motion: reduce) が全部止め、止まった姿は動きの終わりの姿と
   同じになる。持ち主が動画で見て選んだ組:
     - 読み込みの幕（外から入口へ来たときだけ）: 真っ黒の幕の真ん中のロゴの下で、線が読み込みの
@@ -3779,7 +4213,8 @@ body[data-site] > .frame {
 .hero--cover > h1,
 .hero--cover > .roles,
 .hero--cover > .hero__lead,
-.hero--cover > .hero__actions {
+.hero--cover > .hero__actions,
+.hero--cover > .featured {
   animation: rise var(--dur-reveal) var(--ease) both;
 }
 
@@ -3968,7 +4403,7 @@ body[data-site] > .frame {
   }
 }
 
-.hero--cover > .hero__actions {
+.hero--cover > :is(.hero__actions, .featured) {
   animation-delay: calc(var(--reveal-from) + var(--stagger) * 5);
 }
 
@@ -3979,7 +4414,7 @@ body[data-site] > .frame {
 */
 .contact__main > .contact__lead,
 .contact .contact-list__row,
-.contact :is(.availability > *, .steps) {
+.contact :is(.availability > *, .draft, .steps) {
   animation: rise var(--dur-reveal) var(--ease) both;
 }
 
@@ -3991,7 +4426,7 @@ body[data-site] > .frame {
   animation-delay: calc(var(--stagger) * 5);
 }
 
-.contact .steps {
+.contact :is(.draft, .steps) {
   animation-delay: calc(var(--stagger) * 6);
 }
 
@@ -4387,6 +4822,10 @@ body[data-opening] .top > .brand {
       display: none;
     }
 
+    body[data-pillar] .top__status {
+      display: inline-flex;
+    }
+
     body[data-pillar='owner'] .hero--cover > .eyebrow {
       display: none;
     }
@@ -4495,9 +4934,13 @@ body[data-opening] .top > .brand {
   */
   .top,
   .filters,
+  .finder,
   .back,
   .skip,
   .band,
+  .top__status,
+  .contact-list__copy,
+  .draft,
   .cta {
     display: none;
   }

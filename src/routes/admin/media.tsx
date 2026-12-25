@@ -9,7 +9,7 @@ import {
   MEDIA_ARCHIVE_PREFIX,
   MEDIA_RETENTION_SECONDS,
 } from '../../lib/media-retention'
-import { megabytes } from '../../lib/media-usage'
+import { MEDIA_QUOTA_BYTES, mediaUsage, megabytes } from '../../lib/media-usage'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { db } from './request'
 
@@ -72,74 +72,140 @@ const fileHref = (one: Pick<Archived, 'place' | 'name'>) =>
 // 「2026-11-12」。日本の日付で言う（外した日・消える日）
 const day = (iso: string | undefined) => (iso ? timeInJapan(iso).slice(0, 10) : '')
 
+/*
+  画像と容量。容量（上限で保存を止める。src/lib/media-usage.ts）と、外した画像の控えと、
+  外した音楽の札の片付けを1画面に置く。入口はサイト設定の足元（たまにしか開かない）。
+  片付けた直後（?music=）は残りを読まない——KV の一覧は最大 60 秒ほど遅れ、消した
+  ジャケットがまだ並んで、節がまた出る
+*/
 mediaRoutes.get('/media', async (c) => {
-  const archived = await listArchive(c.env.MEDIA)
+  const cleared = c.req.query('music')
+  const [archived, usage, music] = await Promise.all([
+    listArchive(c.env.MEDIA),
+    mediaUsage(c.env.MEDIA),
+    cleared === undefined ? leftoverMusic(db(c), c.env.MEDIA) : null,
+  ])
   const days = Math.round(MEDIA_RETENTION_SECONDS / 86_400)
+  const clearedImages = Number.parseInt(cleared ?? '', 10)
+  const left = [
+    music?.settings ? 'その設定' : '',
+    music?.images.length ? `ジャケット ${music.images.length} 枚` : '',
+  ].filter(Boolean)
   return c.html(
-    <AdminLayout title="外した画像" active="dashboard" account={c.get('account')}>
+    <AdminLayout
+      title="画像と容量"
+      active="site"
+      account={c.get('account')}
+      flash={
+        cleared === undefined
+          ? null
+          : clearedImages > 0
+            ? `外した音楽の札を片付けました。ジャケット ${clearedImages} 枚は外した画像の控えへ移しました（${days}日で消えます）`
+            : '外した音楽の札を片付けました'
+      }
+    >
       <div class="admin-head">
         <div class="admin-head__title">
-          <span class="crumbs">概要 / 外した画像</span>
-          <h1>外した画像</h1>
+          <a class="crumbs" href="/admin/site">
+            ← サイト設定
+          </a>
+          <h1>画像と容量</h1>
         </div>
       </div>
-      <p class="form-note">
-        作品やメンバーから外した・差し替えた・一緒に消した画像と動画の控えです。外してから{days}
-        日で消えます。
-        戻すときは、ここで保存してから、作品やプロフィールの編集画面で選び直してください。
-      </p>
-      {archived.length === 0 ? (
-        <div class="empty-state">
-          <p>外した画像の控えはありません</p>
+      <section class="usage" aria-labelledby="usage-title">
+        <h2 id="usage-title">容量</h2>
+        <p class="usage__figure">
+          <strong>{megabytes(usage.used)}</strong> / {megabytes(MEDIA_QUOTA_BYTES)}（
+          {Math.min(100, Math.round((usage.used / MEDIA_QUOTA_BYTES) * 100))}%）
+          {usage.used >= MEDIA_QUOTA_BYTES * 0.9 ? (
+            <span class="usage__state">残りわずか</span>
+          ) : null}
+        </p>
+        <p class="usage__note">
+          上限に達すると、新しい画像と動画を保存できません。
+          {usage.archived > 0
+            ? `外した画像の控えが ${megabytes(usage.archived)} ありますが、容量には数えません。`
+            : ''}
+        </p>
+      </section>
+      {/* 外した音楽の札の残り。残っているときだけ出す、1回きりの片付けの口（下の /media/music） */}
+      {music ? (
+        <section class="usage" aria-labelledby="usage-music-title">
+          <div class="usage__head">
+            <h2 id="usage-music-title">外した音楽の札を片付ける</h2>
+            <p>
+              {left.join('と、')}
+              が残っています。片付けると設定を消し、ジャケットは下の控えへ移します。
+            </p>
+          </div>
+          <form method="post" action="/admin/media/music">
+            <button class="btn btn--ghost" type="submit">
+              残りを片付ける
+            </button>
+          </form>
+        </section>
+      ) : null}
+      <section class="usage" aria-labelledby="usage-archive-title">
+        <div class="usage__head">
+          <h2 id="usage-archive-title">外した画像</h2>
+          <p>
+            外した・差し替えた画像と動画の控えです。容量には数えず、{days}
+            日で消えます。戻すときは保存してから、編集画面で選び直してください。
+          </p>
         </div>
-      ) : (
-        <ul class="rows">
-          {archived.map((one) => {
-            const image = isMediaType(one.type) && one.type.startsWith('image/')
-            return (
-              <li class="row row--project" key={`${one.place}/${one.name}`}>
-                {image ? (
-                  <img
-                    class="row__thumb"
-                    src={fileHref(one)}
-                    alt=""
-                    width={112}
-                    height={70}
-                    loading="lazy"
-                  />
-                ) : (
-                  <span class="row__thumb row__thumb--empty" aria-hidden="true" />
-                )}
-                <span class="row__main">
-                  <strong>{one.name}</strong>
-                  <span class="row__sub">
-                    {PLACE_LABEL[one.place]}
-                    {one.type?.startsWith('video/') ? ' · 動画' : ''}
-                    {typeof one.size === 'number' ? ` · ${megabytes(one.size)}` : ''}
+        {archived.length === 0 ? (
+          <div class="empty-state">
+            <p>外した画像の控えはありません</p>
+          </div>
+        ) : (
+          <ul class="rows">
+            {archived.map((one) => {
+              const image = isMediaType(one.type) && one.type.startsWith('image/')
+              return (
+                <li class="row row--project" key={`${one.place}/${one.name}`}>
+                  {image ? (
+                    <img
+                      class="row__thumb"
+                      src={fileHref(one)}
+                      alt=""
+                      width={112}
+                      height={70}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span class="row__thumb row__thumb--empty" aria-hidden="true" />
+                  )}
+                  <span class="row__main">
+                    <strong>{one.name}</strong>
+                    <span class="row__sub">
+                      {PLACE_LABEL[one.place]}
+                      {one.type?.startsWith('video/') ? ' · 動画' : ''}
+                      {typeof one.size === 'number' ? ` · ${megabytes(one.size)}` : ''}
+                    </span>
                   </span>
-                </span>
-                {one.archivedAt ? (
-                  <span class="row__col">{day(one.archivedAt)} に外した</span>
-                ) : null}
-                {one.expiration ? (
-                  <span class="row__col">
-                    {day(new Date(one.expiration * 1000).toISOString())} に消える
+                  {one.archivedAt ? (
+                    <span class="row__col">{day(one.archivedAt)} に外した</span>
+                  ) : null}
+                  {one.expiration ? (
+                    <span class="row__col">
+                      {day(new Date(one.expiration * 1000).toISOString())} に消える
+                    </span>
+                  ) : null}
+                  <span class="row__actions">
+                    <a
+                      class="icon-btn"
+                      href={`${fileHref(one)}?download=1`}
+                      aria-label={`${one.name} を保存する`}
+                    >
+                      <span class="icon-btn__text">保存する</span>
+                    </a>
                   </span>
-                ) : null}
-                <span class="row__actions">
-                  <a
-                    class="icon-btn"
-                    href={`${fileHref(one)}?download=1`}
-                    aria-label={`${one.name} を保存する`}
-                  >
-                    <span class="icon-btn__text">保存する</span>
-                  </a>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
     </AdminLayout>,
   )
 })
@@ -207,5 +273,5 @@ mediaRoutes.post('/media/music', async (c) => {
     await archiveImage(c.env.MEDIA, key)
     await c.env.MEDIA.delete(key)
   }
-  return c.redirect(`/admin?music=${left?.images.length ?? 0}`, 303)
+  return c.redirect(`/admin/media?music=${left?.images.length ?? 0}`, 303)
 })

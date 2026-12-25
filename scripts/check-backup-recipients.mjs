@@ -41,8 +41,8 @@ if (lines.length === 0 || wrong.length > 0) {
         ? '.github/backup-recipients.txt に、写しを暗号化する公開鍵がありません。'
         : `.github/backup-recipients.txt に age の公開鍵でない行があります: ${wrong.join(', ')}`,
       '鍵を作り、公開鍵（age1…）を1行に1本書いてコミットしてください:',
-      '  age-keygen -o opushall-backup.key   # 秘密鍵。パスワードマネージャーへ移す',
-      '  age-keygen -y opushall-backup.key   # 公開鍵',
+      '  age-keygen -o opusmeum-backup.key   # 秘密鍵。パスワードマネージャーへ移す',
+      '  age-keygen -y opusmeum-backup.key   # 公開鍵',
       '（README の「本番に出す」）',
     ].join('\n'),
   )
