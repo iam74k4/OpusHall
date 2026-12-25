@@ -1177,7 +1177,7 @@ export const ItemDetail = ({
   補助が動かないところでは無いのと同じ（画像のリンクが別タブで原寸を開く）
 */
 const Viewer = () => (
-  <dialog class="viewer" data-viewer="" aria-label="画像を大きく表示">
+  <dialog class="viewer" data-viewer="" aria-label="画像を大きく表示" tabindex={-1}>
     <div class="viewer__bar">
       <span class="viewer__count" data-viewer-count="" aria-hidden="true" />
       <button type="button" class="viewer__hand" data-viewer-zoom="" aria-label="拡大する">

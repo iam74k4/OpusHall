@@ -75,6 +75,27 @@ try {
         .evaluate((el) => getComputedStyle(el).animationName),
       'none',
     )
+    // 動画の上でも横の払いは効く。下の操作の列から始めたときだけ、動画に任せる
+    const onVideo = (up) =>
+      slides.nth(0).evaluate((el, up) => {
+        const video = document.createElement('video')
+        video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
+        el.querySelector('.gallery__frame').append(video)
+        const y = video.getBoundingClientRect().bottom - up
+        const at = (x) => [new Touch({ identifier: 1, target: video, clientX: x, clientY: y })]
+        const send = (type, x, touches) =>
+          video.dispatchEvent(
+            new TouchEvent(type, { bubbles: true, touches, changedTouches: at(x) }),
+          )
+        send('touchstart', 200, at(200))
+        send('touchend', 60, [])
+        video.remove()
+      }, up)
+    await onVideo(10)
+    assert.equal(await slides.nth(0).getAttribute('data-active'), 'true')
+    await onVideo(120)
+    assert.equal(await slides.nth(1).getAttribute('data-active'), 'true')
+    await thumbs.nth(0).click()
     // 動画を含む図でも、切り替えが標準の pause() を呼ぶこと（映像のコーデックには依存しない）。
     await slides.nth(0).evaluate((el) => {
       const video = document.createElement('video')
@@ -119,11 +140,14 @@ try {
     assert.equal(await viewer.locator('[data-viewer-count]').textContent(), '01 / 05')
     const box = await viewer.boundingBox()
     assert.deepEqual([box.width, box.height], [width, 1000])
+    // 絵は枠いっぱい（幅か高さのどちらかがそろい、はみ出さない）。焦点は枠そのものにある
     const fits = await stage.evaluate((el) => {
       const [a, b] = [el.getBoundingClientRect(), el.firstElementChild.getBoundingClientRect()]
-      return b.width > 0 && b.width <= a.width + 1 && b.height <= a.height + 1
+      const [x, y] = [a.width - b.width, a.height - b.height]
+      return x > -1 && y > -1 && Math.min(x, y) < 1
     })
-    assert.equal(fits, true, `${width}: 絵が枠に収まらない`)
+    assert.equal(fits, true, `${width}: 絵が枠いっぱいに収まらない`)
+    assert.equal(await viewer.evaluate((el) => el === document.activeElement), true)
     await page.evaluate(() => document.activeElement.blur())
     await page.keyboard.press('ArrowRight')
     assert.equal(await shown(), await source(1))
