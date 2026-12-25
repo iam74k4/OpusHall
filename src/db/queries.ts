@@ -153,20 +153,20 @@ export async function listPublishedItems(db: Db, scope: ItemScope = {}): Promise
 }
 
 /*
-  入口に置く作品（blocks.tsx の hero）。公開の並びの先頭から見て、画像を持つ最初の1件。
+  入口に置く作品（blocks.tsx の hero）。公開の並びの先頭から見て、画像を持つ作品を FEATURED_MAX 件まで。
   無ければ置かない——画像の無い作品に代わりの絵を作らない。引くのは出す列だけ（本文と子の行は
   入口に出ない）
 */
-export async function findFeaturedItem(db: Db): Promise<FeaturedItem | null> {
-  const row = await db.query.items.findFirst({
+export const FEATURED_MAX = 5
+export async function listFeaturedItems(db: Db): Promise<FeaturedItem[]> {
+  const rows = await db.query.items.findMany({
     columns: { type: true, slug: true, title: true, year: true, category: true, imageUrl: true },
     where: and(itemsWhere({}), ne(schema.items.imageUrl, '')),
     orderBy: itemOrder,
     with: { platform: { columns: { label: true } } },
+    limit: FEATURED_MAX,
   })
-  if (!row) return null
-  const { platform, ...item } = row
-  return { ...item, platformLabel: platform?.label ?? null }
+  return rows.map(({ platform, ...item }) => ({ ...item, platformLabel: platform?.label ?? null }))
 }
 
 /*

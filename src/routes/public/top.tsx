@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
 import {
   countPublishedByKind,
-  findFeaturedItem,
+  listFeaturedItems,
   listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
@@ -231,7 +231,7 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     // さがす欄と横の見本は Projects のページだけ（blocks.tsx の projects の live）
     find: current.block.type === 'projects' ? readFind(c) : undefined,
     // 入口の作品は、一覧（Projects）への1本を出すときだけ
-    featured: current.block.type === 'hero' && counted.band ? await findFeaturedItem(db) : null,
+    featured: current.block.type === 'hero' && counted.band ? await listFeaturedItems(db) : [],
   }
 
   const rendered = renderBlock(current.block, data, false)

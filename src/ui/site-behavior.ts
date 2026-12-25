@@ -1,16 +1,19 @@
 import { GALLERY_INIT } from './gallery-behavior'
+import { VIEWER_INIT } from './viewer-behavior'
 
 /*
-  公開ページの補助（1本）。内容と導線は HTML だけで成り立たせたうえで、動けば足す手触りだけを持つ
-  （CLAUDE.md「JavaScript とリンク」）。足すのは次の2つと、作品のページのショーケース
-  （gallery-behavior.ts の GALLERY_INIT）。
+  公開ページの補助（1本）。文・作品・連絡先は HTML で出し、ここは操作を良くする
+  （CLAUDE.md「JavaScript とリンク」）。作品のページのショーケース（gallery-behavior.ts）と、
+  画像を画面いっぱいで見る枠（viewer-behavior.ts）、入口の作品・Contact（この下）と、次の2つ。
 
   - さがす欄（components.tsx の Finder）: 打つたびに、語に当たらない行をその場で隠す。規則は
     サーバーと同じ（lib/format.ts の findWords / findHit。全角と半角・大文字と小文字を区別せず、
     空白で区切った語が全部入っていれば当たり）。語は URL（?q=）と絞り込みの手の行き先にも
     持たせる——読み込み直しても、区分を替えても、貼っても同じ一覧になる
   - 横の見本（components.tsx の Peek）: 行に重ねるか題に止まると、その作品の画像（無ければ
-    大きな字）と題を横の枠に出す。枠を出すかどうかは CSS が決める（広い枠でマウスのあるとき
+    大きな字）と題を横の枠に出す。動画を持つ作品は、0.4 秒とどまったら動画に替えて1回だけ流す（音なし。
+    終わるか、一覧を離れるか、次の行へ移ると、止めて絵に戻す）。動きを減らす設定と、通信を節約する設定では
+    動かさない。枠を出すかどうかは CSS が決める（広い枠でマウスのあるとき
     だけ）ので、見えていないあいだは絵を読みに行かず、絵の要素も作らない（src の無い img を
     ページに置かない）
 
@@ -30,6 +33,37 @@ export const FIND_INIT = `(document) => {
   const note = pane.querySelector('[data-peek-note]');
   let current = null;
   let filled = null;
+  let clip = null;
+  let wait = 0;
+  const still = view.matchMedia('(prefers-reduced-motion: reduce)');
+  const stop = () => {
+    view.clearTimeout(wait);
+    if (!clip) return;
+    clip.pause();
+    clip.remove();
+    clip.removeAttribute('src');
+    clip = null;
+    note.textContent = current?.dataset.peekAlt || '';
+  };
+  const play = () => {
+    stop();
+    const row = current;
+    const src = row?.dataset.peekClip;
+    if (!src || still.matches || view.navigator.connection?.saveData || !pane.offsetWidth) return;
+    wait = view.setTimeout(() => {
+      const video = document.createElement('video');
+      Object.assign(video, {muted: true, playsInline: true, src});
+      video.addEventListener('playing', () => {
+        if (clip !== video) return;
+        video.dataset.playing = '';
+        note.textContent = row.dataset.peekClipAlt || '';
+      }, {once: true});
+      video.addEventListener('ended', stop);
+      clip = video;
+      shot.append(video);
+      video.play().catch(stop);
+    }, 400);
+  };
   const fill = () => {
     if (!current || filled === current || !pane.offsetWidth) return;
     filled = current;
@@ -49,6 +83,7 @@ export const FIND_INIT = `(document) => {
   };
   const peek = row => {
     if (row === current) return;
+    stop();
     if (current) delete current.dataset.peeked;
     current = row;
     list.toggleAttribute('data-peek', Boolean(row));
@@ -57,12 +92,23 @@ export const FIND_INIT = `(document) => {
     fill();
   };
   const first = () => { if (!current || current.hidden) peek(rows.find(row => !row.hidden) || null); };
+  let playing = null;
   const over = event => {
     const row = event.target.closest('[data-find]');
-    if (row && !row.hidden) peek(row);
+    if (!row || row.hidden || (row === current && playing === row)) return;
+    peek(row);
+    playing = row;
+    play();
   };
   list.addEventListener('mouseover', over);
   list.addEventListener('focusin', over);
+  const leave = event => {
+    if (list.contains(event.relatedTarget)) return;
+    playing = null;
+    stop();
+  };
+  list.addEventListener('mouseleave', leave);
+  list.addEventListener('focusout', leave);
   view.addEventListener('resize', fill);
   first();
 
@@ -103,6 +149,23 @@ export const FIND_INIT = `(document) => {
   input.addEventListener('input', apply);
   form.addEventListener('submit', event => { event.preventDefault(); apply(); });
   view.addEventListener('pageshow', apply);
+}`
+
+/*
+  入口の作品（components.tsx の Featured）。番号に重ねる・止まる・押すと、その作品に替える。
+  絵は見えたときに読みに行くので（loading="lazy" と hidden）、番号に触れるまで先頭の1枚しか取らない
+*/
+const FEATURED_INIT = `root => {
+  const hands = root.querySelector('[data-featured-hands]');
+  if (!hands) return;
+  const items = [...root.querySelectorAll('.featured__item')];
+  const buttons = [...hands.querySelectorAll('button')];
+  const select = index => {
+    items.forEach((item, i) => { item.hidden = i !== index; });
+    buttons.forEach((button, i) => { button.setAttribute('aria-pressed', String(i === index)); });
+  };
+  buttons.forEach((button, index) => ['mouseenter', 'focus', 'click'].forEach(type => button.addEventListener(type, () => select(index))));
+  hands.hidden = false;
 }`
 
 /*
@@ -189,6 +252,6 @@ const CONTACT_INIT = `root => {
   draft.hidden = false;
 }`
 
-export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${FIND_INIT})(document);(${CONTACT_INIT})(document);})();`
+export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${VIEWER_INIT})(document);(${FIND_INIT})(document);(${FEATURED_INIT})(document);(${CONTACT_INIT})(document);})();`
 
-export const SITE_CSP = 'sha256-bwAX+2Gnk/qGLw6JO66n36r/56N2uSRVIDMXaHbEJMs='
+export const SITE_CSP = 'sha256-hXO7K3LwWFKBCgXolqdVs9n1a63sk+pLqrEiaXs2WDw='

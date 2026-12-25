@@ -1440,7 +1440,7 @@ describe('一覧の行', () => {
     // 枠の形は先に決める（絵に合わせない）。絵は切らない
     const shot = bodyOf(sheet, '.peek__shot {')
     expect(shot).toContain('aspect-ratio: var(--thumb-ratio)')
-    expect(bodyOf(sheet, '.peek__shot img {')).toContain('object-fit: contain')
+    expect(bodyOf(sheet, '.peek__shot :is(img, video) {')).toContain('object-fit: contain')
     for (const token of ['--peek-w', '--peek-gap', '--finder-w']) {
       expect(bodyOf(sheet, ':root {'), token).toMatch(new RegExp(`${token}:`))
     }

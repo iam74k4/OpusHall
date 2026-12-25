@@ -1391,12 +1391,50 @@ body[data-site] > .frame {
 }
 
 /*
-  入口の作品1件（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
-  置く。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
+  入口の作品（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
+  置く。見えるのは1件で、下の番号で替える。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
   （--thumb-ratio）。狭い枠では出さない——入口は1画面に収める
 */
 .featured {
   display: none;
+}
+
+.featured__item {
+  display: grid;
+  gap: var(--sp-1);
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.featured__item[hidden],
+.featured__hands[hidden] {
+  display: none;
+}
+
+.featured__hands {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/* 番号。いま出ている作品の番号に下線（職種の一覧の、いまの言葉の印と同じ） */
+.featured__hand {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-weak);
+  font-family: var(--font-display);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+
+.featured__hand[aria-pressed='true'] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
 }
 
 .featured__shot {
@@ -1453,7 +1491,6 @@ body[data-site] > .frame {
     display: grid;
     grid-area: 2 / 2 / span 3;
     align-self: start;
-    gap: var(--sp-1);
   }
 }
 
@@ -2128,6 +2165,142 @@ body[data-site] > .frame {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+  画像を画面いっぱいで見る枠（components.tsx の Viewer。viewer-behavior.ts が開け閉めする）。地は墨
+  （紹介の画像の地と同じ色で、絵の縁が画面に溶ける）、字と線は地の白。上に枚数と ＋ / ×、真ん中に絵、
+  下に説明と前後。拡大（data-zoomed）では絵の幅を補助が決め、枠の中を送る
+*/
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  /* 開いているあいだ、下のページを送らせない（指・ホイール） */
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.viewer::backdrop {
+  background: var(--ink);
+}
+
+.viewer__bar,
+.viewer__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) max(var(--sp-5), env(safe-area-inset-right)) var(--sp-4)
+    max(var(--sp-5), env(safe-area-inset-left));
+}
+
+.viewer__foot {
+  padding-bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+}
+
+.viewer__count,
+.viewer__caption {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.viewer__count {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer__hand {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.viewer__hand[hidden],
+.shot__open[hidden] {
+  display: none;
+}
+
+.viewer__hand:focus-visible {
+  outline-color: currentColor;
+}
+
+.viewer__stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pinch-zoom;
+}
+
+.viewer__stage > :is(img, video) {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.viewer__stage > img {
+  cursor: zoom-in;
+}
+
+.viewer__stage[data-zoomed] {
+  place-items: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.viewer__stage[data-zoomed] > img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
+/* 画像が1枚の作品の、画面いっぱいで見る手。絵いっぱいに重ねる（字を持たない） */
+.shot__open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* 指では横に送って前後の画像へ（縦の送りと2本指の拡大は、ページのまま） */
+.shots--showcase .gallery {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* --- 節の中身の2つの箱 --- */
 
 /*
@@ -2622,12 +2795,22 @@ body[data-site] > .frame {
   overflow: clip;
 }
 
-.peek__shot img {
+.peek__shot :is(img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* 動画は、動き始めるまで絵の上に見せない（読み込みのあいだの黒い枠を出さない） */
+.peek__shot video {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.peek__shot video[data-playing] {
+  opacity: 1;
 }
 
 /*
@@ -4269,7 +4452,7 @@ body[data-site] > .frame {
     text-decoration-color: currentColor;
   }
 
-  .featured:hover .featured__title {
+  .featured__item:hover .featured__title {
     background-size: 100% 1px;
   }
 
@@ -4285,6 +4468,11 @@ body[data-site] > .frame {
   .contact-list__row:has(.contact-list__link):hover .contact-list__link::after {
     color: var(--ink);
     translate: var(--sp-2) 0;
+  }
+
+  .viewer__hand:hover {
+    background: var(--bg);
+    color: var(--ink);
   }
 
   .gallery__item:hover .gallery__open {
@@ -5174,7 +5362,9 @@ body[data-opening] .top > .brand {
   }
 
   .gallery__open,
-  .gallery__controls {
+  .gallery__controls,
+  .shot__open,
+  .viewer {
     display: none;
   }
 

@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono'
 import type { Child } from 'hono/jsx'
 import { blockType, itemDocument, publishErrors } from '../../blocks'
 import {
+  FEATURED_MAX,
   findAdminItemView,
   listBlocks,
   listPublishedItems,
@@ -82,7 +83,7 @@ async function snapshot(c: Context<AppEnv>) {
     showMember: showMemberOf(blocks, members),
     band: bandOf(blocks, counts),
     profile: profileOf(blocks, members),
-    featured: items.find((item) => item.imageUrl),
+    featured: items.filter((item) => item.imageUrl).slice(0, FEATURED_MAX),
   }
   return { database, members, items, blocks, site, data }
 }
