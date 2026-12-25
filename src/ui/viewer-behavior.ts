@@ -9,7 +9,12 @@
   - 画像を押す（か ＋）と拡大し、押した所を真ん中に出す。拡大中はマウスを動かすと絵が付いてくる。
     指では枠の中を送る
   - 閉じるのは ×・Esc・絵の外。閉じたら、最後に見ていた画像をショーケースで選んでおく
-  - 動画は標準の操作のまま枠に入れる（自動では動かさない）
+  - 動画は標準の操作のまま枠に入れる（自動では動かさない）。横の払いは、下の操作の列（進める線）
+    から始めたときだけ動画に任せる
+  - 絵の大きさは、縦横比（--viewer-ratio）だけ渡して CSS が決める。絵の寸法に任せると、読み込む前に
+    開いた1枚が Safari で小さいまま残った
+  - 開いたら焦点は枠そのものへ（最初の手に置くと、Safari が指でも輪郭を描く）。
+    閉じて元の画像へ戻した焦点の輪郭も、キーボードで操作していたときだけ描く
 
   ユーザーの入力をコードへ埋め込まない。直したら SITE_CSP も直す（test/headers.test.ts）
 */
@@ -17,7 +22,9 @@ export const VIEWER_INIT = `(document) => {
   const swipe = (node, go) => {
     let x = 0, y = 0, one = false;
     node.addEventListener('touchstart', event => {
-      one = event.touches.length === 1 && event.target.tagName !== 'VIDEO';
+      const box = event.target.getBoundingClientRect();
+      one = event.touches.length === 1 &&
+        (event.target.tagName !== 'VIDEO' || event.touches[0].clientY < box.bottom - Math.min(56, box.height / 3));
       x = event.touches[0].clientX;
       y = event.touches[0].clientY;
     }, {passive: true});
@@ -44,6 +51,8 @@ export const VIEWER_INIT = `(document) => {
   if (!items.length) return;
   const thumbs = show ? [...show.querySelectorAll('.gallery__thumb')] : [];
   let current = 0;
+  let keyed = false;
+  document.addEventListener('pointerdown', () => { keyed = false; });
   const scale = (on, event) => {
     const image = stage.querySelector('img');
     zoom.hidden = !image;
@@ -64,6 +73,13 @@ export const VIEWER_INIT = `(document) => {
     const copy = media.cloneNode(true);
     copy.removeAttribute('loading');
     copy.removeAttribute('fetchpriority');
+    const fit = () => {
+      const wide = copy.naturalWidth || copy.videoWidth || media.getAttribute('width');
+      const tall = copy.naturalHeight || copy.videoHeight || media.getAttribute('height');
+      if (wide && tall) copy.style.setProperty('--viewer-ratio', wide / tall);
+    };
+    ['load', 'loadedmetadata'].forEach(type => copy.addEventListener(type, fit));
+    fit();
     stage.replaceChildren(copy);
     scale(false);
     count.textContent = [current + 1, items.length].map(value => String(value).padStart(2, '0')).join(' / ');
@@ -82,6 +98,7 @@ export const VIEWER_INIT = `(document) => {
       items.forEach(({media}) => { if (media.pause) media.pause(); });
       select(index);
       dialog.showModal();
+      dialog.focus();
     });
   });
   dialog.querySelectorAll('[data-viewer-step]').forEach(button => {
@@ -89,6 +106,7 @@ export const VIEWER_INIT = `(document) => {
     button.addEventListener('click', () => select(current + Number(button.dataset.viewerStep)));
   });
   document.addEventListener('keydown', event => {
+    keyed = true;
     if (!dialog.open || event.target.tagName === 'VIDEO' || event.metaKey || event.ctrlKey || event.altKey) return;
     const target = {ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: items.length - 1}[event.key];
     if (target === undefined || items.length < 2) return;
@@ -112,6 +130,6 @@ export const VIEWER_INIT = `(document) => {
   dialog.addEventListener('close', () => {
     stage.replaceChildren();
     if (thumbs[current] && thumbs[current].getAttribute('aria-pressed') !== 'true') thumbs[current].click();
-    (items[current].open || thumbs[current])?.focus({preventScroll: true});
+    (items[current].open || thumbs[current])?.focus({preventScroll: true, focusVisible: keyed});
   });
 }`

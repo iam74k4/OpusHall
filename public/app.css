@@ -2196,6 +2196,11 @@ body[data-site] > .frame {
   background: var(--ink);
 }
 
+/* 焦点は開いた枠そのものに置く（viewer-behavior.ts）。画面の縁に輪郭は描かない */
+.viewer:focus {
+  outline: none;
+}
+
 .viewer__bar,
 .viewer__foot {
   display: flex;
@@ -2253,17 +2258,18 @@ body[data-site] > .frame {
   display: grid;
   place-items: center;
   min-height: 0;
+  container-type: size;
   overflow: hidden;
   touch-action: pinch-zoom;
 }
 
+/* 枠いっぱい（切らない）。縦横比は補助が渡す */
 .viewer__stage > :is(img, video) {
-  max-width: 100%;
-  max-height: 100%;
-  min-height: 0;
-  width: auto;
+  --viewer-ratio: 1.6;
+  width: min(100cqw, 100cqh * var(--viewer-ratio));
+  max-width: none;
   height: auto;
-  object-fit: contain;
+  aspect-ratio: var(--viewer-ratio);
   animation: gallery-in var(--dur-page) var(--ease) both;
 }
 
@@ -2279,8 +2285,6 @@ body[data-site] > .frame {
 }
 
 .viewer__stage[data-zoomed] > img {
-  max-width: none;
-  max-height: none;
   cursor: zoom-out;
 }
 
