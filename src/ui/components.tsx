@@ -5,6 +5,7 @@ import appCss from '../../public/app.css'
 import previewCss from '../../public/preview.css'
 import type { Item } from '../db/schema'
 import {
+  type FeaturedItem,
   ITEM_KIND_KEYS,
   type ItemDocumentKey,
   type ItemFilter,
@@ -51,6 +52,8 @@ import {
   isContactEmail,
   isDiscordName,
   isDiscordUrl,
+  MAIL_DRAFT_MAX,
+  MAIL_TOPICS,
   SITE,
   type SiteSettings,
 } from '../site'
@@ -481,8 +484,7 @@ export const Screen = ({
   本文が続く読み物の頭で、本文の列と同じ左の軸に立てる。
 
   cover は入口（.hero--cover）。札・大見出し・リード文・押し手を左の軸に積む。
-  HTML に絵は置かない——字が最初の画面の主役（前は右半分に絵と図を置き、最初の画面の6割を
-  装飾が占めていた）。
+  字が最初の画面の主役で、絵は広い枠の右下の作品1件（Featured）だけ。
 */
 export const Hero = ({
   profile,
@@ -674,6 +676,25 @@ export const Cta = ({
     </span>
   </a>
 )
+
+/*
+  入口の右下の作品1件（src/db/queries.ts の findFeaturedItem）。画像・題・札を1つのリンクに
+  する。広い枠でだけ見える（app.css の .featured）——狭い画面では入口を1画面に収めるほうを取る。
+  画像の alt は空（すぐ下の題がリンクの名前になり、画像の説明は作品のページにある）
+*/
+export const Featured = ({ item }: { item: FeaturedItem }) => {
+  const href = itemHref(item)
+  const meta = [item.platformLabel ?? item.category, item.year].filter(Boolean).join(' · ')
+  return href && item.imageUrl ? (
+    <a class="featured" href={href}>
+      <span class="featured__shot">
+        <img src={item.imageUrl} alt="" loading="lazy" decoding="async" />
+      </span>
+      <span class="featured__title">{item.title}</span>
+      {meta ? <span class="featured__meta">{meta}</span> : null}
+    </a>
+  ) : null
+}
 
 /*
   見出しの下に絞り込みを持つ節（Projects）。中身を「見出しの箱」と「本文の箱」の
@@ -2371,7 +2392,7 @@ const DiscordRow = ({ name, url }: { name?: string | null; url?: string | null }
   （一覧の行の題と同じ、左から伸びる線）。リンクは矢印まで含めた行の幅を持つので、リンクに
   引くと線が矢印の下まで伸びる。
 */
-export const ContactList = (links: ContactLinks) => (
+export const ContactList = ({ copy, ...links }: ContactLinks & { copy?: boolean }) => (
   <dl class="contact-list">
     {isContactEmail(links.email) ? (
       <div class="contact-list__row">
@@ -2383,6 +2404,21 @@ export const ContactList = (links: ContactLinks) => (
           <a class="contact-list__link" href={`mailto:${links.email}`}>
             <span class="contact-list__to">{links.email}</span>
           </a>
+          {/* アドレスを写す手。Contact のページだけ（全体ページとサポートには置かない）。補助（site-behavior.ts の CONTACT_INIT）が動くときだけ現れる */}
+          {copy ? (
+            <button
+              class="contact-list__copy"
+              type="button"
+              data-copy={links.email}
+              lang="en"
+              hidden
+            >
+              <span data-copy-text="" aria-live="polite">
+                Copy
+              </span>
+              <span class="sr-only"> email address</span>
+            </button>
+          ) : null}
         </dd>
       </div>
     ) : null}
@@ -2419,6 +2455,11 @@ type AvailabilityValues = Pick<
   'availability' | 'availabilityReply' | 'availabilityHours' | 'availabilityFormat'
 >
 
+// 状態の点。受付状況の表と、上の帯の受付状況（Layout の status）が同じ形で出す
+export const StateDot = ({ state }: { state: AvailabilityState }) => (
+  <span class={`availability__dot availability__dot--${state}`} aria-hidden="true" />
+)
+
 const availabilityRows = (site: AvailabilityValues) => {
   const state: AvailabilityState | null = isAvailabilityState(site.availability)
     ? site.availability
@@ -2441,12 +2482,7 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
           <div class="availability__row" key={row.label}>
             <dt lang="en">{row.label}</dt>
             <dd>
-              {row.state ? (
-                <span
-                  class={`availability__dot availability__dot--${row.state}`}
-                  aria-hidden="true"
-                />
-              ) : null}
+              {row.state ? <StateDot state={row.state} /> : null}
               {row.value}
             </dd>
           </div>
@@ -2455,6 +2491,34 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
     </div>
   ) : null
 }
+
+/*
+  相談の下書き。種類を選んで一言書くと、件名と本文の入ったメールを開く。組むのは補助
+  （site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden のまま。連絡先の
+  表のメールがいつもの手）。送るのは読む人のメールのアプリで、このサイトは何も受け取らない
+*/
+const MailDraft = ({ email }: { email: string }) => (
+  <div class="draft" data-draft={email} hidden>
+    <SideHeading level={2} text="Draft a mail" />
+    <fieldset class="draft__topics">
+      <legend class="sr-only">ご相談の種類</legend>
+      {MAIL_TOPICS.map((topic, index) => (
+        <label class="draft__topic" key={topic.label}>
+          <input type="radio" name="topic" value={topic.subject} checked={index === 0} />
+          <span>{topic.label}</span>
+        </label>
+      ))}
+    </fieldset>
+    <textarea
+      class="draft__text"
+      rows={3}
+      maxlength={MAIL_DRAFT_MAX}
+      aria-label="やりたいこと"
+      placeholder="やりたいことを一言"
+    />
+    <Cta href={`mailto:${email}`}>Open mail</Cta>
+  </div>
+)
 
 // 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
 export const Steps = ({ pairs, level }: { pairs: Pair[]; level: 2 | 3 }) =>
@@ -2493,10 +2557,14 @@ export const Contact = ({
               <Phrases text={lead} />
             </p>
           ) : null}
-          <ContactList {...links} />
+          <ContactList {...links} copy={!whole} />
         </div>
         <Availability site={availability} level={whole ? 3 : 2} />
       </div>
+      {/* 受付を止めているあいだと、全体ページ（1枚の文書）には置かない */}
+      {!whole && availability.availability !== 'closed' && isContactEmail(links.email) ? (
+        <MailDraft email={links.email} />
+      ) : null}
       <Steps pairs={steps} level={whole ? 3 : 2} />
     </div>
   </Screen>

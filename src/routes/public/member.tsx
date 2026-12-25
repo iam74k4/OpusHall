@@ -24,7 +24,7 @@ import {
 } from './member-page'
 import { nameWithLatin, pageTitle, personJsonLd, siteJsonLd } from './meta'
 import { firstOnly, movedTo, screenPage } from './page'
-import { PROFILE_KEY, sitePageLinks, sitePages } from './site'
+import { PROFILE_KEY, sitePageLinks, sitePages, statusLink } from './site'
 
 const isSection = (key: string): key is MemberSection =>
   (MEMBER_SECTIONS as readonly string[]).includes(key)
@@ -175,6 +175,7 @@ export async function renderMemberScreen(c: Context<AppEnv>, slug: string, rest:
     // 足元はサイトのもの。個人ページだけのものに入れ替えると、別のサイトへ飛んだように見える
     footer: <SiteSocials site={site} />,
     owner: solo,
+    status: statusLink(links, null, site),
     adminPath: `/admin/members/${member.id}/edit`,
   })
 }

@@ -13,6 +13,7 @@ import * as schema from '../src/db/schema'
 import { ITEM_DOCUMENTS, ITEM_KINDS, ITEM_STATUSES } from '../src/domain'
 import { sniffImage } from '../src/lib/image'
 import { publicRoutes } from '../src/routes/public/routes'
+import { MAIL_TOPICS } from '../src/site'
 import { itemDocumentHref, itemHref, LinkList, LinkRow, splitPhrases } from '../src/ui/components'
 import { cardSvg, ICON, iconSvg, WORDMARK, wordmarkSvg } from '../src/ui/logo'
 import { SITE_BEHAVIOR } from '../src/ui/site-behavior'
@@ -1099,14 +1100,63 @@ describe('技術の小見出しと、英語の塊', () => {
   本文に GitHub のプロフィールを常設する。
 */
 describe('連絡先の行き先', () => {
+  /*
+    写す手と相談の下書きは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
+    見せないよう HTML では hidden で置き、実際の動きは npm run check:site が確かめる
+  */
+  it('写す手と相談の下書きは hidden で置く。受付を止めているあいだと全体ページには下書きを置かない', async () => {
+    await seedMember()
+    const open = mainOf(await okText('/contact'))
+    expect(open).toMatch(/<button class="contact-list__copy"[^>]* hidden="">/)
+    expect(open).toMatch(/<div class="draft"[^>]* hidden="">/)
+    expect(open.match(/<input type="radio" name="topic"/g)).toHaveLength(MAIL_TOPICS.length)
+    expect(open.match(/ checked=""/g)).toHaveLength(1)
+    expect(mainOf(await okText('/all'))).not.toMatch(/class="(?:draft|contact-list__copy)"/)
+
+    await saveSiteSettings(db(), { ...SITE, availability: 'closed' })
+    await touch()
+    const closed = mainOf(await okText('/contact'))
+    expect(closed).toContain('class="contact-list__copy"')
+    expect(closed).not.toContain('class="draft"')
+  })
+
+  it('上の帯の受付状況は、状態を選んだときだけ Contact への手として出す。Contact のページには出さない', async () => {
+    await seedMember({ slug: 'one' })
+    await seedItem({ slug: 'app' })
+    expect(await okText('/')).not.toContain('class="top__status"')
+    await saveSiteSettings(db(), { ...SITE, availability: 'open' })
+    await touch()
+    for (const path of ['/', '/projects', '/members/one', '/apps/item/app'])
+      expect(await okText(path), path).toMatch(
+        /<a class="top__status" href="\/contact"><span class="availability__dot[^>]*><\/span>受付中<\/a>/,
+      )
+    for (const path of ['/contact', '/all'])
+      expect(await okText(path), path).not.toContain('class="top__status"')
+    // Contact のページが無ければ、行き先が無いので出さない
+    await saveSiteSettings(db(), {
+      ...SITE,
+      availability: 'open',
+      email: '',
+      github: '',
+      discord: '',
+      discordUrl: '',
+    })
+    await touch()
+    expect(await okText('/')).not.toContain('class="top__status"')
+  })
+
   it('Contact のページに GitHub のプロフィールがある', async () => {
     await seedMember()
 
     for (const path of ['/contact']) {
       const main = mainOf(await okText(path))
       expect(main, path).toContain(`href="${SITE.github}"`)
-      // メールはアドレスの手の1つだけ。同じ行き先を2つ置かない
-      expect(main.match(/mailto:/g) ?? [], path).toHaveLength(1)
+      // メールの手は、表のアドレスと、補助が動くときだけ現れる相談の下書きの2つだけ
+      const [before = '', draft = ''] = main.split(
+        /<div class="draft" data-draft="[^"]+" hidden="">/,
+      )
+      expect(before.match(/mailto:/g) ?? [], path).toHaveLength(1)
+      expect(draft.match(/mailto:/g) ?? [], path).toHaveLength(1)
     }
   })
 
@@ -1122,7 +1172,7 @@ describe('連絡先の行き先', () => {
     const contact = mainOf(await okText('/contact'))
     // 札と行き先は dt / dd の組。メールはアドレス、外のサイトは名前（X は @ を付ける）。札の頭に印
     expect(contact).toContain(
-      `Email</dt><dd><a class="contact-list__link" href="mailto:${SITE.email}"><span class="contact-list__to">${SITE.email}</span></a></dd></div>`,
+      `Email</dt><dd><a class="contact-list__link" href="mailto:${SITE.email}"><span class="contact-list__to">${SITE.email}</span></a><button class="contact-list__copy" type="button" data-copy="${SITE.email}" lang="en" hidden="">`,
     )
     expect(contact).toContain(
       `GitHub</dt><dd><a class="contact-list__link" href="${SITE.github}" rel="me noreferrer" target="_blank"><span class="contact-list__to">example</span></a></dd>`,
@@ -1351,6 +1401,25 @@ describe('ページの URL', () => {
     const home = mainOf(await okText('/'))
     expect(home).toContain('<header class="hero hero--cover">')
     expect(home).not.toContain('href="/projects"')
+  })
+
+  it('入口の作品は、並びの先頭から見て画像を持つ公開中の1件。無ければ置かない', async () => {
+    await seedMember()
+    await seedItem({ slug: 'plain', title: '画像なし', year: '2026' })
+    await seedItem({ slug: 'draft', year: '2026', imageUrl: '/images/items/d.png', published: 0 })
+    expect(mainOf(await okText('/'))).not.toContain('class="featured"')
+    await seedItem({ slug: 'old', year: '2020', imageUrl: '/images/items/old.png' })
+    await seedItem({ slug: 'new', title: '新しい', year: '2025', imageUrl: '/images/items/n.png' })
+    await touch()
+    const home = mainOf(await okText('/'))
+    expect(home.match(/class="featured"/g)).toHaveLength(1)
+    expect(home).toContain('<a class="featured" href="/apps/item/new">')
+    expect(home).toContain(
+      '<img src="/images/items/n.png" alt="" loading="lazy" decoding="async"/>',
+    )
+    expect(home).toContain('<span class="featured__title">新しい</span>')
+    // 全体ページの頭には置かない（作品はすぐ下に全部並ぶ）
+    expect(mainOf(await okText('/all'))).not.toContain('class="featured"')
   })
 
   it('目次の名乗りは、行き先がページ内か別ページかで変わる', async () => {

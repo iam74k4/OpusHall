@@ -2,7 +2,7 @@ import { countPublishedByKind, type Db, listPublishedItems } from '../../db/quer
 import type * as schema from '../../db/schema'
 import { type ItemFilter, type KindCounts, type PublicMember, totalOf } from '../../domain'
 import type { Page } from '../../lib/sequence'
-import type { SiteSettings } from '../../site'
+import { isAvailabilityState, type SiteSettings } from '../../site'
 import { filterQuery } from '../../ui/components'
 import { renderBlock } from './blocks'
 import {
@@ -183,6 +183,17 @@ export const sitePageLinks = (pages: SitePage[], filter: ItemFilter, solo?: Publ
       title: page.title === null ? siteTitle(solo) : pageTitle(page.title),
     }
   })
+
+/*
+  上の帯の受付状況（Layout の status）。状態を選んであり、Contact のページが並びにあるときだけ。
+  Contact のページ自身には出さない（同じことが本文の Availability にある）
+*/
+export function statusLink(links: Page[], here: string | null, site: SiteSettings) {
+  const contact = links.find((link) => link.key === 'contact')
+  return contact && here !== 'contact' && isAvailabilityState(site.availability)
+    ? { href: contact.href, state: site.availability }
+    : undefined
+}
 
 // 1人のサイトのプロフィールの目次の単位（個人ページはこの行に印を付ける）
 export const PROFILE_KEY = 'profile'

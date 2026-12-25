@@ -1,7 +1,7 @@
 import type { Child } from 'hono/jsx'
 import type { PublicMember } from '../domain'
 import { yearInJapan } from '../lib/format'
-import { SITE } from '../site'
+import { AVAILABILITY, type AvailabilityState, SITE } from '../site'
 import {
   AdminLink,
   Brand,
@@ -10,10 +10,14 @@ import {
   HtmlDocument,
   langOf,
   Nameplate,
+  StateDot,
   Stylesheets,
 } from './components'
 import { Wordmark } from './icons'
 import { SITE_BEHAVIOR } from './site-behavior'
+
+// 上の帯の受付状況の行き先と状態（src/routes/public/site.ts の statusLink が決める）
+export type StatusLink = { href: string; state: AvailabilityState }
 
 export type NavItem = { href: string; label: string; active?: boolean }
 
@@ -227,6 +231,8 @@ export const Layout = (props: {
     （404 / 500）では渡さない——柱は目次と行き先だけになる
   */
   owner?: PublicMember
+  // 帯の受付状況。左の柱が目次を受けて帯が空く幅（900 以上）でだけ見える（app.css の .top__status）
+  status?: StatusLink
   /*
     読み込みの幕（下の Opening。app.css の「動き」の .opening）。外から入口（Hero のページ）へ
     来たときだけに立てる（呼ぶ側が src/lib/page-cache.ts の fromInside で決める）——どのページにも、
@@ -298,7 +304,7 @@ export const Layout = (props: {
         </a>
         {props.preview}
         {/*
-        上の帯。ロゴ（入口へ）と目次と、ログイン中だけ管理画面への入口。ページの上に
+        上の帯。ロゴ（入口へ）と目次、受付状況、ログイン中だけ管理画面への入口。ページの上に
         貼り付き（全体ページを除く）、ページを移っても同じ場所に居る。目次は、左の柱が
         見えている幅（900 以上）では柱が受け、ここでは畳む（Pillar）。600 未満は
         ボタンで開くパネルが受ける（SiteMenu）。
@@ -335,6 +341,12 @@ export const Layout = (props: {
               </a>
             ))}
           </nav>
+          {props.status ? (
+            <a class="top__status" href={props.status.href}>
+              <StateDot state={props.status.state} />
+              {AVAILABILITY[props.status.state].label}
+            </a>
+          ) : null}
           {props.admin ? <AdminLink href={props.admin} /> : null}
           {props.whole || !props.nav.length ? null : <SiteMenu nav={props.nav} />}
         </header>

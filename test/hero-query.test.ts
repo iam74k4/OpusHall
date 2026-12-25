@@ -35,7 +35,7 @@ async function uncachedHero(query = '') {
 }
 
 describe('入口の取得', () => {
-  it('絞り込みを付けて来ても、作品の行も本文も関連行も引かない（区分ごとの件数だけ）', async () => {
+  it('絞り込みを付けて来ても、本文も関連行も引かない（件数と、入口に置く1件の見せる列だけ）', async () => {
     const first = await seedMember({ slug: 'first' })
     const second = await seedMember({ slug: 'second' })
     await db()
@@ -60,8 +60,11 @@ describe('入口の取得', () => {
     const itemQueries = statements.filter((sql) => /\bfrom\s+"items"(?:\s|$)/i.test(sql))
     expect(itemQueries.length).toBeGreaterThan(0)
     for (const sql of itemQueries) {
-      expect(sql).toMatch(/\bcount\(/i)
-      expect(sql).not.toMatch(/"body"|"story_\w+"|"item_(tags|links|shots)"|json_array|\bmin\(/i)
+      expect(sql).not.toMatch(/"body"|"story_\w+"|"summary"|"item_(tags|links|shots)"|\bmin\(/i)
     }
+    // 件数でない1本は、入口に置く作品（findFeaturedItem）。1件で止める
+    const rows = itemQueries.filter((sql) => !/\bcount\(/i.test(sql))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatch(/\blimit\b/i)
   })
 })

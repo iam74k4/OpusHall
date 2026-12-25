@@ -1974,7 +1974,7 @@ describe('動き', () => {
         'animation-delay: calc(var(--reveal-from) + var(--stagger) * 4)',
       ],
       [
-        '.hero--cover > .hero__actions',
+        '.hero--cover > :is(.hero__actions, .featured)',
         'animation-delay: calc(var(--reveal-from) + var(--stagger) * 5)',
       ],
     ] as const) {
@@ -1988,6 +1988,20 @@ describe('動き', () => {
     ).toContain('width: var(--caret-w)')
   })
 
+  it('入口の作品は素では畳み、本文の枠が広いときだけ出す。大見出しは2列を使う', () => {
+    expect(bodyOf(sheet, '.featured {')).toContain('display: none')
+    const wide = blockAt(sheet, '@container page (min-width: 860px) {')
+    expect(bodyOf(wide, '.hero--cover > .featured {')).toContain('display: grid')
+    expect(bodyOf(wide, '.hero--cover:has(> .featured) > h1 {')).toContain('grid-column: 1 / -1')
+    expect(sheet).toMatch(/\.frame > main \{[^}]*container: page \/ inline-size/)
+  })
+
+  it('補助が出す手（写す・相談の下書き）と帯の受付状況は、出すときまで畳む', () => {
+    // 部品の display が hidden を打ち消すと、動かない手が見えてしまう
+    expect(bodyOf(sheet, '.contact-list__copy[hidden],')).toContain('display: none')
+    expect(bodyOf(sheet, '.top__status {')).toContain('display: none')
+  })
+
   it('締めの幕開け（Contact）は入口と同じ rise と間で、1文 → 表の行 → 相談の流れの順に1回だけ', () => {
     expect(bodyOf(sheet, '.contact__main > .contact__lead,')).toContain(
       'animation: rise var(--dur-reveal) var(--ease) both',
@@ -1996,7 +2010,7 @@ describe('動き', () => {
     expect(bodyOf(sheet, '.contact .availability > * {')).toContain(
       'animation-delay: calc(var(--stagger) * 5)',
     )
-    expect(bodyOf(sheet, '.contact .steps {')).toContain(
+    expect(bodyOf(sheet, '.contact :is(.draft, .steps) {')).toContain(
       'animation-delay: calc(var(--stagger) * 6)',
     )
     expect(bodyOf(sheet, '.contact .contact-list__row:nth-child(1) {')).toContain(

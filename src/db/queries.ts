@@ -1,7 +1,8 @@
-import { and, asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { blockType, DEFAULT_BLOCKS } from '../blocks'
 import {
+  type FeaturedItem,
   ITEM_KIND_KEYS,
   type ItemKind,
   type ItemView,
@@ -149,6 +150,23 @@ export function publishedItemsQuery(db: Db, scope: ItemScope = {}) {
 export async function listPublishedItems(db: Db, scope: ItemScope = {}): Promise<ItemView[]> {
   const rows = await publishedItemsQuery(db, scope)
   return rows.map(toItemView)
+}
+
+/*
+  入口に置く作品（blocks.tsx の hero）。公開の並びの先頭から見て、画像を持つ最初の1件。
+  無ければ置かない——画像の無い作品に代わりの絵を作らない。引くのは出す列だけ（本文と子の行は
+  入口に出ない）
+*/
+export async function findFeaturedItem(db: Db): Promise<FeaturedItem | null> {
+  const row = await db.query.items.findFirst({
+    columns: { type: true, slug: true, title: true, year: true, category: true, imageUrl: true },
+    where: and(itemsWhere({}), ne(schema.items.imageUrl, '')),
+    orderBy: itemOrder,
+    with: { platform: { columns: { label: true } } },
+  })
+  if (!row) return null
+  const { platform, ...item } = row
+  return { ...item, platformLabel: platform?.label ?? null }
 }
 
 /*

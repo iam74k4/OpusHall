@@ -105,6 +105,46 @@ export const FIND_INIT = `(document) => {
   view.addEventListener('pageshow', apply);
 }`
 
-export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${FIND_INIT})(document);})();`
+/*
+  Contact の補助。アドレスを写す手（data-copy）と、相談の下書き（data-draft）。どちらも HTML では
+  hidden で、ここが動くときだけ現れる。下書きは件名と本文を mailto: に組むだけで、どこへも送らない
+*/
+const CONTACT_INIT = `root => {
+  const view = root.defaultView;
+  const copy = root.querySelector('[data-copy]');
+  const clipboard = view.navigator.clipboard;
+  if (copy && clipboard) {
+    const text = copy.querySelector('[data-copy-text]');
+    let timer = 0;
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      try {
+        await clipboard.writeText(copy.dataset.copy);
+        text.textContent = 'Copied';
+      } catch {
+        text.textContent = 'Failed';
+      }
+      view.clearTimeout(timer);
+      timer = view.setTimeout(() => { text.textContent = 'Copy'; }, 2000);
+    });
+  }
+  const draft = root.querySelector('[data-draft]');
+  if (!draft) return;
+  const area = draft.querySelector('textarea');
+  const open = draft.querySelector('a');
+  const to = open.href;
+  const write = () => {
+    const subject = draft.querySelector('input:checked').value;
+    const body = area.value.trim().replace(/\\r?\\n/g, '\\r\\n');
+    open.href = to + '?subject=' + encodeURIComponent(subject) +
+      (body ? '&body=' + encodeURIComponent(body) : '');
+  };
+  draft.addEventListener('input', write);
+  view.addEventListener('pageshow', write);
+  write();
+  draft.hidden = false;
+}`
 
-export const SITE_CSP = 'sha256-tUBEYZ0w14IJePY+P4UQnoKYdKm73hh8UcjCYNjV1Nk='
+export const SITE_BEHAVIOR = `(()=>{(${GALLERY_INIT})(document);(${FIND_INIT})(document);(${CONTACT_INIT})(document);})();`
+
+export const SITE_CSP = 'sha256-2kJ12W8cTbelNvLV4Ah1EV5ANfVSjErlqDtP8oxK35U='

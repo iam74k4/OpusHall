@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
 import {
   countPublishedByKind,
+  findFeaturedItem,
   listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
@@ -37,7 +38,7 @@ import {
   siteTitle,
 } from './meta'
 import { adminHref, blockAdminPath, firstOnly, movedTo, screenPage } from './page'
-import { pageRows, sitePageLinks, sitePages } from './site'
+import { pageRows, sitePageLinks, sitePages, statusLink } from './site'
 
 /*
   公開ブロックを1つのドキュメントに縦に積んだ「全体ページ」（/all）の描画。
@@ -229,6 +230,8 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     projects: { ...counted.projects, ...listed },
     // さがす欄と横の見本は Projects のページだけ（blocks.tsx の projects の live）
     find: current.block.type === 'projects' ? readFind(c) : undefined,
+    // 入口の作品は、一覧（Projects）への1本を出すときだけ
+    featured: current.block.type === 'hero' && counted.band ? await findFeaturedItem(db) : null,
   }
 
   const rendered = renderBlock(current.block, data, false)
@@ -249,5 +252,6 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     // 幕は外から入口へ来たときだけ（サイトの中から戻るたびには待たせない。page-cache.ts の fromInside）
     opening: current.block.type === 'hero' && !fromInside((name) => c.req.header(name)),
     owner: solo,
+    status: statusLink(links, link.key, site),
   })
 }

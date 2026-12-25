@@ -9,6 +9,7 @@ import {
   Contact,
   Cta,
   Eyebrow,
+  Featured,
   FilterLinks,
   Finder,
   Hero,
@@ -155,9 +156,9 @@ export function renderBlock(
         }
       }
       /*
-        入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。絵も
-        件数の帯も置かない——最初の画面の主役は字で、件数（「07 Projects」「Since 2024」）は数の
-        少なさを目立たせるだけだった。
+        入口。札・大見出し・職種の一覧・リード文（書いたときだけ）・押し手を左の軸に積む。件数の
+        帯は置かない——件数（「07 Projects」「Since 2024」）は数の少なさを目立たせるだけだった。
+        右下の作品1件（Featured）は、広い枠でだけ余白に出る（CSS が決める。app.css の .featured）。
 
         大見出しは打ち替える言葉（サイト設定の heroRoles。何をする人か）。言葉が2つ以上なら、
         下に職種の一覧を並べ、いま打っている言葉に印を付ける（待たずに全部を読める）。その人の
@@ -213,6 +214,7 @@ export function renderBlock(
                 ) : null}
               </div>
             ) : null}
+            {data.featured ? <Featured item={data.featured} /> : null}
           </Hero>
         ),
       }

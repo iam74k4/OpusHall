@@ -1,6 +1,7 @@
 /*
   公開ページの補助（src/ui/site-behavior.ts）の実ブラウザ検査。使い捨ての D1 / KV で、
-  作品のページのショーケースと、Projects のページのさがす欄・横の見本を、操作・JS 無効・
+  作品のページのショーケース、Projects のページのさがす欄・横の見本、Contact の写す手・相談の
+  下書き、入口の作品と帯の受付状況の出し分けを、操作・JS 無効・
   印刷・CSP について確かめる（npm test は workerd の中で、DOM も版面も持たない）。
 */
 import assert from 'node:assert/strict'
@@ -231,13 +232,82 @@ try {
     await page.close()
     await plain.close()
   }
+  // Contact: アドレスを写す・相談の下書き。JS 無しではどちらも出さず、表のメールだけが残る
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
+      permissions: ['clipboard-read', 'clipboard-write'],
+    })
+    const page = await context.newPage()
+    const errors = watch(page)
+    await page.goto(`${server.base}/contact`)
+    const copy = page.locator('.contact-list__copy')
+    const address = await copy.getAttribute('data-copy')
+    await copy.click()
+    await page.locator('[data-copy-text]', { hasText: 'Copied' }).waitFor()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), address)
+    await page.locator('[data-copy-text]', { hasText: /^Copy$/ }).waitFor()
+    const draft = page.locator('.draft')
+    const open = draft.locator('.cta')
+    const mail = async () => new URL(await open.getAttribute('href'))
+    assert.equal((await mail()).pathname, address)
+    assert.equal((await mail()).searchParams.has('body'), false)
+    await draft.locator('input').nth(1).check()
+    await draft.locator('textarea').fill('受注の集計を\n自動で & 毎朝')
+    assert.equal(
+      (await mail()).searchParams.get('subject'),
+      await draft.locator('input').nth(1).inputValue(),
+    )
+    assert.equal((await mail()).searchParams.get('body'), '受注の集計を\r\n自動で & 毎朝')
+    // 種類は矢印キーでも選べる
+    await draft.locator('input').nth(1).press('ArrowRight')
+    assert.equal(
+      (await mail()).searchParams.get('subject'),
+      await draft.locator('input').nth(2).inputValue(),
+    )
+    await page.emulateMedia({ media: 'print' })
+    assert.equal(await draft.isVisible(), false)
+    assert.equal(await copy.isVisible(), false)
+    assert.deepEqual(errors, [])
+    await context.close()
+    const plain = await browser.newPage({
+      javaScriptEnabled: false,
+      viewport: { width, height: 900 },
+    })
+    await plain.goto(`${server.base}/contact`)
+    assert.equal(await plain.locator('.draft').isVisible(), false)
+    assert.equal(await plain.locator('.contact-list__copy').isVisible(), false)
+    assert.equal(await plain.locator('.contact-list__link[href^="mailto:"]').isVisible(), true)
+    await plain.close()
+  }
+  // 入口: 作品と帯の受付状況は広い画面だけ。どの幅でも1画面に収まる
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
+    await page.goto(server.base)
+    assert.equal(await page.locator('.featured').isVisible(), width === 1440, `${width}: 作品`)
+    assert.equal(await page.locator('.top__status').isVisible(), width === 1440, `${width}: 状況`)
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight)
+    assert.ok(tall <= height, `${width}: 入口が1画面に収まらない（${tall} > ${height}）`)
+    if (width === 1440) {
+      await page.locator('.featured').click()
+      assert.match(new URL(page.url()).pathname, /^\/(apps|works)\/item\//)
+      await page.locator('.top__status').click()
+      assert.equal(new URL(page.url()).pathname, '/contact')
+    }
+    await page.close()
+  }
   // 全体ページにはさがす欄も見本も置かない（中身を全部載せる場所）
   const whole = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await whole.goto(`${server.base}/all`)
-  assert.equal(await whole.locator('.finder, .peek').count(), 0)
+  assert.equal(await whole.locator('.finder, .peek, .draft, .contact-list__copy').count(), 0)
   await whole.close()
   console.log(
-    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード）、CSP を確認',
+    '✓ 公開ページの補助: ショーケース（3寸法・サムネイル・キーボード・前後・動画の停止・印刷・JS無し）、さがす欄（打った語とサーバーの ?q= が同じ行・件数・0件・URL と絞り込みの手に残る・JS無しの送信）、横の見本（出し分け・行に重ねる・画像の無い作品・キーボード）、Contact（写す・下書きの件名と本文・キーボード・印刷・JS無し）、入口（1画面・作品と受付状況の出し分け）、CSP を確認',
   )
 } finally {
   await browser?.close()

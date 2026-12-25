@@ -354,6 +354,8 @@
   --peek-w: clamp(260px, 32cqi, 340px);
   --peek-gap: 48px;
   --finder-w: 220px;
+  /* 入口の作品1件（.featured）の幅。大見出しの下の、文の列の右の余白に収まる */
+  --featured-w: clamp(260px, 30cqi, 340px);
   --entry-meta: 180px;
   --entry-go: var(--sp-6);
   --entry-title-lh: calc(var(--fs-display-xs) * 1.3);
@@ -392,6 +394,8 @@
     1280 以上の本文の列で2列に並び、900 前後と電話では縦に積む。1列は1行約24字以上
   */
   --about-col: 360px;
+  /* アドレスを写す手（.contact-list__copy）の幅。Copy が Copied に変わっても隣の矢印が動かない */
+  --copy-w: 56px;
   /* 受付状況の状態の点（.availability__dot）。字の x の高さほど */
   --state-dot: 0.6em;
 
@@ -723,6 +727,8 @@ body[data-site] > .frame {
 }
 
 .frame > main {
+  /* 入口の作品（.featured）を置けるかを、画面ではなく本文の幅で決める */
+  container: page / inline-size;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -904,6 +910,19 @@ body[data-site] > .frame {
   color: var(--accent);
   font-size: var(--fs-sm);
   transition: scale var(--dur-spring) var(--ease-spring);
+}
+
+/*
+  受付状況（Layout.tsx の status）。目次を左の柱が受けて帯が空く幅でだけ、帯の右に出す
+  （「ページの外枠」の body[data-pillar] の括り）。狭い帯では目次とメニューに場所を譲る
+*/
+.top__status {
+  display: none;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-mid);
+  font-size: var(--fs-sm);
+  text-underline-offset: var(--sp-1);
 }
 
 /*
@@ -1180,7 +1199,7 @@ body[data-site] > .frame {
 /*
   入口（.hero--cover。components.tsx の Hero の cover）。札・大見出し・リード文・押し手を
   左の軸に縦に積み、本文の面の縦の真ん中に置く（Cavani の入口。上下の auto の余白）。
-  HTML に絵も件数の帯も置かない（components.tsx の Hero の注記）。
+  件数の帯は置かない（components.tsx の Hero の注記）。広い枠では右下に作品1件（下の .featured）。
   Hero は見出しの錨（「ページの外枠」）を持たない。
 */
 .hero--cover {
@@ -1369,6 +1388,73 @@ body[data-site] > .frame {
 
 .cta__arrow {
   transition: translate var(--dur-spring) var(--ease-spring);
+}
+
+/*
+  入口の作品1件（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
+  置く。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
+  （--thumb-ratio）。狭い枠では出さない——入口は1画面に収める
+*/
+.featured {
+  display: none;
+}
+
+.featured__shot {
+  display: block;
+  aspect-ratio: var(--thumb-ratio);
+  margin-bottom: var(--sp-3);
+  background: var(--surface);
+  overflow: clip;
+}
+
+.featured__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.featured__title {
+  justify-self: start;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  transition: background-size var(--dur) var(--ease);
+}
+
+.featured__meta {
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+}
+
+@container page (min-width: 860px) {
+  .hero--cover:has(> .featured) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--featured-w);
+    /* 作品が左の列より高いぶんは最後の段が受ける（職種・リード文・押し手の間を空けない） */
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--sp-7);
+  }
+
+  .hero--cover:has(> .featured) > * {
+    grid-column: 1;
+  }
+
+  .hero--cover:has(> .featured) > h1 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .hero--cover:has(> .featured) > .hero__actions {
+    align-self: start;
+  }
+
+  .hero--cover > .featured {
+    display: grid;
+    grid-area: 2 / 2 / span 3;
+    align-self: start;
+    gap: var(--sp-1);
+  }
 }
 
 /* --- 句読点と折り返し --- */
@@ -3570,6 +3656,120 @@ body[data-site] > .frame {
   outline-offset: calc(var(--focus-ring) * -1);
 }
 
+/* メールの行は、行き先の右にアドレスを写す手を並べる。手は行の覆い（::before）より上 */
+.contact-list dd:has(> .contact-list__copy) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+}
+
+.contact-list dd:has(> .contact-list__copy) > .contact-list__link {
+  flex: 1;
+  min-width: 0;
+}
+
+.contact-list__copy {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-width: var(--copy-w);
+  min-height: var(--tap);
+  margin-block: calc(var(--sp-3) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-mid);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: end;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
+}
+
+/*
+  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。
+  欄は枠線の四角（公開ページでここだけが書く場所なので、下線1本より書く広さを見せる）。
+  出し入れは hidden（補助が動くときだけ現れる）
+*/
+.contact-list__copy[hidden],
+.draft[hidden] {
+  display: none;
+}
+
+.draft {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-4);
+  max-width: var(--measure);
+}
+
+.draft > .side-head {
+  margin-bottom: 0;
+}
+
+.draft__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.draft__topic {
+  position: relative;
+}
+
+/* 選ぶ印は札が受ける。欄は札いっぱいに重ねて透かす（押す面とフォーカスはこの欄のもの） */
+.draft__topic input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.draft__topic span {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  font-size: var(--fs-sm);
+}
+
+.draft__topic input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.draft__topic input:focus-visible + span {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: var(--focus-ring);
+}
+
+.draft__text {
+  width: 100%;
+  padding: var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.draft__text::placeholder {
+  color: var(--ink-weak);
+}
+
 .empty {
   color: var(--ink-weak);
   font-size: var(--fs-sm);
@@ -3865,6 +4065,15 @@ body[data-site] > .frame {
     text-decoration-color: currentColor;
   }
 
+  .featured:hover .featured__title {
+    background-size: 100% 1px;
+  }
+
+  .top__status:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
   .contact-list__row:has(.contact-list__link):hover .contact-list__to {
     background-size: 100% 1px;
   }
@@ -4004,7 +4213,8 @@ body[data-site] > .frame {
 .hero--cover > h1,
 .hero--cover > .roles,
 .hero--cover > .hero__lead,
-.hero--cover > .hero__actions {
+.hero--cover > .hero__actions,
+.hero--cover > .featured {
   animation: rise var(--dur-reveal) var(--ease) both;
 }
 
@@ -4193,7 +4403,7 @@ body[data-site] > .frame {
   }
 }
 
-.hero--cover > .hero__actions {
+.hero--cover > :is(.hero__actions, .featured) {
   animation-delay: calc(var(--reveal-from) + var(--stagger) * 5);
 }
 
@@ -4204,7 +4414,7 @@ body[data-site] > .frame {
 */
 .contact__main > .contact__lead,
 .contact .contact-list__row,
-.contact :is(.availability > *, .steps) {
+.contact :is(.availability > *, .draft, .steps) {
   animation: rise var(--dur-reveal) var(--ease) both;
 }
 
@@ -4216,7 +4426,7 @@ body[data-site] > .frame {
   animation-delay: calc(var(--stagger) * 5);
 }
 
-.contact .steps {
+.contact :is(.draft, .steps) {
   animation-delay: calc(var(--stagger) * 6);
 }
 
@@ -4612,6 +4822,10 @@ body[data-opening] .top > .brand {
       display: none;
     }
 
+    body[data-pillar] .top__status {
+      display: inline-flex;
+    }
+
     body[data-pillar='owner'] .hero--cover > .eyebrow {
       display: none;
     }
@@ -4724,6 +4938,9 @@ body[data-opening] .top > .brand {
   .back,
   .skip,
   .band,
+  .top__status,
+  .contact-list__copy,
+  .draft,
   .cta {
     display: none;
   }

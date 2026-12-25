@@ -45,7 +45,7 @@ import type { OgImage } from '../../ui/Layout'
 import { NO_FILTER, showMemberOf, soloMember } from './data'
 import { absoluteUrl, describe, joinParts, pageTitle } from './meta'
 import { movedTo, screenPage } from './page'
-import { sitePageLinks, sitePages } from './site'
+import { sitePageLinks, sitePages, statusLink } from './site'
 
 /*
   作品のページの共有カードの画像（src/ui/Layout.tsx の OgImage）。その作品の顔の1枚
@@ -319,6 +319,7 @@ export async function renderItem(
       description: page.description,
       footer: <SiteSocials site={site} contact={page.contact} />,
       owner: solo,
+      status: statusLink(links, null, site),
       adminPath: `/admin/items/${item.id}/edit`,
       image: itemOgImage(item),
     })
@@ -372,6 +373,7 @@ export async function renderItem(
     },
     footer: <SiteSocials site={site} />,
     owner: solo,
+    status: statusLink(links, null, site),
     adminPath: `/admin/items/${item.id}/edit`,
     // 貼られたときの札は、この作品の画像（あれば）
     image: itemOgImage(item),

@@ -60,6 +60,19 @@ export type AvailabilityState = keyof typeof AVAILABILITY
 export const isAvailabilityState = (value: string): value is AvailabilityState =>
   Object.hasOwn(AVAILABILITY, value)
 
+/*
+  Contact の相談の下書き（components.tsx の MailDraft）で選ぶ、相談の種類とメールの件名。
+  先頭が初めから選ばれている
+*/
+export const MAIL_TOPICS = [
+  { label: '業務の自動化', subject: '業務の自動化のご相談' },
+  { label: 'アプリの開発', subject: 'アプリの開発のご相談' },
+  { label: 'Web サイト', subject: 'Web サイトのご相談' },
+  { label: 'そのほか', subject: 'ご相談' },
+] as const
+// 下書きの本文の長さ。長い mailto: は、受け取るメールのアプリが途中で切ることがある
+export const MAIL_DRAFT_MAX = 400
+
 // 受付状況の欄
 export const AVAILABILITY_KEYS = [
   'availability',
