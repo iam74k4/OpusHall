@@ -1792,6 +1792,32 @@ html:has(.admin-shell) {
   width: 100%;
   border: 0;
 }
+/*
+  見る幅の切り替え（AdminLayout の「PC / スマホ」）。広い画面でだけ出す（下の 900 の括り）——狭い
+  画面ではダイアログがもう電話の幅で、切り替えても何も変わらない。選んだほうは墨の四角
+*/
+.editor-preview__views {
+  display: none;
+  gap: var(--sp-1);
+  margin-inline-start: auto;
+}
+.editor-preview__views [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/*
+  「スマホ」は枠を電話の幅にして真ん中に置く。左右は罫線で、枠の外と分ける。
+  罫線は幅の外に足す（content-box）——内側に取ると中の画面が 388px になり、電話の姿と
+  2px ずれたものを見せる
+*/
+.editor-preview[data-view='phone'] iframe {
+  box-sizing: content-box;
+  align-self: center;
+  width: var(--admin-phone-width);
+  max-width: 100%;
+  border-inline: 1px solid var(--line);
+}
 @media (min-width: 600px) {
   .input {
     font-size: var(--fs-base);
@@ -1837,6 +1863,10 @@ html:has(.admin-shell) {
 /* ============================================================ 900px 以上 */
 
 @media (min-width: 900px) {
+  .editor-preview__views {
+    display: flex;
+  }
+
   .admin-shell {
     display: grid;
     grid-template-columns: 180px minmax(0, 1fr);
@@ -1945,8 +1975,13 @@ html:has(.admin-shell) {
     display: none;
   }
 
-  /* いまの画面の塗り（背景）は消えるので、公開ページの目次と同じく下線で示す */
-  .admin-nav__links a[aria-current='page'] {
+  /*
+    いまの画面の塗り（背景）は消えるので、公開ページの目次と同じく下線で示す。選んだ部品
+    （.parts__tab）と、プレビューの選んだ見る幅も同じ塗りなので、同じ下線
+  */
+  .admin-nav__links a[aria-current='page'],
+  .parts__tab[aria-selected='true'],
+  .editor-preview__views [aria-pressed='true'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);
   }

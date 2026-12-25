@@ -408,6 +408,20 @@ describe('編集画面の部品と保存の帯', () => {
   })
 })
 
+describe('プレビューのダイアログ', () => {
+  it('見る幅を選ぶ2つの押し手を持つ。初めは PC', async () => {
+    const signed = await signIn()
+    const html = await (await signed('/admin/site')).text()
+    const dialog =
+      html.slice(html.indexOf('<dialog id="editor-preview"')).split('</dialog>')[0] ?? ''
+    expect(dialog).toContain('<div class="editor-preview__views" role="group" aria-label="見る幅">')
+    expect(dialog).toMatch(/data-view="wide" aria-pressed="true">\s*PC\s*</)
+    expect(dialog).toMatch(/data-view="phone" aria-pressed="false">\s*スマホ\s*</)
+    // どちらも type=button（ダイアログの外のフォームを送らない）
+    expect(dialog.match(/<button\b/g)).toHaveLength(dialog.match(/type="button"/g)?.length ?? 0)
+  })
+})
+
 describe('見出しの欄は、どこに出るかで名前を変える', () => {
   /*
     1人のサイトでは、見出しは入口にも個人ページにも出ず、全体ページ（/all）の Profile にだけ出る

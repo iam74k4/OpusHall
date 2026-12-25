@@ -145,6 +145,18 @@ export const AdminLayout = (props: {
             <h2 id="editor-preview-title">完成形を確認</h2>
             <p role="status">入力中の内容・まだ保存されていません</p>
           </div>
+          {/*
+            見る幅の切り替え。枠（iframe）の幅を替えるだけで、公開ページは枠の幅で組み直る
+            （admin-behavior.ts）。広い画面でだけ出す——狭い画面ではダイアログがもう電話の幅
+          */}
+          <div class="editor-preview__views" role="group" aria-label="見る幅">
+            <button type="button" class="btn btn--ghost" data-view="wide" aria-pressed="true">
+              PC
+            </button>
+            <button type="button" class="btn btn--ghost" data-view="phone" aria-pressed="false">
+              スマホ
+            </button>
+          </div>
           <button type="button" class="btn btn--ghost" data-close-preview>
             プレビューを閉じる
           </button>

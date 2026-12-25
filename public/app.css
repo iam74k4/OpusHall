@@ -111,6 +111,8 @@
   --admin-live-height: calc(100svh - 2 * var(--gutter));
   --admin-preview-width: 1280px;
   --admin-preview-height: 88svh;
+  /* プレビューのダイアログで「スマホ」を選んだときの枠の幅（check:fit の設計サイズの電話と同じ） */
+  --admin-phone-width: 390px;
   --admin-crop-width: 360px;
   --admin-art-size: 96px;
   --admin-thumb-width: 112px;

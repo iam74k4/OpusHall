@@ -182,6 +182,29 @@ describe('スタイルシートの分け方', () => {
     )
   })
 
+  it('プレビューの見る幅の切り替えは広い画面でだけ出し、「スマホ」は枠を電話の幅にする', () => {
+    /*
+      狭い画面ではダイアログがもう電話の幅で、切り替えても何も変わらない——素では出さず、
+      900 の括りで出す。枠の幅は :root の段（check:fit の設計サイズの電話と同じ 390）。付ける
+      属性の名前（data-view）は AdminLayout・admin-behavior.ts・admin.css の3か所にある
+    */
+    expect(blockAt(adminSheet, '.editor-preview__views {')).toContain('display: none')
+    expect(blockAt(adminSheet, '@media (min-width: 900px)')).toMatch(
+      /\.editor-preview__views \{\s*display: flex;/,
+    )
+    const phone = bodyOf(adminSheet, ".editor-preview[data-view='phone'] iframe {")
+    expect(phone).toContain('width: var(--admin-phone-width)')
+    // 罫線は幅の外（内側に取ると、中の画面が電話の幅より 2px 狭い）
+    expect(phone).toContain('box-sizing: content-box')
+    expect(phone).toContain('max-width: 100%')
+    expect(sheet).toMatch(/--admin-phone-width: 390px;/)
+    expect(ADMIN_BEHAVIOR).toContain("panel.querySelectorAll('button[data-view]')")
+    // 選んだほうは塗りで言うので、強制色では下線に言い直す（選んだ部品も同じ）
+    const forced = blockAt(adminSheet, '@media (forced-colors: active)')
+    expect(forced).toContain(".editor-preview__views [aria-pressed='true']")
+    expect(forced).toContain(".parts__tab[aria-selected='true']")
+  })
+
   it('保存の帯は1段——公開の切り替え・保存・保存前にプレビューだけを横に並べる', () => {
     /*
       キャンセルと削除も帯に居たころは、電話の幅で2段（136px）になり、貼り付いた帯が画面の

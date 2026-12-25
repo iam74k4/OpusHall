@@ -148,6 +148,31 @@ try {
       .first()
       .waitFor()
     assert.equal(context.pages().length, 1)
+    /*
+      見る幅の切り替え（PC / スマホ）。広い画面でだけ出て、「スマホ」は枠を電話の幅にする——
+      中の公開ページは枠の幅で組み直る（描き直さない）。狭い画面では出さない（もう電話の幅）
+    */
+    const views = page.locator('.editor-preview__views')
+    if (width >= 900) {
+      const inner = () =>
+        page.locator('#editor-preview iframe').evaluate((frame) => frame.contentWindow.innerWidth)
+      const wide = await inner()
+      assert.ok(wide >= 900, `${width}: プレビューの枠が広い姿でない ${wide}`)
+      await page.locator('button[data-view=phone]').click()
+      assert.equal(await inner(), 390, `${width}: 「スマホ」で枠が電話の幅にならない`)
+      assert.equal(
+        await page.locator('button[data-view=phone]').getAttribute('aria-pressed'),
+        'true',
+      )
+      assert.equal(
+        await page.locator('button[data-view=wide]').getAttribute('aria-pressed'),
+        'false',
+      )
+      await page.locator('button[data-view=wide]').click()
+      assert.equal(await inner(), wide)
+    } else {
+      assert.ok(!(await views.isVisible()), `${width}: 狭い画面に見る幅の切り替えが出ている`)
+    }
     await page.keyboard.press('Escape')
     await page.locator('#editor-preview[open]').waitFor({ state: 'hidden' })
     assert.equal(await page.locator('[name=name]').inputValue(), 'プレビューだけの名前')
