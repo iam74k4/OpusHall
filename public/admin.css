@@ -1217,6 +1217,7 @@ a.row__sub::after {
 .toggle__text {
   display: grid;
   font-size: var(--fs-sm);
+  line-height: 1.7;
   white-space: nowrap;
 }
 
@@ -1237,7 +1238,7 @@ a.row__sub::after {
 
 /*
   保存の帯（.form-foot は公開の切り替えと押す手。サイト設定は切り替えを持たず .form-actions だけ）。
-  画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に「保存」と「保存前にプレビュー」。
+  画面の底に貼り付き、どの幅でも1段——左に公開の切り替え、右に「保存前にプレビュー」と「保存」。
   帯に置くのはこれだけ（キャンセルと削除を並べていたころは、電話の幅で2段になり、入力欄を隠した）。
   それでも収まらない幅では、押す手が次の段へ折り返す
 */
@@ -1272,6 +1273,7 @@ a.row__sub::after {
 
 .form-actions .btn--primary {
   flex: 1;
+  order: 1;
 }
 
 /*
@@ -1567,7 +1569,6 @@ a.row__sub::after {
   .icon-btn {
     width: auto;
     padding-inline: var(--sp-3);
-    gap: var(--sp-2);
   }
 }
 
@@ -1703,9 +1704,6 @@ html:has(.admin-shell) {
 .row__actions {
   flex-wrap: wrap;
 }
-.icon-btn {
-  gap: var(--sp-2);
-}
 .block-illustration {
   display: flex;
   align-items: center;
@@ -1729,6 +1727,8 @@ html:has(.admin-shell) {
   height: var(--sp-3);
   width: var(--admin-thumb-height);
   background: var(--line);
+}
+.block-illustration span > i {
   margin-block: var(--sp-3);
 }
 .block-illustration b {
@@ -1743,7 +1743,7 @@ html:has(.admin-shell) {
 .block-illustration[data-block-kind='timeline'],
 .block-illustration[data-block-kind='now'] {
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-5);
 }
 .catalog__item .block-illustration {
   width: 100%;
