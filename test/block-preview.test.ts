@@ -67,7 +67,7 @@ describe('文章ページの保存前プレビュー', () => {
     expect(await db().query.blocks.findMany()).toEqual([])
   })
 
-  it('公開条件を満たさない下書きも注意を添えて確認できる', async () => {
+  it('公開条件を満たさない非公開も注意を添えて確認できる', async () => {
     const signed = await signIn()
     const response = await signed('/admin/preview/blocks', {
       method: 'POST',

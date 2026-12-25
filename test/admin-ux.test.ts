@@ -67,11 +67,11 @@ describe('管理フォームの入力とプレビュー導線', () => {
   })
 
   /*
-    見る手は1つにする。一覧の行は、公開中なら公開ページ、下書きなら保存済みのプレビュー（2つ並べると、
+    見る手は1つにする。一覧の行は、公開中なら公開ページ、非公開なら保存済みのプレビュー（2つ並べると、
     公開中の行では同じものが2回開いた）。編集画面は公開ページだけ——保存済みの内容は、開いた直後の
     横の完成形と「保存前にプレビュー」が同じものを描く
   */
-  it('一覧の「見る」は、公開中は公開ページ・下書きは保存済みのプレビュー。編集画面は保存前プレビュー', async () => {
+  it('一覧の「見る」は、公開中は公開ページ・非公開は保存済みのプレビュー。編集画面は保存前プレビュー', async () => {
     const member = await seedMember({ published: 0, slug: 'draft-member' })
     const item = await seedItem({ published: 0, slug: 'draft-app' })
     const publicMember = await seedMember({ name: '公開メンバー', slug: 'public-member' })
@@ -84,7 +84,7 @@ describe('管理フォームの入力とプレビュー導線', () => {
       const list = await signed(`/admin/${kind}`)
       expect(list.status).toBe(200)
       const html = await list.text()
-      // 下書きの行: 同じダイアログで開く保存済みのプレビュー（JavaScript が無ければ別タブ）
+      // 非公開の行: 同じダイアログで開く保存済みのプレビュー（JavaScript が無ければ別タブ）
       expect(html).toContain(
         `href="/admin/preview/${kind}/${draft.id}" data-saved-preview="" target="_blank" rel="noreferrer"`,
       )

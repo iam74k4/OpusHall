@@ -224,12 +224,12 @@ describe('構成', () => {
 describe('管理画面からサイトへ', () => {
   it('公開中のメンバーは、一覧からそのページを開ける', async () => {
     await seedMember()
-    await seedMember({ slug: 'draft', name: '下書きの人', published: 0 })
+    await seedMember({ slug: 'draft', name: '非公開の人', published: 0 })
     const signed = await signIn()
 
     const html = await (await signed('/admin/members')).text()
     expect(html).toContain('href="/members/okazaki"')
-    // 下書きの人のページは 404 なので、リンクを出さない
+    // 非公開の人のページは 404 なので、リンクを出さない
     expect(html).not.toContain('href="/members/draft"')
   })
 
@@ -243,8 +243,8 @@ describe('管理画面からサイトへ', () => {
   })
 })
 
-describe('下書きの扱い', () => {
-  it('下書きで保存したら、サイトにまだ出ていないと知らせる', async () => {
+describe('非公開の扱い', () => {
+  it('非公開で保存したら、サイトにまだ出ていないと知らせる', async () => {
     const signed = await signIn()
     const response = await signed('/admin/items', {
       method: 'POST',
@@ -254,11 +254,11 @@ describe('下書きの扱い', () => {
     const [item] = await db().select().from(schema.items)
     expect(response.headers.get('location')).toBe(`/admin/items/${item?.id}/edit?saved=draft`)
     expect(await (await signed(response.headers.get('location') ?? '')).text()).toContain(
-      'サイトにはまだ出ていません',
+      'サイトには出ていません',
     )
   })
 
-  it('書くブロックは、メンバー・項目と同じく下書きから始まる', async () => {
+  it('書くブロックは、メンバー・項目と同じく非公開から始まる', async () => {
     const signed = await signIn()
     const html = await (await signed('/admin/blocks/new?type=note')).text()
     expect(html).toContain('name="published" value="1"')

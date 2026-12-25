@@ -5,7 +5,7 @@
 -- 中身は検査のための見本（作り話）で、本人のサイトの写しではない。本番の正は D1 で、写しを
 -- ここに持つと本番と黙ってずれていき（作品の顔ぶれが入れ替わっても、ここは古いまま）、
 -- 経歴・連絡先・規約の全文まで二重に持つことになった。形だけを本番にそろえる——1人のサイト、
--- 公開中の個人開発5件と業務2件、下書き3件。アイコン・画像5枚・押し手・文書2本を持つ作品が1件。
+-- 公開中の個人開発5件と業務2件、非公開3件。アイコン・画像5枚・押し手・文書2本を持つ作品が1件。
 -- 画像（scripts/fixtures/media/）も検査のために描いた絵で、実在の製品や人の絵ではない。
 --
 -- プラットフォームの選択肢（platforms）は参照データなので、ここではなく移行
@@ -96,7 +96,7 @@ INSERT INTO items (id, type, member_id, platform_key, title, slug, year, summary
 -- 5 の前の slug（/apps/item/portfolio）は転送表に残す（管理画面で slug を変えたときと同じ形。
 -- 下の item_slug_redirects）。行き先（item_links）を持たない作品も1件ある形にしておく
 
--- 説明文がまだ書けていないもの。下書きのまま置いておく
+-- 説明文がまだ書けていないもの。非公開のまま置いておく
 INSERT INTO items (id, type, member_id, platform_key, title, slug, year, summary, published, sort_order) VALUES
   (6, 'app', 1, 'web', 'Booking Sample', 'booking-sample', '2026', '', 0, 60),
   (7, 'app', 1, 'cli', 'Log Replay', 'log-replay', '2026', '', 0, 70),

@@ -91,7 +91,7 @@ export function parseId(value: string | undefined): number | null {
   return Number.isSafeInteger(id) ? id : null
 }
 
-// 保存の知らせ。下書きで保存したときは、サイトにまだ出ていないことまで言う
+// 保存の知らせ。非公開で保存したときは、サイトにまだ出ていないことまで言う
 export const savedParam = (published: number) => (published ? '1' : 'draft')
 
 export function flashFor(c: Context<AppEnv>, deleted = '削除しました'): string | null {
@@ -109,7 +109,7 @@ export function flashFor(c: Context<AppEnv>, deleted = '削除しました'): st
   const again = c.req.query('again')
     ? '。同じフォームからの2度目の送信なので、1度目に作ったものに書きました'
     : ''
-  if (saved === 'draft') return `下書きで保存しました。サイトにはまだ出ていません${moved}${again}`
+  if (saved === 'draft') return `非公開で保存しました。サイトには出ていません${moved}${again}`
   if (saved) return `保存しました${moved}${again}`
   return c.req.query('deleted') ? deleted : null
 }
@@ -121,12 +121,12 @@ export function flashFor(c: Context<AppEnv>, deleted = '削除しました'): st
   2度目の送信は、新しい行を作らず、**1度目がその札で作った行への保存**として扱う
   （作品の saveItem・メンバーの saveMember・ブロックの saveBlock。編集フォームの
   送信と同じ道）。同じ中身なら同じ値を書き直すだけで、2度押しは1行のまま。
-  中身が違えば——下書きで保存したあと、ブラウザの「戻る」で開き直して誤字を直した・
+  中身が違えば——非公開で保存したあと、ブラウザの「戻る」で開き直して誤字を直した・
   「公開する」に印を付けた——それを編集として反映し、公開の関門も通す。知らせは
   実際に起きたことを言う（公開になったか、関門の理由か。flashFor の again）。
 
   以前は題・名前が同じなら中身を比べずに「保存しました」と言って何も書かず、
-  「戻る」→「公開する」に印 → 送信で、公開したと知らせたのに下書きのまま残った。
+  「戻る」→「公開する」に印 → 送信で、公開したと知らせたのに非公開のまま残った。
   その前は中身が違えば新しい札で別の行として書いていた（英字の題の作品の2度目が
   「この slug は既に使われています」の 400 になり、保存できたのに失敗に見えた）。
   検査に当たって描き直すときも同じ札を持ち回す。
@@ -160,7 +160,7 @@ export function uniqueViolation(error: unknown, column: string): boolean {
 }
 
 /*
-  一覧の「公開する」を関門（src/blocks.ts の publishErrors）が止めたときの知らせ。止めたら、その行の
+  一覧のスイッチを関門（src/blocks.ts の publishErrors）が止めたときの知らせ。止めたら、その行の
   編集画面へ送り（?publish=blocked）、理由を欄に出して「公開する」に印を付けて描く——直して
   保存すれば、押したかった「公開」がそのまま通る。作品・メンバー・ページ構成で同じ
 */

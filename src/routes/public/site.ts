@@ -67,7 +67,7 @@ function pageList(blocks: schema.Block[], data: TopData): SitePage[] {
     }
     /*
       描いて、そのブロックが出るかと名前を聞く。中身が無ければ null が返り、
-      ページは生まれない——未配置・下書き・0件のブロックに URL が無いのは、
+      ページは生まれない——未配置・非公開・0件のブロックに URL が無いのは、
       renderBlock の「節ごと出さない」がそのまま伸びた結果。描いた節は捨てる
     */
     const rendered = renderBlock(block, data, false)

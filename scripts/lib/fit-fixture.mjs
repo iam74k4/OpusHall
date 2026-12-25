@@ -514,7 +514,7 @@ export function fixture({ solo = false } = {}) {
     solo は同じ中身の1人のサイト。公開中のメンバーが1人なら、Team の位置に
     その人のプロフィールが入り、足元が名前と職種で名乗る（src/routes/public/data.ts の
     soloMember）——複数人のサイトには無い姿で、本人のサイトはこちら。
-    ほかの5人は下書きに置く（作品の担当はそのまま残る）
+    ほかの5人は非公開に置く（作品の担当はそのまま残る）
   */
   const members = memberRows().map((member) =>
     solo && member.id !== 1 ? { ...member, published: 0 } : member,

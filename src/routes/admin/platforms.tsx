@@ -62,7 +62,7 @@ const listPlatforms = (database: ReturnType<typeof db>) =>
     orderBy: [asc(schema.platforms.sortOrder), asc(schema.platforms.key)],
   })
 
-// その選択肢を使っている作品の数（下書きも数える。消すと札が外れる相手）
+// その選択肢を使っている作品の数（非公開も数える。消すと札が外れる相手）
 async function usage(database: ReturnType<typeof db>): Promise<Map<string, number>> {
   const rows = await database
     .select({ key: schema.items.platformKey, total: count() })

@@ -37,11 +37,11 @@ import {
   FormActions,
   FormKey,
   FormVersion,
+  PublishSwitch,
   PublishToggle,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
 import { BlockIllustration } from '../../ui/AdminVisuals'
-import { StatusPill } from '../../ui/components'
 import { TrashIcon } from '../../ui/icons'
 import { blockAdminPath } from '../public/page'
 import {
@@ -142,7 +142,7 @@ const BlocksPage = (props: {
           */}
           <p class="form-note">
             合計 {total}{' '}
-            ページ。公開ページはこの順に並び、目次から1つずつ開けます（下書きと、中身の無いものは出ません）。
+            ページ。公開ページはこの順に並び、目次から1つずつ開けます（非公開と、中身の無いものは出ません）。
           </p>
           <ul class="rows">
             {props.rows.map((block, index) => {
@@ -168,7 +168,7 @@ const BlocksPage = (props: {
                       1人のサイトの Team。公開ページでは Team のページを作らず、その
                       位置にその人のプロフィールが並ぶ（目次は「Profile」）。ここで
                       言っておかないと、公開ページに Team が見当たらない理由が
-                      分からない。下書きの行にも出す——公開したら何が出るかの知らせなので
+                      分からない。非公開の行にも出す——公開したら何が出るかの知らせなので
                     */}
                     {block.type === 'team' && props.counts.members === 1 ? (
                       <span class="row__sub">
@@ -184,32 +184,19 @@ const BlocksPage = (props: {
                   </span>
                   {/* 読み取り専用の知らせ。ここから件数は変えられない */}
                   <span class="row__col">{shown[index] ? '出る' : '出ない'}</span>
-                  <StatusPill published={block.published} />
                   <span class="row__actions">
                     {/*
-                      公開と下書きを、編集フォームを通らずに切り替える。
+                      公開と非公開を、編集フォームを通らずに切り替える。
                       フォームを通ると本文の検査に当たるので、上限より前に
                       保存された長い中身は「引っ込める」ことすらできなかった。
                       公開にするほうは編集フォームと同じ関門を通る（止めたら
-                      その行の編集画面へ。POST /blocks/:id/publish の注記）。
-                      ピルは状態の表示、こちらは操作——文言は起きることで書く
+                      その行の編集画面へ。POST /blocks/:id/publish の注記）
                     */}
-                    <form
-                      class="row__publish"
-                      method="post"
+                    <PublishSwitch
                       action={`/admin/blocks/${block.id}/publish`}
-                    >
-                      <input type="hidden" name="published" value={block.published ? '' : '1'} />
-                      <button
-                        class="icon-btn icon-btn--wide"
-                        type="submit"
-                        aria-label={`${blockLabel(block)} を${
-                          block.published ? '下書きにする' : '公開する'
-                        }`}
-                      >
-                        {block.published ? '下書きにする' : '公開する'}
-                      </button>
-                    </form>
+                      name={blockLabel(block)}
+                      published={block.published}
+                    />
                     <a
                       class="icon-btn icon-btn--danger"
                       href={`/admin/blocks/${block.id}/delete`}
@@ -288,7 +275,7 @@ const BlockForm = (props: {
   rows?: string[][]
   values?: Record<string, string>
   errors?: Record<string, string>
-  // フォームの上に出す知らせ（一覧の「公開する」を関門が止めて、ここへ送ってきたとき）
+  // フォームの上に出す知らせ（一覧のスイッチを関門が止めて、ここへ送ってきたとき）
   notice?: string
 }) => {
   const { type, block } = props
@@ -296,7 +283,7 @@ const BlockForm = (props: {
     props.values?.[key] ?? block?.[key] ?? (key === 'title' && 'title' in type ? type.title : '')
   /*
     入力エラーで描き直すとき、外した「公開する」も外したまま返す。
-    新しく書くときは下書きから始める（メンバー・項目と同じ。置くだけのもの——
+    新しく書くときは非公開から始める（メンバー・項目と同じ。置くだけのもの——
     Projects や Team——はフォームを通らず、置いた時点で出る）
   */
   const published = props.values ? Number(props.values.published === '1') : (block?.published ?? 0)
@@ -396,7 +383,7 @@ blockRoutes.get('/blocks/new', (c) => {
 })
 
 /*
-  一覧の「公開する」を関門（publishErrors）が止めたときの着地点。
+  一覧のスイッチを関門（publishErrors）が止めたときの着地点。
   /admin/blocks/:id/edit?publish=blocked で来る。
 
   止めた理由をその行のフォームに出し、「公開する」に印を付けて描く——直して
@@ -439,7 +426,7 @@ export function readBlockForm(form: FormData) {
 }
 
 /*
-  ブロックを保存してよいか。下書きでも止めるのは受け取れない値（中身が空・
+  ブロックを保存してよいか。非公開でも止めるのは受け取れない値（中身が空・
   リンク集の通らない行。blockValueErrors）だけで、見出しと一文の長さは公開に
   なるときにだけ見る（publishErrors）。数そのものは src/blocks.ts の MAX_CHARS が正。
 */
@@ -643,7 +630,7 @@ async function saveBlock(
   }
 
   /*
-    下書きに戻す保存では見出しの長さを見ない（関門は published が 1 になるときだけ。
+    非公開に戻す保存では見出しの長さを見ない（関門は published が 1 になるときだけ。
     publishErrors）。公開しないものは公開ページに出ないので、目次に並ぶ長さか
     どうかを問う理由が無い。
 
@@ -660,14 +647,14 @@ async function saveBlock(
 }
 
 /*
-  一覧から公開・下書きだけを切り替える。中身は触らない。
+  一覧から公開・非公開だけを切り替える。中身は触らない。
 
-  **公開にするほうは、編集フォームと同じ関門を通す（publishErrors）。** 下書きの
-  保存は長さを見ないので、ここで見ないと、上限を超えて書き足した下書きがボタン
+  **公開にするほうは、編集フォームと同じ関門を通す（publishErrors）。** 非公開の
+  保存は長さを見ないので、ここで見ないと、上限を超えて書き足した非公開がボタン
   1つで公開になる（検査が1度も走らない道になる）。止めたら 303 でその行の
   編集画面へ送り、理由を出す（GET /blocks/:id/edit の publish=blocked）。
 
-  下書きに戻すほうは何も見ない（引っ込める道を塞がない）。種類も見ない——
+  非公開に戻すほうは何も見ない（引っ込める道を塞がない）。種類も見ない——
   外すのと同じ理由で、blocks.ts から種類を1つ減らしたとき、その行が引っ込められずに
   残らないように。種類の消えた行を公開にするときも見るものが無い（公開ページが
   読み飛ばす）。
@@ -725,7 +712,7 @@ blockRoutes.get('/blocks/:id/delete', async (c) => {
         }
         verb="外す"
       >
-        <p>いったん隠したいだけなら、編集で「公開する」を外すほうが安全です。</p>
+        <p>いったん隠したいだけなら、一覧で非公開にするほうが安全です。</p>
       </Confirm>
     </AdminLayout>,
   )

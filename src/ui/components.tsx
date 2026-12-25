@@ -1791,13 +1791,6 @@ export const BackLink = ({ href, label }: { href: string; label: string }) => (
   </a>
 )
 
-export const StatusPill = ({ published }: { published: number }) =>
-  published ? (
-    <span class="status status--published">公開</span>
-  ) : (
-    <span class="status status--draft">下書き</span>
-  )
-
 /* ------------------------------------------------ トップに置くブロックの中身 */
 
 /*

@@ -65,7 +65,7 @@ export function findPublishedMember(db: Db, slug: string): Promise<PublicMember 
   どちらも無ければ全件。
 
   メンバーは slug ではなく id で受ける。呼ぶ側は公開中のメンバーの一覧から
-  引き当てるので、下書きのメンバーの slug では絞り込めない（絞り込まずに
+  引き当てるので、非公開のメンバーの slug では絞り込めない（絞り込まずに
   全件が出る）。ここで slug を受けると、その一手間を飛ばせてしまう。
 */
 export type ItemScope = { kind?: ItemKind | null; memberId?: number | null }
@@ -111,7 +111,7 @@ type ItemRow = schema.Item & {
   （`...row`）、型の上で見えないだけで中身は ItemView に乗り、描く側で広げた先へ出る。
 */
 function toItemView({ tags, links, shots, member, platform, ...item }: ItemRow): ItemView {
-  // 下書きのメンバーは名前も出さない。出すと、まだ公開していない人の名前が
+  // 非公開のメンバーは名前も出さない。出すと、まだ公開していない人の名前が
   // 一覧の行に載り、404 になるプロフィールへ導いてしまう
   const shown = member?.published === 1 ? member : null
   return {
@@ -171,7 +171,7 @@ export async function findFeaturedItem(db: Db): Promise<FeaturedItem | null> {
 
 /*
   前の slug から、いまの作品を引く（src/db/schema.ts の item_slug_redirects）。
-  公開中のものだけ——下書きの作品へ送ると、送った先が 404 になる。
+  公開中のものだけ——非公開の作品へ送ると、送った先が 404 になる。
   返すのは恒久リンクを組むのに要る2つ（区分と、いまの slug）だけ。
 */
 export async function findMovedItem(db: Db, oldSlug: string) {
@@ -201,8 +201,8 @@ export async function findMovedMember(db: Db, oldSlug: string) {
   並び順も絞り込みも見ない。slug で名指しするので、何を足しても外しても、並べ
   替えても指す先が動かない（貼るための URL）。それがこの列の全部の理由。
 
-  公開中のものだけ。下書きの作品は、一覧に出ないのと同じ理由でここにも無い
-  （URL を知っている人にだけ見える下書き、という抜け道を作らない）。
+  公開中のものだけ。非公開の作品は、一覧に出ないのと同じ理由でここにも無い
+  （URL を知っている人にだけ見える非公開、という抜け道を作らない）。
 */
 export async function findPublishedItem(db: Db, slug: string): Promise<ItemView | null> {
   const row = await db.query.items.findFirst({
@@ -327,7 +327,7 @@ export function defaultBlocks(): schema.Block[] {
 /*
   公開ページが描く並び。
   1行も無ければ既定の並び。1行でもあれば、公開中のものだけ。
-  「全部下書き」と「まだ何も置いていない」を分けるため、published で絞る前に数える
+  「全部非公開」と「まだ何も置いていない」を分けるため、published で絞る前に数える
 
   決まった中身の種類（hero・projects・team・contact）は、並びの先頭の1行だけを
   採る。DB の部分一意索引（blocks_fixed_once）ができる前に二重送信で2行になった

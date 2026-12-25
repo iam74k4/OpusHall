@@ -140,11 +140,11 @@ describe('トップページ', () => {
   it('公開中のものだけを出す', async () => {
     const member = await seedMember()
     await seedItem({ title: '公開のアプリ', memberId: member.id, platformKey: 'web' })
-    await seedItem({ title: '下書きのアプリ', memberId: member.id, published: 0 })
+    await seedItem({ title: '非公開のアプリ', memberId: member.id, published: 0 })
 
     const html = await okText('/all')
     expect(html).toContain('公開のアプリ')
-    expect(html).not.toContain('下書きのアプリ')
+    expect(html).not.toContain('非公開のアプリ')
   })
 
   it('区分の絞り込みは、両方の区分に項目があるときだけ並べる', async () => {
@@ -214,16 +214,16 @@ describe('トップページ', () => {
     expect(html).not.toContain('loading="lazy"')
   })
 
-  it('下書きのメンバーは名前もリンクも出さない', async () => {
-    const draft = await seedMember({ slug: 'draft', name: '下書きの人', published: 0 })
+  it('非公開のメンバーは名前もリンクも出さない', async () => {
+    const draft = await seedMember({ slug: 'draft', name: '非公開の人', published: 0 })
     await seedMember({ slug: 'shown', name: '公開の人' })
     await seedMember({ slug: 'shown2', name: 'もう一人' })
-    await seedItem({ title: '担当者が下書きのアプリ', memberId: draft.id })
+    await seedItem({ title: '担当者が非公開のアプリ', memberId: draft.id })
 
     const html = await okText('/all')
-    expect(html).toContain('担当者が下書きのアプリ')
+    expect(html).toContain('担当者が非公開のアプリ')
     expect(html).not.toContain('/members/draft')
-    expect(html).not.toContain('下書きの人')
+    expect(html).not.toContain('非公開の人')
   })
 })
 
@@ -1646,8 +1646,8 @@ describe('作品1件の恒久リンク', () => {
     expect((await get('/apps/item/appmixer')).status).toBe(200)
   })
 
-  it('下書きの作品は 404。URL を知っている人にだけ見える下書きを作らない', async () => {
-    await seedItem({ title: '下書きのアプリ', slug: 'draft-one', published: 0 })
+  it('非公開の作品は 404。URL を知っている人にだけ見える作品を作らない', async () => {
+    await seedItem({ title: '非公開のアプリ', slug: 'draft-one', published: 0 })
     expect((await get('/apps/item/draft-one')).status).toBe(404)
   })
 
@@ -2250,7 +2250,7 @@ describe('作品の本文（Story）', () => {
   it('前の本文の画面（…/story）は、作品のページの #story へ 301。本文が無ければページの頭へ', async () => {
     await seedItem({ title: 'AppMixer', slug: 'appmixer', body: STORY, sortOrder: 10 })
     await seedItem({ title: 'AllTasks', slug: 'alltasks', sortOrder: 20 })
-    await seedItem({ title: '下書き', slug: 'draft', body: STORY, published: 0, sortOrder: 30 })
+    await seedItem({ title: '非公開', slug: 'draft', body: STORY, published: 0, sortOrder: 30 })
 
     const told = await get('/apps/item/appmixer/story')
     expect(told.status).toBe(301)
@@ -2259,7 +2259,7 @@ describe('作品の本文（Story）', () => {
     const plain = await get('/apps/item/alltasks/story')
     expect(plain.status).toBe(301)
     expect(plain.headers.get('location')).toBe('/apps/item/alltasks')
-    // 下書きの作品は、転送もしない
+    // 非公開の作品は、転送もしない
     expect((await get('/apps/item/draft/story')).status).toBe(404)
     // 行き先は本文の有無で変わるので、ブラウザには覚えさせない
     expect(told.headers.get('cache-control')).toBe('no-cache')
@@ -2396,7 +2396,7 @@ describe('メンバーページ', () => {
     expect(await response.text()).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
   })
 
-  it('下書きなら 404', async () => {
+  it('非公開なら 404', async () => {
     await seedMember({ slug: 'hidden', published: 0 })
     expect((await get('/members/hidden')).status).toBe(404)
   })
@@ -2601,7 +2601,7 @@ describe('個人ページは1ページ', () => {
     expect(main).toContain('準備中です')
   })
 
-  it('下書きのメンバーは、ページも前の続きの URL も 404', async () => {
+  it('非公開のメンバーは、ページも前の続きの URL も 404', async () => {
     await seedMember({ slug: 'hidden', published: 0, ...FULL })
 
     for (const path of ['/members/hidden', '/members/hidden/skills', '/members/hidden/career/2']) {
@@ -3255,10 +3255,10 @@ describe('robots.txt と sitemap.xml', () => {
     expect(locs.filter((loc) => loc?.startsWith(`${SITE.origin}/projects/`))).toEqual([])
   })
 
-  it('出ないページは載せない。下書きも、絞り込み付きの URL も', async () => {
-    await seedMember({ slug: 'draft', name: '下書きの人', published: 0 })
+  it('出ないページは載せない。非公開も、絞り込み付きの URL も', async () => {
+    await seedMember({ slug: 'draft', name: '非公開の人', published: 0 })
     await seedMember()
-    await seedItem({ type: 'app', title: '下書きのアプリ', slug: 'hidden', published: 0 })
+    await seedItem({ type: 'app', title: '非公開のアプリ', slug: 'hidden', published: 0 })
     await seedItem({ type: 'app', slug: 'shown' })
 
     const xml = await okText('/sitemap.xml')
@@ -3270,14 +3270,14 @@ describe('robots.txt と sitemap.xml', () => {
     expect(xml).toContain('/apps/item/shown')
   })
 
-  it('同じ URL は1度だけ並べる。全部下書きでも入口は載る', async () => {
+  it('同じ URL は1度だけ並べる。全部非公開でも入口は載る', async () => {
     await seedMember()
     await seedItem({ type: 'app' })
 
     const locs = [...(await okText('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)]
     expect(new Set(locs.map((match) => match[1])).size).toBe(locs.length)
 
-    // 置いたものが全部下書きでも、入口は 200 のまま（「まだ何も置いていません」）
+    // 置いたものが全部非公開でも、入口は 200 のまま（「まだ何も置いていません」）
     await db().insert(schema.blocks).values({ type: 'hero', published: 0, sortOrder: 10 })
     expect((await get('/')).status).toBe(200)
     expect(await okText('/sitemap.xml')).toContain(`<loc>${SITE.origin}/</loc>`)
@@ -4166,7 +4166,7 @@ describe('前の URL', () => {
     expect(moved.headers.get('location')).toBe('/apps/item/app-mixer')
     // 前の区分の URL でも、いまの URL へ
     expect((await get('/works/item/appmixer')).headers.get('location')).toBe('/apps/item/app-mixer')
-    // 下書きにしたら、送る先ごと無い
+    // 非公開にしたら、送る先ごと無い
     await db().update(schema.items).set({ published: 0 })
     await touch()
     expect((await get('/apps/item/appmixer')).status).toBe(404)

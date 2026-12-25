@@ -178,7 +178,7 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
   const { pages, counted } = await sitePages(db, blocks, members, filter, byKind, site)
 
   /*
-    出せるページが1つも無いとき（置いたブロックが全部下書き、など）。
+    出せるページが1つも無いとき（置いたブロックが全部非公開、など）。
     トップだけは 200 で「まだ何もありません」を出す。サイトの入口まで 404 に
     すると、管理画面に入って直す前に手詰まりになる。ほかの URL は素直に 404。
   */

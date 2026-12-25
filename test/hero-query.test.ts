@@ -50,7 +50,7 @@ describe('入口の取得', () => {
           published: 1,
         },
         { type: 'work', title: '古い', year: '2010', memberId: second.id, published: 1 },
-        { type: 'app', title: '下書き', year: '1990', published: 0 },
+        { type: 'app', title: '非公開', year: '1990', published: 0 },
       ])
 
     const { html, statements } = await uncachedHero('?kind=app&member=first')
