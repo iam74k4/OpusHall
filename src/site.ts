@@ -61,17 +61,64 @@ export const isAvailabilityState = (value: string): value is AvailabilityState =
   Object.hasOwn(AVAILABILITY, value)
 
 /*
-  Contact の相談の下書き（components.tsx の MailDraft）で選ぶ、相談の種類とメールの件名。
-  先頭が初めから選ばれている
+  Contact の相談のメール（components.tsx の MailForm）で選ぶ、相談の種類とメールの件名。
+  先頭が初めから選ばれている。example は白い欄に薄く出す書き出しの例、cues は「何を書けば
+  よいか」の手がかり（押すと「いまの手順：」の行が本文に足される。label と、広い画面で添える説明）
 */
 export const MAIL_TOPICS = [
-  { label: '業務の自動化', subject: '業務の自動化のご相談' },
-  { label: 'アプリの開発', subject: 'アプリの開発のご相談' },
-  { label: 'Web サイト', subject: 'Web サイトのご相談' },
-  { label: 'そのほか', subject: 'ご相談' },
+  {
+    label: '業務の自動化',
+    subject: '業務の自動化のご相談',
+    example: '例: 毎朝の受注の集計を自動にしたい',
+    cues: [
+      { label: 'いまの手順', hint: 'だれが、何を使って進めているか' },
+      { label: '困っていること', hint: '時間がかかる所・間違えやすい所' },
+      { label: '使っている道具', hint: 'Excel・メール・社内のシステム など' },
+      { label: '希望の時期', hint: 'いつごろ動いていてほしいか' },
+    ],
+  },
+  {
+    label: 'アプリの開発',
+    subject: 'アプリの開発のご相談',
+    example: '例: 店の在庫を、スマホで数えられるアプリがほしい',
+    cues: [
+      { label: '使う人', hint: 'だれが、どんな場面で使うか' },
+      { label: '動かす端末', hint: 'スマホ・パソコン・ブラウザ など' },
+      { label: 'ほしい機能', hint: 'これだけは外せないもの' },
+      { label: '希望の時期', hint: 'いつごろ使い始めたいか' },
+    ],
+  },
+  {
+    label: 'Web サイト',
+    subject: 'Web サイトのご相談',
+    example: '例: 教室の予約を受けられるサイトを作りたい',
+    cues: [
+      { label: 'サイトの目的', hint: '見た人に、何をしてほしいか' },
+      { label: 'いまのサイト', hint: 'あれば、その URL' },
+      { label: '載せたいもの', hint: '文章・写真・予約・お知らせ など' },
+      { label: '希望の時期', hint: 'いつごろ公開したいか' },
+    ],
+  },
+  {
+    label: 'そのほか',
+    subject: 'ご相談',
+    example: '例: 生成 AI を開発にどう取り入れるか、相談したい',
+    cues: [
+      { label: '背景', hint: 'いまの状況' },
+      { label: '困っていること', hint: '解決したいこと' },
+      { label: '希望の時期', hint: 'いつごろまでに進めたいか' },
+    ],
+  },
 ] as const
-// 下書きの本文の長さ。長い mailto: は、受け取るメールのアプリが途中で切ることがある
-export const MAIL_DRAFT_MAX = 400
+// 本文の長さ
+export const MAIL_TEXT_MAX = 1000
+// 送信の差出人（wrangler.toml の allowed_sender_addresses と同じ）。返信先は、書いた人のアドレス
+export const MAIL_FROM = 'contact@opusmeum.dev'
+/*
+  人には見えない欄の名前（components.tsx の MailForm）。埋めて送ってくるのは自動の送信。ブラウザが
+  自動で埋めない名前にする
+*/
+export const MAIL_TRAP = 'opus_note'
 
 // 受付状況の欄
 export const AVAILABILITY_KEYS = [

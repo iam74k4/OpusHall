@@ -106,12 +106,14 @@ const ROW_LISTS = {
   組むためだけに呼ぶとき（site.ts の pageList）は行が空で、描いた節はそのまま
   捨てられる。節を出すかどうかは blockShown が決める——別々に決めると「節は
   出ないのに URL だけある」ページができる。
+
+  takesMail は Contact に送る欄を出すか（contact.ts の takesMail）。
 */
 export function renderBlock(
   block: schema.Block,
   data: TopData,
   whole: boolean,
-  options: { projectsBase?: string } = {},
+  options: { projectsBase?: string; takesMail?: boolean } = {},
 ): Rendered | null {
   const type = blockType(block.type)
   if (!type || !blockShown(block, siteCountsOf(data))) return null
@@ -214,7 +216,7 @@ export function renderBlock(
                 ) : null}
               </div>
             ) : null}
-            {data.featured ? <Featured item={data.featured} /> : null}
+            {data.featured ? <Featured items={data.featured} /> : null}
           </Hero>
         ),
       }
@@ -436,6 +438,7 @@ export function renderBlock(
             discordUrl={site.discordUrl}
             availability={site}
             steps={parsePairs(site.contactSteps)}
+            form={options.takesMail && !whole}
             whole={whole}
           />
         ),

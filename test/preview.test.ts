@@ -63,9 +63,9 @@ async function previewStorageState() {
 }
 
 describe('管理プレビューの認証と非公開', () => {
-  it('Cookieやqueryだけでは下書きを読めず、ログインへ送る', async () => {
-    const member = await seedMember({ published: 0, name: '下書きの人' })
-    const item = await seedItem({ published: 0, slug: 'private-item', title: '下書きの作品' })
+  it('Cookieやqueryだけでは非公開を読めず、ログインへ送る', async () => {
+    const member = await seedMember({ published: 0, name: '非公開の人' })
+    const item = await seedItem({ published: 0, slug: 'private-item', title: '非公開の作品' })
     const [block] = await db()
       .insert(schema.blocks)
       .values({ type: 'note', body: '秘密のメモ', published: 0 })
@@ -81,7 +81,7 @@ describe('管理プレビューの認証と非公開', () => {
       expect(response.status).toBe(303)
       expect(response.headers.get('location')).toMatch(/^\/admin\/login\?next=/)
       expect(response.headers.get('cache-control')).toBe('private, no-store')
-      expect(await response.text()).not.toContain('下書き')
+      expect(await response.text()).not.toContain('非公開')
     }
     const unauthenticatedPost = await get('/admin/preview/site', {
       method: 'POST',
@@ -112,8 +112,8 @@ describe('管理プレビューの認証と非公開', () => {
   )
 })
 
-describe('保存済みの公開画面と下書き', () => {
-  it('全体の本文は公開/allと一致し、下書きは混ざらずDB初期化もしない', async () => {
+describe('保存済みの公開画面と非公開', () => {
+  it('全体の本文は公開/allと一致し、非公開は混ざらずDB初期化もしない', async () => {
     await seedMember({ bio: '公開プロフィール' })
     await seedItem({ slug: 'public-item', summary: '公開の作品' })
     await seedItem({ slug: 'private-item', title: '秘密の作品', published: 0 })
@@ -130,7 +130,7 @@ describe('保存済みの公開画面と下書き', () => {
     expect(await env.MEDIA.get(SITE_VERSION_KEY)).toBe(version)
   })
 
-  it('下書きのメンバーを表示しても公開URLには出ない', async () => {
+  it('非公開のメンバーを表示しても公開URLには出ない', async () => {
     const member = await seedMember({
       published: 0,
       name: '未公開の名前',
@@ -142,13 +142,13 @@ describe('保存済みの公開画面と下書き', () => {
     const html = await previewText(await fetch(`/admin/preview/members/${member.id}`))
     expect(html).toContain('未公開の名前')
     expect(html).toContain('保存済みの自己紹介')
-    expect(html).toContain('保存済みの下書きです')
+    expect(html).toContain('保存済みの内容です。非公開なので')
     expect(html).not.toContain('href="/members/draft-person"')
     expect((await get('/members/draft-person')).status).toBe(404)
     expect((await db().select().from(schema.members))[0]?.published).toBe(0)
   })
 
-  it('下書きの作品も公開と共有の本文・Storyで描く', async () => {
+  it('非公開の作品も公開と共有の本文・Storyで描く', async () => {
     const item = await seedItem({
       slug: 'draft-item',
       published: 0,
@@ -178,7 +178,7 @@ describe('保存済みの公開画面と下書き', () => {
     expect(await okText(`/members/${member.slug}`)).toContain('このメンバーのつくったもの')
   })
 
-  it('下書きのブロックは単体だけで表示し、全体には混ぜない', async () => {
+  it('非公開のブロックは単体だけで表示し、全体には混ぜない', async () => {
     const [block] = await db()
       .insert(schema.blocks)
       .values({ type: 'note', title: '非公開メモ', body: 'メモの本文', published: 0 })
@@ -323,7 +323,7 @@ describe('保存前のサイト設定・見た目', () => {
   )
 
   it.each(['site'])(
-    '%sのTeamプレビューは公開中の複数人を表示し、下書きや永続設定を変えない',
+    '%sのTeamプレビューは公開中の複数人を表示し、非公開や永続設定を変えない',
     async (target) => {
       await seedMember({ name: '公開の一人目' })
       await seedMember({ slug: 'second', name: '公開の二人目' })

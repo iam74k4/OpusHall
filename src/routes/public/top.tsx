@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import type { Context } from 'hono'
 import {
   countPublishedByKind,
-  findFeaturedItem,
+  listFeaturedItems,
   listPublishedItems,
   listPublishedMembers,
   loadSiteSettings,
@@ -17,6 +17,7 @@ import { SITE } from '../../site'
 import { Empty, SiteSocials } from '../../ui/components'
 import { Layout, type NavItem } from '../../ui/Layout'
 import { renderBlock } from './blocks'
+import { takesMail } from './contact'
 import {
   kindsOf,
   NO_FILTER,
@@ -178,7 +179,7 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
   const { pages, counted } = await sitePages(db, blocks, members, filter, byKind, site)
 
   /*
-    出せるページが1つも無いとき（置いたブロックが全部下書き、など）。
+    出せるページが1つも無いとき（置いたブロックが全部非公開、など）。
     トップだけは 200 で「まだ何もありません」を出す。サイトの入口まで 404 に
     すると、管理画面に入って直す前に手詰まりになる。ほかの URL は素直に 404。
   */
@@ -231,10 +232,12 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     // さがす欄と横の見本は Projects のページだけ（blocks.tsx の projects の live）
     find: current.block.type === 'projects' ? readFind(c) : undefined,
     // 入口の作品は、一覧（Projects）への1本を出すときだけ
-    featured: current.block.type === 'hero' && counted.band ? await findFeaturedItem(db) : null,
+    featured: current.block.type === 'hero' && counted.band ? await listFeaturedItems(db) : [],
   }
 
-  const rendered = renderBlock(current.block, data, false)
+  const rendered = renderBlock(current.block, data, false, {
+    takesMail: takesMail(c.env, site),
+  })
   // sitePages が並べたページなので、ここで null は返らない
   if (!rendered) return c.notFound()
 

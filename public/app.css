@@ -362,6 +362,11 @@
   /* 行の題の左のアイコン（.entry__icon）。題の字より一回り大きく、1行目の高さの真ん中に置く */
   --entry-icon: calc(var(--fs-display-xs) * 1.7);
   /*
+    アプリのアイコンの絵が四辺に持つ余白（1024 の枠に 824 の角丸 = 100 / 1024）。題の頭と縦に
+    そろえる所では、このぶん左へ寄せて、角丸の縁を字の頭に合わせる
+  */
+  --icon-inset: 0.0977;
+  /*
     技術の行の添え（.skill-row__note）の最小の幅。添えの字の em で、「3年以上」が収まる幅。
     添えの長さ（「1年以上」と取得年の「2021」）が違っても、塊をまたいで項目の頭がそろう
   */
@@ -379,10 +384,12 @@
   /*
     Contact の上の段（.contact__body）。誘いの1文と表（.contact__main）と受付状況
     （.availability）は、2つの下限の和が入る幅なら横に並び、入らなければ受付状況が表の下へ回る
-    （1440 の本文の列で横、900 前後と電話では縦）。受付状況の札の列は Response が1行に入る幅
+    （1180 以上の画面で横、それより狭い幅では縦）。表の下限は、メールの行（札・アドレス・矢印・
+    写す手）が折れずに入る幅。400px のころは、横に並んだ iPad の幅でアドレスが「gmail.c / om」と
+    折れた。受付状況の札の列は Response が1行に入る幅
   */
-  --contact-main: 400px;
-  --availability-col: 260px;
+  --contact-main: 456px;
+  --availability-col: 304px;
   --availability-label: 104px;
   /*
     見出しと説明の組（.pairs。相談の流れ）の1列の幅の下限。1440 の本文の
@@ -1391,12 +1398,50 @@ body[data-site] > .frame {
 }
 
 /*
-  入口の作品1件（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
-  置く。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
+  入口の作品（components.tsx の Featured）。本文の枠が広いときだけ、大見出しの下の右の余白に
+  置く。見えるのは1件で、下の番号で替える。大見出しは2列ぶんを使う（打ち替える言葉が画像に重ならない）。枠の形は先に決める
   （--thumb-ratio）。狭い枠では出さない——入口は1画面に収める
 */
 .featured {
   display: none;
+}
+
+.featured__item {
+  display: grid;
+  gap: var(--sp-1);
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.featured__item[hidden],
+.featured__hands[hidden] {
+  display: none;
+}
+
+.featured__hands {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/* 番号。いま出ている作品の番号に下線（職種の一覧の、いまの言葉の印と同じ） */
+.featured__hand {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-weak);
+  font-family: var(--font-display);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+
+.featured__hand[aria-pressed='true'] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-2);
 }
 
 .featured__shot {
@@ -1453,7 +1498,6 @@ body[data-site] > .frame {
     display: grid;
     grid-area: 2 / 2 / span 3;
     align-self: start;
-    gap: var(--sp-1);
   }
 }
 
@@ -1713,6 +1757,7 @@ body[data-site] > .frame {
   flex: none;
   width: var(--head-icon);
   height: var(--head-icon);
+  margin-inline-start: calc(var(--head-icon) * var(--icon-inset) * -1);
 }
 
 .head__text {
@@ -1973,8 +2018,11 @@ body[data-site] > .frame {
 
 .gallery__open {
   grid-column: 2;
+  justify-self: start;
   color: var(--ink-weak);
   white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
 }
 
 .shots--showcase .gallery {
@@ -2126,6 +2174,151 @@ body[data-site] > .frame {
   padding-block: var(--sp-1);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+  画像を画面いっぱいで見る枠（components.tsx の Viewer。viewer-behavior.ts が開け閉めする）。地は墨
+  （紹介の画像の地と同じ色で、絵の縁が画面に溶ける）、字と線は地の白。上に枚数と ＋ / ×、真ん中に絵、
+  下に説明と前後。拡大（data-zoomed）では絵の幅を補助が決め、枠の中を送る
+*/
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  /* 開いているあいだ、下のページを送らせない（指・ホイール） */
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+}
+
+.viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.viewer::backdrop {
+  background: var(--ink);
+}
+
+/* 焦点は開いた枠そのものに置く（viewer-behavior.ts）。画面の縁に輪郭は描かない */
+.viewer:focus {
+  outline: none;
+}
+
+.viewer__bar,
+.viewer__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) max(var(--sp-5), env(safe-area-inset-right)) var(--sp-4)
+    max(var(--sp-5), env(safe-area-inset-left));
+}
+
+.viewer__foot {
+  padding-bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+}
+
+.viewer__count,
+.viewer__caption {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.viewer__count {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer__hand {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+/* 半角の × は、並ぶ全角の ＋ より小さく見える */
+.viewer__hand[data-viewer-close] {
+  font-size: var(--fs-lg);
+}
+
+.viewer__hand[hidden],
+.shot__open[hidden] {
+  display: none;
+}
+
+.viewer__hand:focus-visible {
+  outline-color: currentColor;
+}
+
+.viewer__stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+  overflow: hidden;
+  touch-action: pinch-zoom;
+}
+
+/* 枠いっぱい（切らない）。縦横比は補助が渡す */
+.viewer__stage > :is(img, video) {
+  --viewer-ratio: 1.6;
+  width: min(100cqw, 100cqh * var(--viewer-ratio));
+  max-width: none;
+  height: auto;
+  aspect-ratio: var(--viewer-ratio);
+  animation: gallery-in var(--dur-page) var(--ease) both;
+}
+
+.viewer__stage > img {
+  cursor: zoom-in;
+}
+
+.viewer__stage[data-zoomed] {
+  place-items: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.viewer__stage[data-zoomed] > img {
+  cursor: zoom-out;
+}
+
+/* 画像が1枚の作品の、画面いっぱいで見る手。絵いっぱいに重ねる（字を持たない） */
+.shot__open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* 指では横に送って前後の画像へ（縦の送りと2本指の拡大は、ページのまま） */
+.shots--showcase .gallery {
+  touch-action: pan-y pinch-zoom;
 }
 
 /* --- 節の中身の2つの箱 --- */
@@ -2464,7 +2657,7 @@ body[data-site] > .frame {
 .entry__icon {
   position: absolute;
   top: calc(var(--sp-6) + (var(--entry-title-lh) - var(--entry-icon)) / 2);
-  left: 0;
+  left: calc(var(--entry-icon) * var(--icon-inset) * -1);
   width: var(--entry-icon);
   height: var(--entry-icon);
   pointer-events: none;
@@ -2622,12 +2815,22 @@ body[data-site] > .frame {
   overflow: clip;
 }
 
-.peek__shot img {
+.peek__shot :is(img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* 動画は、動き始めるまで絵の上に見せない（読み込みのあいだの黒い枠を出さない） */
+.peek__shot video {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.peek__shot video[data-playing] {
+  opacity: 1;
 }
 
 /*
@@ -2963,6 +3166,13 @@ body[data-site] > .frame {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 組が4つのときは、3つと1つに分けない（4列に足りない幅では2列） */
+@container contact (min-width: 440px) and (max-width: 895px) {
+  .pairs:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .pairs__item {
@@ -3515,13 +3725,13 @@ body[data-site] > .frame {
 }
 
 /*
-  表と受付状況が横に並ぶ幅（--contact-main + --availability-col + 間 --sp-7 = 692px。クエリの
+  表と受付状況が横に並ぶ幅（--contact-main + --availability-col + 間 --sp-7 = 792px。クエリの
   条件には段を書けないので、和をここに書く）では、2つの表の上の罫線を同じ高さにそろえる。
   上の段に誘いの1文と受付状況の見出し、下の段に連絡先の表と受付状況の行を置く格子にする
   （.contact__main と .availability の箱を外して、中身を格子に並べる）。並ばない幅は上の
   折り返しのまま
 */
-@container contact (min-width: 692px) {
+@container contact (min-width: 792px) {
   .contact__body {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -3567,6 +3777,11 @@ body[data-site] > .frame {
 .contact-list {
   width: min(100%, 40em);
   border-top: 1px solid var(--line);
+}
+
+/* Contact のページでは、下に続く受付状況・下書きと右端をそろえる */
+.contact__main > .contact-list {
+  width: 100%;
 }
 
 .contact-list__row {
@@ -3668,6 +3883,13 @@ body[data-site] > .frame {
   min-width: 0;
 }
 
+/* いちばん狭い電話（320）では、アドレスを1行に残すために矢印を外す（写す手は残す） */
+@container contact (max-width: 310px) {
+  .contact-list__link[href^='mailto:']::after {
+    display: none;
+  }
+}
+
 .contact-list__copy {
   position: relative;
   z-index: 1;
@@ -3688,20 +3910,23 @@ body[data-site] > .frame {
 }
 
 /*
-  相談の下書き（components.tsx の MailDraft）。種類は角の立った札で、選んだ1つを墨で塗る。
-  欄は枠線の四角（公開ページでここだけが書く場所なので、下線1本より書く広さを見せる）。
+  相談のメール（components.tsx の MailForm）。種類は角の立った札で、選んだ1つを墨で塗る。その下は
+  1通のメールの姿をした紙（.draft__paper）——頭に To・From・Subject、続けて本文を書く。枠は紙の1本だけで、
+  返信先と本文の欄は自分の枠を持たない（書いているあいだは、紙の枠が濃くなる）。手がかり（.draft__cue）は、狭い画面では紙の足元に並ぶ語、広い画面では
+  紙の右の列に説明つきで縦に並ぶ（列の幅は上の段の表と受付状況と同じ 3 : 2。下の @container）。
   出し入れは hidden（補助が動くときだけ現れる）
 */
 .contact-list__copy[hidden],
-.draft[hidden] {
+.draft[hidden],
+.draft__cues[hidden],
+.draft__copy[hidden] {
   display: none;
 }
 
 .draft {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
-  max-width: var(--measure);
 }
 
 .draft > .side-head {
@@ -3709,8 +3934,8 @@ body[data-site] > .frame {
 }
 
 .draft__topics {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--sp-3);
   min-width: 0;
   margin: 0;
@@ -3736,10 +3961,14 @@ body[data-site] > .frame {
 .draft__topic span {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tap);
   padding-inline: var(--sp-4);
   border: 1px solid var(--line-strong);
   font-size: var(--fs-sm);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 .draft__topic input:checked + span {
@@ -3753,21 +3982,255 @@ body[data-site] > .frame {
   outline-offset: var(--focus-ring);
 }
 
-.draft__text {
-  width: 100%;
-  padding: var(--sp-4);
+/* 紙。書いているあいだは枠を墨に上げる（欄は枠を持たないので、フォーカスは紙が見せる） */
+.draft__paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line-strong);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.draft__paper:has(:is(.draft__text, .draft__from):focus-visible) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.draft__head {
+  --draft-row: 53px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  padding-inline: var(--sp-5);
+}
+
+/* どの行も同じ高さ（和文の件名と欧文のアドレスでは、字の高さが違う） */
+.draft__head > * {
+  display: flex;
+  align-items: center;
+  min-height: var(--draft-row);
+  margin: 0;
+  padding-block: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.draft__head dt {
+  padding-inline-end: var(--sp-5);
+  color: var(--ink-mid);
+  font-family: var(--font-caps);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: var(--track-caption);
+  text-transform: uppercase;
+}
+
+.draft__head dd {
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+/* 返信先の欄。行いっぱいを押せるように、行の上下の余白は欄が持つ */
+.draft__head dd:has(> .draft__from) {
+  padding-block: 0;
+}
+
+.draft__from {
+  width: 100%;
+  min-height: calc(var(--draft-row) - 1px);
+  padding: 0;
+  border: 0;
   border-radius: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+/* 欄は書いた行数だけ伸びる（field-sizing を知らないブラウザでは、角をつまんで広げる） */
+.draft__text {
+  display: block;
+  width: 100%;
+  min-height: calc(5 * 1.8em + 2 * var(--sp-5));
+  padding: var(--sp-5);
+  border: 0;
+  border-radius: 0;
+  outline: none;
   background: none;
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-md);
-  line-height: 1.7;
+  line-height: 1.8;
   resize: vertical;
 }
 
-.draft__text::placeholder {
+@supports (field-sizing: content) {
+  .draft__text {
+    field-sizing: content;
+    resize: none;
+  }
+}
+
+:is(.draft__text, .draft__from)::placeholder {
   color: var(--ink-weak);
+}
+
+.draft__count {
+  padding: 0 var(--sp-5) var(--sp-4);
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.draft__cues {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-5);
+  margin: 0 var(--sp-5);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+/* 頭の ＋ が、押すと本文に足されることを言う。もう書いてあるものは ✓ で、押せない */
+.draft__cue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.draft__cue::before {
+  content: '＋';
+  color: var(--ink-weak);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.draft__cue:disabled {
+  color: var(--ink-weak);
+  cursor: default;
+}
+
+.draft__cue:disabled::before {
+  content: '✓';
+}
+
+.draft__hint {
+  display: none;
+}
+
+.draft__send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.draft__copy {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--ink-mid);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: var(--sp-1);
+  cursor: pointer;
+}
+
+button.cta {
+  border: 0;
+  cursor: pointer;
+}
+
+button.cta[aria-disabled] {
+  cursor: progress;
+}
+
+.draft__note {
+  flex: 1 1 20em;
+  color: var(--ink-weak);
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+}
+
+/* 人には見えない欄（MAIL_TRAP）。display: none だと、自動の送信にも見分けられる */
+.draft__trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.draft__help {
+  margin: 0;
+  white-space: pre-line;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+
+.draft__help:empty {
+  display: none;
+}
+
+/* 手がかりの説明が2行に折れずに入る幅で、手がかりを紙の右の列へ */
+@container contact (min-width: 692px) {
+  .draft__paper {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-7);
+  }
+
+  .draft__topics {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .draft__head,
+  .draft__text,
+  .draft__count {
+    padding-inline-end: 0;
+  }
+
+  .draft__cues {
+    display: grid;
+    grid-area: 1 / 2 / span 2;
+    align-content: start;
+    margin: 0;
+    padding: 0 var(--sp-5) 0 0;
+    border: 0;
+  }
+
+  .draft__cues > li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .draft__cues > li:last-child {
+    border-bottom: 0;
+  }
+
+  .draft__cue {
+    padding-block: var(--sp-4);
+  }
+
+  .draft__hint {
+    display: block;
+    grid-column: 2;
+    color: var(--ink-weak);
+    font-size: var(--fs-meta);
+  }
 }
 
 .empty {
@@ -3935,7 +4398,9 @@ body[data-site] > .frame {
 .menu a:active,
 .band:active,
 .member:active,
-.back:active {
+.back:active,
+.draft__topic:active,
+.draft__cue:active:enabled {
   scale: var(--press);
 }
 
@@ -4024,6 +4489,15 @@ body[data-site] > .frame {
     color: var(--ink);
   }
 
+  .draft__topic:hover input:not(:checked) + span {
+    border-color: var(--ink);
+  }
+
+  .draft__cue:enabled:hover::before,
+  .draft__copy:hover {
+    color: var(--ink);
+  }
+
   .cta--quiet:hover {
     color: var(--accent-ink);
   }
@@ -4065,7 +4539,7 @@ body[data-site] > .frame {
     text-decoration-color: currentColor;
   }
 
-  .featured:hover .featured__title {
+  .featured__item:hover .featured__title {
     background-size: 100% 1px;
   }
 
@@ -4083,6 +4557,11 @@ body[data-site] > .frame {
     translate: var(--sp-2) 0;
   }
 
+  .viewer__hand:hover {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
   .gallery__item:hover .gallery__open {
     color: var(--ink);
   }
@@ -4092,6 +4571,11 @@ body[data-site] > .frame {
 @media (pointer: coarse) {
   :root {
     --tap: 44px;
+    /*
+      書き込む欄の字。iPhone の Safari は、16px より小さい字の欄に触れると画面ごと拡大し、
+      書き終えても戻さない。読む字の段（--fs-*）ではなく、この境目に合わせた値
+    */
+    --touch-field: 16px;
   }
 
   /*
@@ -4106,6 +4590,12 @@ body[data-site] > .frame {
 
   .filters a {
     padding-inline: var(--sp-5);
+  }
+
+  .finder__input,
+  .draft__head dd,
+  .draft__text {
+    font-size: var(--touch-field);
   }
 }
 
@@ -4970,7 +5460,9 @@ body[data-opening] .top > .brand {
   }
 
   .gallery__open,
-  .gallery__controls {
+  .gallery__controls,
+  .shot__open,
+  .viewer {
     display: none;
   }
 
@@ -4994,6 +5486,12 @@ body[data-opening] .top > .brand {
   この節はファイルの末尾に置く（素の規則より後ろに書いて上書きする）
 */
 @media (forced-colors: active) {
+  /* 選んだ種類の塗りは消えるので、下線で示す */
+  .draft__topic input:checked + span {
+    text-decoration: underline;
+    text-underline-offset: var(--sp-2);
+  }
+
   :is(.toc, .pillar__nav, .menu) a[aria-current='page'] {
     text-decoration: underline;
     text-underline-offset: var(--sp-3);

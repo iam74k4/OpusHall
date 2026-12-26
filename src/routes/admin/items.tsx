@@ -47,12 +47,13 @@ import {
   FormSection,
   FormVersion,
   ListSearch,
+  PublishSwitch,
   PublishToggle,
   Select,
   SlugRedirects,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
-import { itemDocumentHref, itemHref, Shot, StatusPill } from '../../ui/components'
+import { itemDocumentHref, itemHref, Shot } from '../../ui/components'
 import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
@@ -123,7 +124,7 @@ itemRoutes.get('/items', async (c) => {
         <div class="admin-head__title">
           <h1>作品</h1>
           <span class="crumbs">
-            公開 {live} 件 · 下書き {rows.length - live} 件
+            公開 {live} 件 · 非公開 {rows.length - live} 件
           </span>
         </div>
         {/* 押す手の言葉は日本語（CLAUDE.md「文言」）。区分はフォームの中で選ぶ */}
@@ -173,7 +174,7 @@ itemRoutes.get('/items', async (c) => {
                   KIND_LABEL[item.type],
                   item.platform?.label ?? item.category,
                   item.year,
-                  item.published ? '公開' : '下書き',
+                  item.published ? '公開' : '非公開',
                   ...item.tags.map(({ tag }) => tag),
                 ]
                   .filter(Boolean)
@@ -221,10 +222,9 @@ itemRoutes.get('/items', async (c) => {
                 <span class="row__col">{KIND_LABEL[item.type]}</span>
                 <span class="row__col">{item.platform?.label ?? item.category}</span>
                 <span class="row__col">{item.year}</span>
-                <StatusPill published={item.published} />
                 <span class="row__actions">
                   {/*
-                    見る手は1つ——公開中は公開ページ、下書きは保存済みのプレビュー（2つ並べると、
+                    見る手は1つ——公開中は公開ページ、非公開は保存済みのプレビュー（2つ並べると、
                     公開中の行では同じものが2回開いた）。編集は題のリンク、削除は編集画面の足元
                   */}
                   {item.published && itemHref(item) ? (
@@ -252,23 +252,14 @@ itemRoutes.get('/items', async (c) => {
                     </a>
                   )}
                   {/*
-                    公開と下書きを、編集フォームを開かずに切り替える（ページ構成の一覧と同じ手）。
+                    公開と非公開を、編集フォームを開かずに切り替える（ページ構成の一覧と同じ手）。
                     公開にするほうは編集フォームと同じ関門を通る（止めたらその作品の編集画面へ）
                   */}
-                  <form
-                    class="row__publish"
-                    method="post"
+                  <PublishSwitch
                     action={`/admin/items/${item.id}/publish`}
-                  >
-                    <input type="hidden" name="published" value={item.published ? '' : '1'} />
-                    <button
-                      class="icon-btn icon-btn--wide"
-                      type="submit"
-                      aria-label={`${item.title} を${item.published ? '下書きにする' : '公開する'}`}
-                    >
-                      {item.published ? '下書きにする' : '公開する'}
-                    </button>
-                  </form>
+                    name={item.title}
+                    published={item.published}
+                  />
                 </span>
               </li>
             )
@@ -280,7 +271,7 @@ itemRoutes.get('/items', async (c) => {
 })
 
 /*
-  一覧から公開と下書きを切り替える。下書きにするほうは無条件（長い中身でも引っ込められる）、
+  一覧から公開と非公開を切り替える。非公開にするほうは無条件（長い中身でも引っ込められる）、
   公開にするほうは編集フォームと同じ関門（publishErrors）を通し、止めたらその作品の編集画面へ
   送って理由を出す（GET /items/:id/edit の publish=blocked）
 */
@@ -306,7 +297,7 @@ itemRoutes.post('/items/:id/publish', async (c) => {
   return c.redirect(`/admin/items?saved=${savedParam(published)}#item-row-${id}`, 303)
 })
 
-// 保存済みの作品が、いま公開の関門を通るか（一覧の「公開する」と、止めたあとの編集画面が読む）
+// 保存済みの作品が、いま公開の関門を通るか（一覧のスイッチと、止めたあとの編集画面が読む）
 const itemPublishBlock = (item: schema.Item & { shots: schema.ItemShot[] }) =>
   publishErrors({
     kind: 'item',
@@ -335,7 +326,7 @@ type ItemFormData = {
   defaults?: ItemDefaults
   // この作品の前の slug（転送の行。itemRedirects）。編集でだけ渡す
   redirects?: string[]
-  // 一覧の「公開する」を関門が止めて来た（理由は errors。「公開する」に印を付けて描く）
+  // 一覧のスイッチを関門が止めて来た（理由は errors。「公開する」に印を付けて描く）
   publishBlocked?: boolean
   // 入力エラーで描き直すとき、送られてきた内容をそのまま返すために使う
   submitted?: Record<string, string>
@@ -1066,7 +1057,7 @@ const ItemForm = (props: ItemFormData) => {
             {/*
               代替テキストは画像そのものと別の欄。作品のページではこの画像が作品の
               見た目を伝える手段（読み上げでは代替テキストがその代わり）なので、画像を
-              公開するなら空にできない（公開の関門 publishErrors）。下書きでは空のまま保存できる
+              公開するなら空にできない（公開の関門 publishErrors）。非公開では空のまま保存できる
             */}
             <Field
               label="メインの画像の代替テキスト"
@@ -1350,7 +1341,7 @@ itemRoutes.get('/items/:id/edit', async (c) => {
   })
   if (!item) return c.notFound()
   const { members, platforms, contactEmail } = await formContext(c)
-  // 一覧の「公開する」を関門が止めて来た。理由がもう無ければ（別のタブで直した）ふつうの編集画面
+  // 一覧のスイッチを関門が止めて来た。理由がもう無ければ（別のタブで直した）ふつうの編集画面
   const blocked = c.req.query('publish') === 'blocked' ? itemPublishBlock(item) : null
   return c.html(
     <ItemForm
@@ -1370,7 +1361,7 @@ itemRoutes.get('/items/:id/edit', async (c) => {
 
 /*
   フォームの値を行の形にする。読めなかった値は errors に入れて返す
-  （下書きでも止める、受け取れない値）。
+  （非公開でも止める、受け取れない値）。
 
   担当メンバーとプラットフォームは、フォームを描いたときの選択肢（formContext）に
   在るものだけを受ける。別のタブでメンバーを消したあとで、古いフォームのまま
@@ -1475,12 +1466,12 @@ export function readItemForm(
 }
 
 /*
-  作品の、下書きでも止める値。いまは題だけ（空の題の作品は一覧でも名指しできない）。
+  作品の、非公開でも止める値。いまは題だけ（空の題の作品は一覧でも名指しできない）。
 
   説明文・本文の長さ、タグの数・リンクの本数、画像の代替テキストは、公開する
   ときにだけ見る（src/blocks.ts の publishErrors）。見ると、上限より前に保存された
   長い中身を持つ作品が「公開を外すことすらできない」行き止まりになる
-  （CLAUDE.md「下書きに戻す保存では長さを見ない」）。
+  （CLAUDE.md「非公開に戻す保存では長さを見ない」）。
 */
 export function itemValueErrors(values: { title: string }): Record<string, string> | null {
   return values.title ? null : { title: 'タイトルは必須です' }
@@ -1565,7 +1556,7 @@ function submittedItem(form: FormData): Record<string, string> {
   - ラベルと URL は両方要る。片方だけの行は、以前は知らせなしに捨てていた
   - 両方空の行（フォームが用意した空き）は数えない
 
-  下書きでも見る。長さではなく、受け取れない値なので（画像の種類と同じ）。
+  非公開でも見る。長さではなく、受け取れない値なので（画像の種類と同じ）。
 */
 export type ItemLink = { label: string; url: string }
 
@@ -1904,7 +1895,7 @@ itemRoutes.post('/items', async (c) => {
       400,
     )
 
-  // 画像の種類と大きさ、リンクの形は下書きでも見る。長さの話ではなく、受け取れない値
+  // 画像の種類と大きさ、リンクの形は非公開でも見る。長さの話ではなく、受け取れない値
   const picked = await pickImage(form, 'image')
   const icon = await pickImage(form, 'icon')
   const shots = await readNewShots(form)
@@ -2190,7 +2181,7 @@ itemRoutes.get('/items/:id/delete', async (c) => {
             </>
           ) : null}
           <br />
-          サイトから隠したいだけなら、編集で「公開する」を外すほうが安全です。
+          サイトから隠したいだけなら、一覧で非公開にするほうが安全です。
         </p>
       </Confirm>
     </AdminLayout>,

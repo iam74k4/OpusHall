@@ -4,6 +4,7 @@ import { FIXED_BLOCK_KEYS } from '../../blocks'
 import { ITEM_DOCUMENTS, ITEM_KINDS } from '../../domain'
 import type { AppEnv } from '../../env'
 import { filterQuery } from '../../ui/components'
+import { receiveMail } from './contact'
 import { robotsTxt, securityTxt, sitemapXml } from './crawl'
 import { serveImage } from './images'
 import { renderItem } from './item'
@@ -44,6 +45,9 @@ publicRoutes.get('/all', (c) => renderWholePage(c))
 publicRoutes.get('/profile', (c) => renderProfileAlias(c))
 
 publicRoutes.get('/', (c) => renderScreen(c, null))
+
+// Contact の欄から送る1通（contact.ts）。公開ページで書き込みを受けるのはここだけ
+publicRoutes.post('/contact', (c) => receiveMail(c))
 
 /*
   個人ページ。`/members/okazaki` は2語なので、catch-all の `/:screen/:page` と

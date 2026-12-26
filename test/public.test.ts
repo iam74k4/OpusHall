@@ -140,11 +140,11 @@ describe('トップページ', () => {
   it('公開中のものだけを出す', async () => {
     const member = await seedMember()
     await seedItem({ title: '公開のアプリ', memberId: member.id, platformKey: 'web' })
-    await seedItem({ title: '下書きのアプリ', memberId: member.id, published: 0 })
+    await seedItem({ title: '非公開のアプリ', memberId: member.id, published: 0 })
 
     const html = await okText('/all')
     expect(html).toContain('公開のアプリ')
-    expect(html).not.toContain('下書きのアプリ')
+    expect(html).not.toContain('非公開のアプリ')
   })
 
   it('区分の絞り込みは、両方の区分に項目があるときだけ並べる', async () => {
@@ -214,16 +214,16 @@ describe('トップページ', () => {
     expect(html).not.toContain('loading="lazy"')
   })
 
-  it('下書きのメンバーは名前もリンクも出さない', async () => {
-    const draft = await seedMember({ slug: 'draft', name: '下書きの人', published: 0 })
+  it('非公開のメンバーは名前もリンクも出さない', async () => {
+    const draft = await seedMember({ slug: 'draft', name: '非公開の人', published: 0 })
     await seedMember({ slug: 'shown', name: '公開の人' })
     await seedMember({ slug: 'shown2', name: 'もう一人' })
-    await seedItem({ title: '担当者が下書きのアプリ', memberId: draft.id })
+    await seedItem({ title: '担当者が非公開のアプリ', memberId: draft.id })
 
     const html = await okText('/all')
-    expect(html).toContain('担当者が下書きのアプリ')
+    expect(html).toContain('担当者が非公開のアプリ')
     expect(html).not.toContain('/members/draft')
-    expect(html).not.toContain('下書きの人')
+    expect(html).not.toContain('非公開の人')
   })
 })
 
@@ -1101,16 +1101,22 @@ describe('技術の小見出しと、英語の塊', () => {
 */
 describe('連絡先の行き先', () => {
   /*
-    写す手と相談の下書きは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
+    写す手と相談のメールは補助（site-behavior.ts）が動くときだけの手。押しても何も起きない手を
     見せないよう HTML では hidden で置き、実際の動きは npm run check:site が確かめる
   */
-  it('写す手と相談の下書きは hidden で置く。受付を止めているあいだと全体ページには下書きを置かない', async () => {
+  it('写す手と相談のメールは hidden で置く。受付を止めているあいだと全体ページには送る欄を置かない', async () => {
     await seedMember()
     const open = mainOf(await okText('/contact'))
     expect(open).toMatch(/<button class="contact-list__copy"[^>]* hidden="">/)
-    expect(open).toMatch(/<div class="draft"[^>]* hidden="">/)
+    expect(open).toMatch(/<form class="draft" method="post" action="\/contact"[^>]* hidden="">/)
     expect(open.match(/<input type="radio" name="topic"/g)).toHaveLength(MAIL_TOPICS.length)
     expect(open.match(/ checked=""/g)).toHaveLength(1)
+    // 手がかりは種類ごとに1組ずつ置き、見えるのは選んだ種類のものだけ。件名も選んだ種類のもの
+    expect(open.match(/<ul class="draft__cues"/g)).toHaveLength(MAIL_TOPICS.length)
+    expect(open.match(/<ul class="draft__cues"[^>]* hidden="">/g)).toHaveLength(
+      MAIL_TOPICS.length - 1,
+    )
+    expect(open).toContain(`aria-live="polite">${MAIL_TOPICS[0].subject}</dd>`)
     expect(mainOf(await okText('/all'))).not.toMatch(/class="(?:draft|contact-list__copy)"/)
 
     await saveSiteSettings(db(), { ...SITE, availability: 'closed' })
@@ -1151,12 +1157,8 @@ describe('連絡先の行き先', () => {
     for (const path of ['/contact']) {
       const main = mainOf(await okText(path))
       expect(main, path).toContain(`href="${SITE.github}"`)
-      // メールの手は、表のアドレスと、補助が動くときだけ現れる相談の下書きの2つだけ
-      const [before = '', draft = ''] = main.split(
-        /<div class="draft" data-draft="[^"]+" hidden="">/,
-      )
-      expect(before.match(/mailto:/g) ?? [], path).toHaveLength(1)
-      expect(draft.match(/mailto:/g) ?? [], path).toHaveLength(1)
+      // メールのアプリを開く手は表のアドレスだけ。相談のメールは、このページから送る
+      expect(main.match(/mailto:/g) ?? [], path).toHaveLength(1)
     }
   })
 
@@ -1244,7 +1246,8 @@ describe('締めのページ（Contact）', () => {
         `<div class="contact"><div class="contact__body"><div class="contact__main"><p class="contact__lead">${lead}</p><dl class="contact-list">`,
       ),
     ).toBe(true)
-    expect(contact.match(/<p\b/g)).toHaveLength(1)
+    // 送る欄より前の文は、誘いの1文だけ
+    expect(contact.split('<form class="draft"')[0]?.match(/<p\b/g)).toHaveLength(1)
     expect(contact).not.toContain('class="availability"')
     expect(contact).not.toContain('class="steps"')
     expect(contact).not.toContain('Location')
@@ -1403,7 +1406,7 @@ describe('ページの URL', () => {
     expect(home).not.toContain('href="/projects"')
   })
 
-  it('入口の作品は、並びの先頭から見て画像を持つ公開中の1件。無ければ置かない', async () => {
+  it('入口の作品は、並びの先頭から画像を持つ公開中のもの。見えるのは先頭の1件。無ければ置かない', async () => {
     await seedMember()
     await seedItem({ slug: 'plain', title: '画像なし', year: '2026' })
     await seedItem({ slug: 'draft', year: '2026', imageUrl: '/images/items/d.png', published: 0 })
@@ -1413,7 +1416,10 @@ describe('ページの URL', () => {
     await touch()
     const home = mainOf(await okText('/'))
     expect(home.match(/class="featured"/g)).toHaveLength(1)
-    expect(home).toContain('<a class="featured" href="/apps/item/new">')
+    expect(home).toContain('<a class="featured__item" href="/apps/item/new">')
+    // 2件目からは畳んでおき、替える番号は補助が動くときだけ現れる
+    expect(home).toMatch(/<a class="featured__item" href="\/apps\/item\/old" hidden(="")?>/)
+    expect(home).toMatch(/<div class="featured__hands" data-featured-hands="" hidden(="")?>/)
     expect(home).toContain(
       '<img src="/images/items/n.png" alt="" loading="lazy" decoding="async"/>',
     )
@@ -1646,8 +1652,8 @@ describe('作品1件の恒久リンク', () => {
     expect((await get('/apps/item/appmixer')).status).toBe(200)
   })
 
-  it('下書きの作品は 404。URL を知っている人にだけ見える下書きを作らない', async () => {
-    await seedItem({ title: '下書きのアプリ', slug: 'draft-one', published: 0 })
+  it('非公開の作品は 404。URL を知っている人にだけ見える作品を作らない', async () => {
+    await seedItem({ title: '非公開のアプリ', slug: 'draft-one', published: 0 })
     expect((await get('/apps/item/draft-one')).status).toBe(404)
   })
 
@@ -1849,7 +1855,7 @@ describe('作品1件の恒久リンク', () => {
     // 画像は文の列の横に並ぶ組み方（900 以上。app.css の .detail--shot）
     expect(main).toContain('<div class="detail detail--shot">')
     expect(main).toContain(
-      '<figure class="shot"><img src="/images/items/appmixer-ab12.png" alt="音量ミキサーの画面" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/appmixer-ab12.png" alt="音量ミキサーの画面" decoding="async" fetchpriority="high"/>',
     )
     /*
       説明（目録の2文）のあとに、本文の小節。以前は本文を次の画面（…/story）に分け、
@@ -1931,10 +1937,13 @@ describe('作品の画像の見せ方', () => {
     })
     const main = mainOf(await okText('/apps/item/one'))
     expect(main).toContain(
-      '<figure class="shot"><img src="/images/items/one-aaaaaaaa.png" alt="一枚の画面" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/one-aaaaaaaa.png" alt="一枚の画面" decoding="async" fetchpriority="high"/>',
     )
     expect(main).not.toContain('class="gallery"')
     expect(main).not.toContain('id="screenshots"')
+    // 画面いっぱいで見る手は、補助が動くときだけ現れる。閉じた枠はページに1つ
+    expect(main).toMatch(/<button type="button" class="shot__open"[^>]* hidden(="")?>/)
+    expect(main.match(/<dialog class="viewer"/g)).toHaveLength(1)
   })
 
   it('メインの画像が無い作品は、ほかの画像の1枚目がその作品の顔（共有カード・説明の組の絵）', async () => {
@@ -1950,7 +1959,7 @@ describe('作品の画像の見せ方', () => {
     await touch()
     const page = await okText('/apps/item/face')
     expect(mainOf(page)).toContain(
-      '<figure class="shot"><img src="/images/items/face-aaaaaaaa.png" alt="ほかの画像の1枚目" decoding="async" fetchpriority="high"/></figure>',
+      '<figure class="shot"><img src="/images/items/face-aaaaaaaa.png" alt="ほかの画像の1枚目" decoding="async" fetchpriority="high"/>',
     )
     expect(page).toContain(
       `<meta property="og:image" content="${SITE.origin}/images/items/face-aaaaaaaa.png"/>`,
@@ -2250,7 +2259,7 @@ describe('作品の本文（Story）', () => {
   it('前の本文の画面（…/story）は、作品のページの #story へ 301。本文が無ければページの頭へ', async () => {
     await seedItem({ title: 'AppMixer', slug: 'appmixer', body: STORY, sortOrder: 10 })
     await seedItem({ title: 'AllTasks', slug: 'alltasks', sortOrder: 20 })
-    await seedItem({ title: '下書き', slug: 'draft', body: STORY, published: 0, sortOrder: 30 })
+    await seedItem({ title: '非公開', slug: 'draft', body: STORY, published: 0, sortOrder: 30 })
 
     const told = await get('/apps/item/appmixer/story')
     expect(told.status).toBe(301)
@@ -2259,7 +2268,7 @@ describe('作品の本文（Story）', () => {
     const plain = await get('/apps/item/alltasks/story')
     expect(plain.status).toBe(301)
     expect(plain.headers.get('location')).toBe('/apps/item/alltasks')
-    // 下書きの作品は、転送もしない
+    // 非公開の作品は、転送もしない
     expect((await get('/apps/item/draft/story')).status).toBe(404)
     // 行き先は本文の有無で変わるので、ブラウザには覚えさせない
     expect(told.headers.get('cache-control')).toBe('no-cache')
@@ -2396,7 +2405,7 @@ describe('メンバーページ', () => {
     expect(await response.text()).toContain('<h1 class="nameplate__name">岡崎 昂功</h1>')
   })
 
-  it('下書きなら 404', async () => {
+  it('非公開なら 404', async () => {
     await seedMember({ slug: 'hidden', published: 0 })
     expect((await get('/members/hidden')).status).toBe(404)
   })
@@ -2601,7 +2610,7 @@ describe('個人ページは1ページ', () => {
     expect(main).toContain('準備中です')
   })
 
-  it('下書きのメンバーは、ページも前の続きの URL も 404', async () => {
+  it('非公開のメンバーは、ページも前の続きの URL も 404', async () => {
     await seedMember({ slug: 'hidden', published: 0, ...FULL })
 
     for (const path of ['/members/hidden', '/members/hidden/skills', '/members/hidden/career/2']) {
@@ -3255,10 +3264,10 @@ describe('robots.txt と sitemap.xml', () => {
     expect(locs.filter((loc) => loc?.startsWith(`${SITE.origin}/projects/`))).toEqual([])
   })
 
-  it('出ないページは載せない。下書きも、絞り込み付きの URL も', async () => {
-    await seedMember({ slug: 'draft', name: '下書きの人', published: 0 })
+  it('出ないページは載せない。非公開も、絞り込み付きの URL も', async () => {
+    await seedMember({ slug: 'draft', name: '非公開の人', published: 0 })
     await seedMember()
-    await seedItem({ type: 'app', title: '下書きのアプリ', slug: 'hidden', published: 0 })
+    await seedItem({ type: 'app', title: '非公開のアプリ', slug: 'hidden', published: 0 })
     await seedItem({ type: 'app', slug: 'shown' })
 
     const xml = await okText('/sitemap.xml')
@@ -3270,14 +3279,14 @@ describe('robots.txt と sitemap.xml', () => {
     expect(xml).toContain('/apps/item/shown')
   })
 
-  it('同じ URL は1度だけ並べる。全部下書きでも入口は載る', async () => {
+  it('同じ URL は1度だけ並べる。全部非公開でも入口は載る', async () => {
     await seedMember()
     await seedItem({ type: 'app' })
 
     const locs = [...(await okText('/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)]
     expect(new Set(locs.map((match) => match[1])).size).toBe(locs.length)
 
-    // 置いたものが全部下書きでも、入口は 200 のまま（「まだ何も置いていません」）
+    // 置いたものが全部非公開でも、入口は 200 のまま（「まだ何も置いていません」）
     await db().insert(schema.blocks).values({ type: 'hero', published: 0, sortOrder: 10 })
     expect((await get('/')).status).toBe(200)
     expect(await okText('/sitemap.xml')).toContain(`<loc>${SITE.origin}/</loc>`)
@@ -4166,7 +4175,7 @@ describe('前の URL', () => {
     expect(moved.headers.get('location')).toBe('/apps/item/app-mixer')
     // 前の区分の URL でも、いまの URL へ
     expect((await get('/works/item/appmixer')).headers.get('location')).toBe('/apps/item/app-mixer')
-    // 下書きにしたら、送る先ごと無い
+    // 非公開にしたら、送る先ごと無い
     await db().update(schema.items).set({ published: 0 })
     await touch()
     expect((await get('/apps/item/appmixer')).status).toBe(404)

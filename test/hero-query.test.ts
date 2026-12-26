@@ -50,7 +50,7 @@ describe('入口の取得', () => {
           published: 1,
         },
         { type: 'work', title: '古い', year: '2010', memberId: second.id, published: 1 },
-        { type: 'app', title: '下書き', year: '1990', published: 0 },
+        { type: 'app', title: '非公開', year: '1990', published: 0 },
       ])
 
     const { html, statements } = await uncachedHero('?kind=app&member=first')
@@ -62,7 +62,7 @@ describe('入口の取得', () => {
     for (const sql of itemQueries) {
       expect(sql).not.toMatch(/"body"|"story_\w+"|"summary"|"item_(tags|links|shots)"|\bmin\(/i)
     }
-    // 件数でない1本は、入口に置く作品（findFeaturedItem）。1件で止める
+    // 件数でない1本は、入口に置く作品（listFeaturedItems）。件数を決めて止める
     const rows = itemQueries.filter((sql) => !/\bcount\(/i.test(sql))
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatch(/\blimit\b/i)

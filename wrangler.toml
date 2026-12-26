@@ -43,10 +43,8 @@ binding = "CF_VERSION_METADATA"
 
 # --- 作成してから id を入れ、コミットすること -----------------------------
 #   wrangler d1 create opusmeum
-# database_name はこのリポジトリの中の呼び名で、コマンド（wrangler d1 … opusmeum）は下の
-# database_id を引く。D1 は名前を替えられないので、ダッシュボードの名前は前の名前（opushall）の
-# まま。名前までそろえるなら、名前の合う D1 を作って中身を写す（README の「名前を替えたときの
-# 移り方」の 9）
+# 名前はダッシュボードの D1 と同じ opusmeum。コマンド（wrangler d1 … opusmeum）は下の database_id を
+# 引くので、D1 を作り直したら id も差し替える
 #   wrangler kv namespace create MEDIA
 # ローカル（wrangler dev・テスト）は id を見ないので、この値のままでも動く。
 # id は秘密ではない。TO_BE_CREATED のままだと、本番に触れる入口（deploy ワークフロー・
@@ -54,7 +52,7 @@ binding = "CF_VERSION_METADATA"
 [[d1_databases]]
 binding = "DB"
 database_name = "opusmeum"
-database_id = "4a522025-102e-45f1-a95a-8a7b1f54cbc7"
+database_id = "1967ce30-6102-4b36-9c77-5795b62d1910"
 migrations_dir = "drizzle"
 
 [[kv_namespaces]]
@@ -74,6 +72,20 @@ name = "LOGIN_RATE_LIMIT"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
 
+# Contact の送信（POST /contact。src/routes/public/contact.ts）の回数の上限。IP ごとに 60 秒で 3 回
+[[ratelimits]]
+name = "CONTACT_RATE_LIMIT"
+namespace_id = "1002"
+simple = { limit = 3, period = 60 }
+
+# Contact の送信を持ち主へ届ける口（Cloudflare Email Service）。宛先は確認済みのアドレス1つ、差出人は
+# このドメインの1つに縛る——送信の口が破られても、ほかの人へは送れない。確認済みの宛先へは
+# 無料プランで送れる。先に1度だけ `wrangler email sending enable opusmeum.dev`（DNS に SPF・DKIM などが足される）
+[[send_email]]
+name = "CONTACT_MAIL"
+destination_address = "iam74k4@gmail.com"
+allowed_sender_addresses = ["contact@opusmeum.dev"]
+
 # 管理画面に最初に owner として紐づけてよいアカウント（src/env.ts）。どちらも公開してよい値。
 # GitHub は数値のユーザー id（ログイン名ではない）、Google は確認済みのメールアドレス。
 # 効くのは値ごとに最初の紐づけ1度だけ（使った記録は D1 の owner_claims）。以後は
@@ -82,6 +94,8 @@ simple = { limit = 10, period = 60 }
 [vars]
 OWNER_GITHUB_ID = "118629892"
 OWNER_GOOGLE_EMAIL = "iam74k4@gmail.com"
+# Contact の送信の宛先。上の [[send_email]] の destination_address と同じ値にする
+CONTACT_TO = "iam74k4@gmail.com"
 
 # OAuth のクライアントは secret で渡す（開発は .dev.vars）。片方だけでもよい
 #   wrangler secret put GITHUB_CLIENT_ID

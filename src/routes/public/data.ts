@@ -108,8 +108,8 @@ export type TopData = {
     全体ページ（/all）では null——全部が同じ文書に並ぶので、送り出す先が無い。
   */
   band: BandData | null
-  // 入口に置く作品1件（queries.ts の findFeaturedItem）。入口のページを描くときだけ渡す
-  featured?: FeaturedItem | null
+  // 入口に置く作品（queries.ts の listFeaturedItems）。入口のページを描くときだけ渡す
+  featured?: FeaturedItem[]
   /*
     1人のサイトで Team を置いているなら、その人（profileOf）。Team のブロックは
     ページを作らず、その位置にこの人のページが並ぶ。全体ページでは Team のカードの

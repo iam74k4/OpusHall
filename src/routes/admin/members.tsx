@@ -25,11 +25,12 @@ import {
   FormParts,
   FormSection,
   FormVersion,
+  PublishSwitch,
   PublishToggle,
   SlugRedirects,
 } from '../../ui/AdminForm'
 import { AdminLayout } from '../../ui/AdminLayout'
-import { Avatar, StatusPill } from '../../ui/components'
+import { Avatar } from '../../ui/components'
 import { ExternalIcon } from '../../ui/icons'
 import {
   commitWithImage,
@@ -111,10 +112,9 @@ memberRoutes.get('/members', async (c) => {
                 <span class="row__sub">/members/{member.slug}</span>
               </span>
               <span class="row__col">{member.role}</span>
-              <StatusPill published={member.published} />
               <span class="row__actions">
                 {/*
-                  見る手は1つ——公開中はその人のページ、下書き（ページは 404）は保存済みのプレビュー。
+                  見る手は1つ——公開中はその人のページ、非公開（ページは 404）は保存済みのプレビュー。
                   編集は名前のリンク、削除は編集画面の足元
                 */}
                 {member.published ? (
@@ -141,21 +141,12 @@ memberRoutes.get('/members', async (c) => {
                     <span class="icon-btn__text">プレビュー</span>
                   </a>
                 )}
-                {/* 公開と下書きの切り替え。公開にするほうは編集フォームと同じ関門を通る */}
-                <form
-                  class="row__publish"
-                  method="post"
+                {/* 公開と非公開の切り替え。公開にするほうは編集フォームと同じ関門を通る */}
+                <PublishSwitch
                   action={`/admin/members/${member.id}/publish`}
-                >
-                  <input type="hidden" name="published" value={member.published ? '' : '1'} />
-                  <button
-                    class="icon-btn icon-btn--wide"
-                    type="submit"
-                    aria-label={`${member.name} を${member.published ? '下書きにする' : '公開する'}`}
-                  >
-                    {member.published ? '下書きにする' : '公開する'}
-                  </button>
-                </form>
+                  name={member.name}
+                  published={member.published}
+                />
               </span>
             </li>
           ))}
@@ -184,7 +175,7 @@ const MemberForm = (props: {
   values?: Record<string, string>
   // この人の前の slug（転送の行。memberRedirects）。編集でだけ渡す
   redirects?: string[]
-  // 一覧の「公開する」を関門が止めて来た（理由は errors。「公開する」に印を付けて描く）
+  // 一覧のスイッチを関門が止めて来た（理由は errors。「公開する」に印を付けて描く）
   publishBlocked?: boolean
 }) => {
   const member = props.member
@@ -532,7 +523,7 @@ memberRoutes.get('/members/:id/edit', async (c) => {
   })
   if (!member) return c.notFound()
   const [{ total } = { total: 0 }] = await db(c).select({ total: count() }).from(schema.members)
-  // 一覧の「公開する」を関門が止めて来た。理由がもう無ければ、ふつうの編集画面
+  // 一覧のスイッチを関門が止めて来た。理由がもう無ければ、ふつうの編集画面
   const blocked =
     c.req.query('publish') === 'blocked'
       ? publishErrors({ kind: 'member', headline: member.headline })
@@ -552,7 +543,7 @@ memberRoutes.get('/members/:id/edit', async (c) => {
 })
 
 /*
-  一覧から公開と下書きを切り替える（作品の一覧と同じ）。公開にするほうは関門を通し、止めたら
+  一覧から公開と非公開を切り替える（作品の一覧と同じ）。公開にするほうは関門を通し、止めたら
   その人の編集画面へ送って理由を出す
 */
 memberRoutes.post('/members/:id/publish', async (c) => {
@@ -580,7 +571,7 @@ export function readMemberForm(form: FormData, existing?: schema.Member) {
 
   return {
     form,
-    // 下書きでも止める、受け取れない値（並び順が数でない）
+    // 非公開でも止める、受け取れない値（並び順が数でない）
     errors: Object.keys(errors).length ? errors : null,
     // 読めなかった並び順は、打ったままの字を欄へ返す（倒した数を見せない）
     typed: (sortOrder.error ? { sortOrder: sortOrder.text } : {}) as Record<string, string>,
@@ -605,10 +596,10 @@ export function readMemberForm(form: FormData, existing?: schema.Member) {
 }
 
 /*
-  メンバーの、下書きでも止める値（受け取れない値）。氏名が空・通らない GitHub。
+  メンバーの、非公開でも止める値（受け取れない値）。氏名が空・通らない GitHub。
 
   大見出しの長さはここでは見ない。公開するときにだけ見る（src/blocks.ts の
-  publishErrors）——下書きの保存でも長さを見ていたころは、上限より前に保存された
+  publishErrors）——非公開の保存でも長さを見ていたころは、上限より前に保存された
   長い中身の人が「公開を外すことすらできない」行き止まりになっていた。
 */
 export function memberErrors(values: {
@@ -622,7 +613,7 @@ export function memberErrors(values: {
     GitHub は https:// で始まる絶対 URL だけ。公開ページも同じ検査（isHttpsUrl）で
     落とすので、ここで通さないと「保存できたのにサイトに出ない」になる。
     「github.com/…」のように頭を省くと相対 URL になって 404、javascript: は
-    公開ページの href に載る。下書きでも見る——長さではなく、受け取れない値
+    公開ページの href に載る。非公開でも見る——長さではなく、受け取れない値
   */
   if (values.github && !isHttpsUrl(values.github)) {
     errors.github = 'https:// で始まる URL を入れてください（例: https://github.com/…）'
@@ -910,7 +901,7 @@ memberRoutes.get('/members/:id/delete', async (c) => {
             </>
           ) : null}
           <br />
-          サイトから隠したいだけなら、編集で「公開する」を外すほうが安全です。
+          サイトから隠したいだけなら、一覧で非公開にするほうが安全です。
         </p>
       </Confirm>
     </AdminLayout>,

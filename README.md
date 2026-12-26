@@ -6,7 +6,7 @@
 名前は OpusMeum（ラテン語の opus meum。私の作品）。前の名前は OpusHall（その前は AstLog）で、
 リポジトリ・Worker・クッキーとヘッダの名前も opusmeum にそろえた。公開先は独自ドメイン
 `opusmeum.dev`。前の名前のドメイン `opushall.dev` と `astlog.dev` は同じパスへ 301 で送るためだけに
-残す（`src/site.ts` の `LEGACY_HOSTS`。移り方は「本番に出す」の「名前を替えたときの移り方」）。
+残す（`src/site.ts` の `LEGACY_HOSTS`。経緯は「本番に出す」の「前の名前から移ったこと」）。
 
 - 公開先: `https://opusmeum.dev`
 - 管理画面: `https://opusmeum.dev/admin`
@@ -35,14 +35,17 @@ workers.dev とプレビュー URL は無効。公開はデプロイ後で、購
 
 ランタイム依存は Hono と Drizzle だけ。
 開発ツールの間接依存（undici・sharp・旧 esbuild loader）は、セキュリティ修正版へ
-`package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**内容と導線は JavaScript なしで成立する**。
+`package.json` の overrides で固定し、型・テスト・ビルドと Drizzle の schema export を確認する。**文・作品・連絡先はサーバーが描き、JavaScript は操作を良くするところに使う**。
 動き（入口の読み込みの幕と
 幕開け・画面に入るときの現れ方・ページの切り替え）は CSS だけで付ける（読み込みの幕は
 外から入口へ来たときだけ）。飾りの形は持たず、字と罫線だけで組む
 （`CLAUDE.md` の「動き」「飾り」）。
 絞り込み・一覧をさがす欄・ページの移動は URL とサーバー、管理画面は HTML フォームと 303 で動く。
 公開ページの補助（`src/ui/site-behavior.ts`。さがす欄をその場で効かせる・Projects の行の横の見本・
-作品のショーケース・Contact のアドレスを写す手と相談の下書き）は、動けば足す手触りだけ。
+作品のショーケースと、画像を画面いっぱいで見る枠・入口の作品の見比べ・Contact のアドレスを写す手と相談のメール）は、
+どのページも同じ1本。
+相談のメールは1通のメールの姿の紙で、種類を選ぶと件名・書き出しの例・手がかりが替わり、Send で持ち主のアドレスへ
+届く（`POST /contact`。サイトは中身を残さない。書いた文は、そのタブのあいだだけ読む人のブラウザに残る）。
 全部の応答に CSP（公開ページと管理画面の HTML は各補助の exact SHA-256 だけ、それ以外は `script-src 'none'`）と
 `X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`
 を付ける。任意の script は許さない。管理画面は `Cache-Control: no-store` と
@@ -208,6 +211,20 @@ IPv6 は /64 ごと。多くの IP からの分はこれでは止まらない。
 npx wrangler d1 execute opusmeum --remote --command "DELETE FROM sessions"
 ```
 
+## Contact から届くメール
+
+Contact の「Write an email」から送られた1通は、Cloudflare Email Service で持ち主のアドレスへ届く
+（`src/routes/public/contact.ts`）。差出人は `contact@opusmeum.dev`、返信先は書いた人のアドレスなので、
+届いたメールにそのまま返信できる。中身は D1 にもログにも残さない。
+
+- 宛先は `wrangler.toml` の `[[send_email]]` の `destination_address` と `[vars]` の `CONTACT_TO`（同じ値）。
+  替えるなら、先に Cloudflare の Email Routing の宛先で確認を済ませる。確認済みの宛先へは無料プランで送れる
+- 最初に1度だけ、差出人のドメインを登録する（DNS に SPF・DKIM などの記録が足される）。
+  `npx wrangler email sending enable opusmeum.dev`
+- 同じ IP からは 60 秒に 3 回まで。自動の送信は、人には見えない欄と送り元の検査で断る。それでも
+  迷惑な送信が続くなら、サイト設定の受付状況を「止めている」にすると、送る欄ごと消える
+- 手元の `npm run dev` では送信は模擬だけで、外へは出ない
+
 ## 公開する文言と連絡先を設定する
 
 管理画面（`/admin`）に入ると作品の一覧が開く。左の並びは作品・プロフィール・サイト設定の3つ。
@@ -219,10 +236,10 @@ Skills・Career・設定、サイト設定は 入口・連絡先・受付状況�
 （12 / 32）を出す。JS 無効時は切り替えが出ず、部品が上から順に並ぶ（基本より後ろは畳んだ欄で、頭を押して開く）。
 ![管理画面の作品の一覧](docs/admin-items.png)
 
-作品の一覧は公開ページと同じ並び（区分を混ぜた順）の1つだけで、頭に公開/下書きの件数を出す。行の手は
-「見る」（公開中は公開ページ、下書きは保存済みのプレビュー）と「公開する / 下書きにする」の2つ（メンバーの
-一覧も同じ）。編集は名前、削除は編集画面の「設定」の足元、同じ年の中の順は編集画面の「並び順」の数で決める。
-作品が 8 件を超えたら、一覧の頭に「作品をさがす」欄が出る（題・説明・区分・技術の名前・公開/下書きで絞る）。
+作品の一覧は公開ページと同じ並び（区分を混ぜた順）の1つだけで、頭に公開/非公開の件数を出す。行の手は
+「見る」（公開中は公開ページ、非公開は保存済みのプレビュー）と公開 / 非公開のスイッチの2つ（メンバーの
+一覧も同じ）。スイッチは押すとその場で切り替わる（JS 無効時は、送ってその行へ戻る）。編集は名前、削除は編集画面の「設定」の足元、同じ年の中の順は編集画面の「並び順」の数で決める。
+作品が 8 件を超えたら、一覧の頭に「作品をさがす」欄が出る（題・説明・区分・技術の名前・公開/非公開で絞る）。
 区分（個人開発 / 業務）は「＋ 作品を追加」のフォームの頭で選ぶ。プラットフォームの選択肢（作品 →
 プラットフォーム）と、使っている容量・外した画像の控え（サイト設定 → 画像と容量）も管理画面から扱う。
 保存操作（公開の切り替え・保存・保存前にプレビューの1段）はスクロール中も下部に残り、入力エラーは先頭の一覧から該当欄へ移れる（その欄のある部品へ切り替わる）。保存すると同じ編集画面の同じ位置へ戻る（開いていた欄も開いたまま）。
@@ -259,7 +276,7 @@ npm run lint      # 警告も落とす（--error-on-warnings）。直すなら n
 npm test          # workerd 上で D1・KV ごと動かす
 npm run check:fit # レイアウト——はみ出し・切り取り・上の帯の貼り付け（ブラウザで実測）
 npm run check:admin # 管理画面の実フォーム——入力・競合・プレビュー・スマホ表示（ブラウザで実測）
-npm run check:site  # 公開ページの補助——ショーケース・さがす欄・横の見本・写す手と相談の下書き・JS 無し・CSP（ブラウザで実測）
+npm run check:site  # 公開ページの補助——ショーケース・画面いっぱいの画像・さがす欄・横の見本・入口の作品・写す手と相談のメール・JS 無し・CSP（ブラウザで実測）
 npm run check:restore  # deploy が残す D1 の写しを、空の D1 に戻せるか
 npm run check:media-restore # 削除画像の控えから戻せるか
 ```
@@ -362,7 +379,7 @@ OAuth のクライアントの secret も入れる（上の「管理画面に入
 
 本番の写しを暗号化する鍵も作る。deploy は本番の D1 と画像の写しを artifact に残すが
 （下の「出す」）、このリポジトリは公開で、artifact は GitHub に入れる人なら誰でも落とせる。
-写しには下書き・削除した画像の控え・メンバーの連絡先が入るので、[age](https://age-encryption.org)
+写しには非公開の作品・削除した画像の控え・メンバーの連絡先が入るので、[age](https://age-encryption.org)
 の公開鍵で暗号化した1つのファイルだけを置く。
 
 ```bash
@@ -450,85 +467,25 @@ https://github.com/actions/<名前>` で引き直し、行末のタグ名も直�
 を自分で通すこと。
 写しも自分で取る（下の「戻す」の2本の `d1 export`）。
 
-### 名前を替えたときの移り方
+### 前の名前から移ったこと
 
-前の名前（OpusHall）の本番から移るときに1度だけ、この順でやる。コードの側は済んでいる
-（Worker の名前・Custom Domain・クッキーとヘッダの名前・`opushall.dev` からの 301）。AstLog から
-OpusHall へ移ったときも同じ順だった。
+AstLog から OpusHall へ 2026-12-17 に、OpusHall から OpusMeum へ 2026-12-25 に移った。リポジトリ・
+Worker・D1・KV の名前はどれも opusmeum で、前の Worker `opushall` と前の D1 `astlog`・`opushall` は
+もう無い（D1 は名前を替えられないので、`opusmeum` を作って中身を写した。写した手順は、この節の
+前の版を git の履歴で見る）。
 
-1. `opusmeum.dev` を、本番と同じ Cloudflare のアカウントにゾーンとして置く
-   （Cloudflare Registrar で買えばそのまま置かれる）。DNS のレコードは足さない——
-   Custom Domain がデプロイのときに自分で作る。ゾーンが無いまま出すと、deploy は Custom Domain を
-   付ける所で落ちる（前の Worker は `opushall.dev` を出し続ける）
-2. OAuth のコールバックを新しいドメインへ向ける。Google のクライアントには
-   `https://opusmeum.dev/admin/auth/google/callback` を足す（`opushall.dev` のものは移り終えてから
-   消す）。本番で GitHub のログインも使っているなら、本番用 OAuth App はコールバックを1つしか
-   持てないので、Homepage URL を `https://opusmeum.dev`、Authorization callback URL を
-   `https://opusmeum.dev/admin/auth/github/callback` に書き換える（この時点から前の Worker の
-   GitHub ログインは通らない。公開ページは動く）
-3. 新しい Worker `opusmeum` に secret を入れる。secret は Worker ごとに持つので、前の
-   Worker `opushall` から引き継がれない。入れるのは前の Worker が持っていたものだけ
-   （`npx wrangler secret list --name opushall` で名前が見える。値は読めないので、提供元の画面から
-   写す）。`--name` を付けるのは、移る前の main で打っても `wrangler.toml` の前の名前に
-   入らないように。まだ無い Worker への `secret put` は空の Worker を作ってよいかを聞くので承ける。
-   **入れずに出すと、公開ページは動くが管理画面に入れない**
+前の名前で残しているものは、使っているから残している。
 
-   ```bash
-   npx wrangler secret put GOOGLE_CLIENT_ID --name opusmeum
-   npx wrangler secret put GOOGLE_CLIENT_SECRET --name opusmeum
-   # 本番で GitHub のログインも使うなら
-   npx wrangler secret put GITHUB_CLIENT_ID --name opusmeum
-   npx wrangler secret put GITHUB_CLIENT_SECRET --name opusmeum
-   ```
+- **ドメイン `opushall.dev` と `astlog.dev`**: 前の URL を同じパスへ 301 で送る。Nonet の販売ページと
+  アップデートの配信（`nonet.opushall.dev`）、問い合わせのメール（`support@astlog.dev`）も、この
+  ドメインの下にある。登録を切らすと、301 だけでなく、配ったアプリに更新が届かなくなる
+- **Search Console の `astlog.dev`**: 「アドレス変更」で `opusmeum.dev` へ移ったことを届けてある
+  （2026-12-26）。Google は届け出から 180 日、前のプロパティと 301 を見るので、そのあいだは外さない。
+  `opusmeum.dev` と `astlog.dev` の DNS の TXT（`google-site-verification`）は所有権の確認なので消さない
+- **Worker `opusmeum-placeholder`**: `www.opusmeum.dev` を `opusmeum.dev` へ送る
 
-4. リポジトリの名前を `OpusMeum` に替える（GitHub の Settings → General → Repository name）。
-   `scripts/setup-production.mjs` は新しい名前（`iam74k4/OpusMeum`）を引くので、替える前に
-   走らせると見つからずに落ちる。GitHub は前の URL からの転送を残すが、手元の clone は
-   向け直しておく（`git remote set-url origin https://github.com/iam74k4/OpusMeum.git`）
-5. いつもどおり deploy ワークフローで出す（上の「出す」）。写しと移行は前と同じ D1 に当たる——
-   `wrangler.toml` の `database_name`（`opusmeum`）はリポジトリの中の呼び名で、`database_id` は
-   前のまま（ダッシュボードの名前は `opushall`）。名前の合う D1 へは 9 で移す。`wrangler deploy` は
-   新しい Worker `opusmeum` に3つの Custom Domain を付け、前の Worker に付いていた `opushall.dev` と
-   `astlog.dev` はこのとき付け替わる（Actions の中では確認なしで付け替える。手元の
-   `npm run deploy` なら聞かれるので承ける）
-6. 確かめる。`https://opusmeum.dev` が開くこと、`https://opushall.dev/projects` と
-   `https://astlog.dev/projects` が `https://opusmeum.dev/projects` へ 301 で送られること、
-   `/admin` に入り直せること（ドメインもクッキーの名前も替わったので、前のログインは切れている。
-   紐づけは D1 の `user_identities` にあるので、`[vars]` はそのままで入れる）。作品に前の名前が
-   残っていれば（Projects の OpusHall の行など）、管理画面で名前と slug を直す（前の URL は 301 で残る）
-7. 新しい Worker で一通り確かめたら、前の Worker を消す（ダッシュボードの Workers & Pages か
-   `npx wrangler delete --name opushall`）。`opushall.dev` はもう付け替えてあるので落ちない。
-   `wrangler rollback` は同じ名前の Worker の版にしか戻らないので、名前を替える前の姿へ
-   戻す手は、前の Worker が残っているあいだ（ダッシュボードで Custom Domain を前の Worker へ
-   付け直す）だけ
-8. 提供元のログイン画面に出る名前（Google の同意画面のアプリ名・クライアントの表示名・GitHub の
-   OAuth App の名前）が前の名前なら、それぞれの画面で OpusMeum に替える（ID もシークレットも
-   変わらない）。Search Console などには `opusmeum.dev` を足し、Google には「アドレス変更」で
-   移ったことを知らせる
-9. D1 と KV の名前をそろえる（急がない。そろえなくても動く）。KV は `npx wrangler kv namespace
-   rename opushall-media --new-name opusmeum-media` で替わる（バインディングは id で引くので、
-   コードは変わらない）。D1 は名前を替えられないので、名前の合う D1 を作って中身を写し、
-   `wrangler.toml` の `database_id` を差し替えて出す。写すのは管理画面で保存しないあいだに、
-   **`wrangler.toml` の無いフォルダで**行う（リポジトリの中では名前 `opusmeum` が前の D1 の id に
-   結ばれていて、前の D1 に書いてしまう）
-
-   ```bash
-   npx wrangler d1 export opushall --remote --no-data --output schema.sql
-   npx wrangler d1 export opushall --remote --no-schema --output data.sql
-   npx wrangler d1 create opusmeum --location apac
-   npx wrangler d1 execute opusmeum --remote --file=schema.sql --yes
-   npx wrangler d1 execute opusmeum --remote --file=data.sql --yes
-   { echo 'DELETE FROM "sqlite_sequence";'; grep '^INSERT INTO "sqlite_sequence"' data.sql; } > sequence.sql
-   npx wrangler d1 execute opusmeum --remote --file=sequence.sql --yes
-   ```
-
-   最後の2行は下の「戻す」と同じ理由（続き番号が重なる）。`--no-schema` で書き出し直した
-   ものが `data.sql` と同じになるのを確かめてから差し替える。前の D1 `opushall` は控えとして残す
-   （移す前の時点へ Time Travel で戻るなら、こちらに当てる）
-
-写しを暗号化する鍵は替えなくてよい（名前を替える前に作った鍵で、そのまま開ける。この README は
-手元のファイルを `opusmeum-backup.key` と書くので、ファイルの名前も替えておく）。`opushall.dev` と
-`astlog.dev` の登録は、前の URL が貼られているあいだは続ける（切らすと 301 ごと届かなくなる）。
+写しを暗号化する鍵は、名前を替える前に作ったもので、そのまま開ける（この README は手元のファイルを
+`opusmeum-backup.key` と書く）。
 
 ### 公開ページの写し
 
@@ -542,7 +499,7 @@ OpusHall へ移ったときも同じ順だった。
   ログインしている自分にはすぐ見える
 - **デプロイすると、写しは全部外れる**（鍵に Worker の版が入っている）
 - **D1 が落ちている間に出すのは、いまの版の写しだけ。** 管理画面で何かを書いたあと
-  （下書きに戻した・消した、を含む）の写しは、障害の間も出さない——取り下げた作品が
+  （非公開に戻した・消した、を含む）の写しは、障害の間も出さない——取り下げた作品が
   障害のたびに戻ってくることは無い。版（KV）が読めないときも出さない。保存から 60 秒
   ほどは版の読みがエッジのキャッシュを通るので、その間だけは前の版の写しが出うる。
   すぐに全部を確実に外したいときは、デプロイし直す
@@ -680,7 +637,9 @@ deploy が残した栞（その移行を流す**前**に取ったもの）まで
 ほかの画像も無いまま（作品のページは今までどおり）。前の版の Worker へ戻しても、前の版は
 この列と表を読まないので壊れない。画像がメインの画像と合わせて2枚以上ある作品は、作品の
 ページのショーケース（`#screenshots`）で、大きな1枚とサムネイルにする。前後ボタン・
-サムネイルの左右矢印と Home / End で切り替え、番号と説明を添える。原寸は別タブで開ける。
+サムネイルの左右矢印と Home / End・指の横の払いで切り替え、番号と説明を添える。公開ページでは画像を押すと
+画面いっぱいに開く（`src/ui/viewer-behavior.ts`。前後・拡大・Esc で閉じる。画像が1枚の作品も同じ）。
+修飾キー付きの押下・JS無効・管理のプレビューでは、原寸が別タブで開く。
 画像は切らず、動画を切り替えると停止する。JS無効・単独プレビュー・印刷では全画像を縦に見せる。
 管理画面内の保存済み・保存前・横のプレビューも同じショーケース。親画面が共通処理で初期化し、
 プレビュー内の script 禁止と sandbox は維持する。横のプレビューは編集中の選択位置を保つ。
@@ -830,7 +789,8 @@ src/
     AdminVisuals.tsx ブロックの見本
     AdminBlockFields.tsx ブロックの項目別入力
     admin-behavior.ts 保存前プレビューとエラー導線の最小補助・CSPの固定ハッシュ
-    site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・Contact の手）・CSPの固定ハッシュ
+    site-behavior.ts 公開ページの補助（さがす欄・横の見本・ショーケース・入口の作品・Contact の手）・CSPの固定ハッシュ
+    viewer-behavior.ts 画像を画面いっぱいで見る枠（site-behavior.ts の1本に入る）
     form-behavior.ts 編集画面の部品の切り替え・字数・一覧をさがす欄（admin-behavior.ts の1本に入る）
     components.tsx   画面を組む部品。main の直接の子は Screen / Hero だけが作る
                      外枠はどれも HtmlDocument で <html> を開く（DOCTYPE を出す）

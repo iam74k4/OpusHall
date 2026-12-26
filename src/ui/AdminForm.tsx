@@ -553,15 +553,58 @@ export const AddRow = ({ rows }: { rows: string }) => (
   </>
 )
 
-export const PublishToggle = ({ published }: { published: number }) => (
-  <label class="toggle">
-    <input type="checkbox" name="published" value="1" checked={published === 1} />
+/*
+  公開のスイッチの見た目。一覧の行（PublishSwitch）と編集画面の保存の帯（PublishToggle）で同じものを
+  使う。字は「公開」と「非公開」を重ねて置き、いまの状態のほうだけを CSS が出す——長いほうの幅を
+  いつも取るので、切り替えても隣の押し手が動かない。読み上げには流さない（状態は操作子が持つ）
+*/
+const SwitchFace = () => (
+  <>
     <span class="toggle__track" aria-hidden="true">
       <span class="toggle__knob" />
     </span>
-    {/* 保存の帯の中に居るので、保存で反映されることは並びが言う（説明の1行を持たない。帯が2段になる） */}
-    <span class="toggle__text">公開する</span>
+    <span class="toggle__text" aria-hidden="true">
+      <span class="toggle__on">公開</span>
+      <span class="toggle__off">非公開</span>
+    </span>
+  </>
+)
+
+// 編集画面の保存の帯のスイッチ。保存の帯の中に居るので、保存で反映されることは並びが言う
+export const PublishToggle = ({ published }: { published: number }) => (
+  <label class="toggle">
+    <input
+      type="checkbox"
+      name="published"
+      value="1"
+      checked={published === 1}
+      aria-label="公開する"
+    />
+    <SwitchFace />
   </label>
+)
+
+/*
+  一覧の行のスイッチ（作品・メンバー・ページ構成）。押すとその場で切り替わる——編集フォームも保存も
+  通らない。状態の札と「非公開にする」のボタンを並べていたころは、札のほうが押せるように見え、
+  札とボタンで高さも違った。1つにまとめ、大きさは隣の押し手（.icon-btn）と同じにする。
+
+  中身は1つの送信ボタンのフォーム（POST …/publish → 303 でその行へ）。管理画面の補助
+  （form-behavior.ts）が動けば、画面を移らずに送ってその行だけを描き直す
+*/
+export const PublishSwitch = (props: { action: string; name: string; published: number }) => (
+  <form class="row__publish" method="post" action={props.action}>
+    <input type="hidden" name="published" value={props.published ? '' : '1'} />
+    <button
+      class="icon-btn icon-btn--wide toggle"
+      type="submit"
+      role="switch"
+      aria-checked={props.published ? 'true' : 'false'}
+      aria-label={`${props.name} の公開`}
+    >
+      <SwitchFace />
+    </button>
+  </form>
 )
 
 /*

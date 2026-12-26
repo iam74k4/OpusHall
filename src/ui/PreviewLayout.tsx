@@ -59,7 +59,7 @@ export const PreviewLayout = (props: PreviewLayoutProps) => (
                 {props.unsaved
                   ? '編集中の内容です。このプレビューでは保存されません。編集を続けるにはプレビューを閉じてください。'
                   : props.draft
-                    ? '保存済みの下書きです。サイトには公開されません。'
+                    ? '保存済みの内容です。非公開なので、サイトには出ていません。'
                     : '公開中の保存済みデータを表示しています。'}
               </span>
               <span>

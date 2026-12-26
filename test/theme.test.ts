@@ -1363,15 +1363,15 @@ describe('Profile と Contact の並べ方', () => {
 
   it('連絡先の表と受付状況が横に並ぶ幅では、2つの表の上の罫線を同じ高さにそろえる', () => {
     expect(bodyOf(sheet, '.contact {')).toContain('container: contact / inline-size')
-    // 条件は2つの下限と間の和（--contact-main 400 + --availability-col 260 + --sp-7 32）
-    const wide = blockAt(sheet, '@container contact (min-width: 692px) {')
+    // 条件は2つの下限と間の和（--contact-main 456 + --availability-col 304 + --sp-7 32）
+    const wide = blockAt(sheet, '@container contact (min-width: 792px) {')
     expect(bodyOf(wide, '.contact__body {')).toContain('display: grid')
     expect(bodyOf(wide, '.contact__main,\n  .availability {')).toContain('display: contents')
     expect(bodyOf(wide, '.contact-list {')).toContain('grid-area: 2 / 1')
     expect(bodyOf(wide, '.availability__list {')).toContain('grid-area: 2 / 2')
     expect(bodyOf(wide, '.availability > .side-head {')).toContain('align-self: end')
-    expect(sheet).toContain('--contact-main: 400px;')
-    expect(sheet).toContain('--availability-col: 260px;')
+    expect(sheet).toContain('--contact-main: 456px;')
+    expect(sheet).toContain('--availability-col: 304px;')
   })
 
   it('受付の状態の選択肢は 600 以上で2つずつ。添えの文は1字だけ落とさない', () => {
@@ -1440,7 +1440,7 @@ describe('一覧の行', () => {
     // 枠の形は先に決める（絵に合わせない）。絵は切らない
     const shot = bodyOf(sheet, '.peek__shot {')
     expect(shot).toContain('aspect-ratio: var(--thumb-ratio)')
-    expect(bodyOf(sheet, '.peek__shot img {')).toContain('object-fit: contain')
+    expect(bodyOf(sheet, '.peek__shot :is(img, video) {')).toContain('object-fit: contain')
     for (const token of ['--peek-w', '--peek-gap', '--finder-w']) {
       expect(bodyOf(sheet, ':root {'), token).toMatch(new RegExp(`${token}:`))
     }
@@ -1610,6 +1610,7 @@ describe('文字の段', () => {
         '.side-head:lang(en)',
         '.availability dt',
         '.contact-list dt',
+        '.draft__head dt',
         '.admin-nav__brand',
         '.login__label',
       ].sort(),
@@ -1732,7 +1733,13 @@ describe('文字の段', () => {
     // 段に寄せた。1つ残すと「ここだけ特別」が増え、段がある意味が薄れる
     const sizes = sheets.match(/font-size:\s*[^;{}]+;/g) ?? []
     const raw = sizes.filter((d) => !d.includes('var(--fs-') && !d.includes('var(--avatar-size'))
-    expect(raw).toEqual([])
+    // 残る1つは指で使う端末の書き込む欄。16px より小さいと iPhone の Safari が画面ごと拡大する
+    expect(raw).toEqual(['font-size: var(--touch-field);'])
+    const coarse = blockAt(sheet, '@media (pointer: coarse)')
+    expect(coarse).toContain('--touch-field: 16px')
+    for (const field of ['.finder__input', '.draft__head dd', '.draft__text'])
+      expect(coarse).toContain(field)
+    expect(coarse).toContain(raw[0])
   })
 
   it('見出しの段は幅だけでなく高さも見る', () => {
@@ -1996,9 +2003,14 @@ describe('動き', () => {
     expect(sheet).toMatch(/\.frame > main \{[^}]*container: page \/ inline-size/)
   })
 
-  it('補助が出す手（写す・相談の下書き）と帯の受付状況は、出すときまで畳む', () => {
+  it('補助が出す手（写す・相談のメール）と帯の受付状況は、出すときまで畳む', () => {
     // 部品の display が hidden を打ち消すと、動かない手が見えてしまう
-    expect(bodyOf(sheet, '.contact-list__copy[hidden],')).toContain('display: none')
+    expect(
+      bodyOf(
+        sheet,
+        '.contact-list__copy[hidden],\n.draft[hidden],\n.draft__cues[hidden],\n.draft__copy[hidden] {',
+      ),
+    ).toContain('display: none')
     expect(bodyOf(sheet, '.top__status {')).toContain('display: none')
   })
 

@@ -20,7 +20,7 @@ import {
 /*
   作品の文書のページ（プライバシーポリシー・サポート。src/domain.ts の ITEM_DOCUMENTS）。
   /apps/item/<slug>/privacy と …/support は、販売するアプリのバイナリと App Store Connect に
-  登録する URL。書いた作品にだけ在り、空・下書きなら 404、前の URL は今の URL へ 301。
+  登録する URL。書いた作品にだけ在り、空・非公開なら 404、前の URL は今の URL へ 301。
 */
 
 beforeEach(resetDb)
@@ -268,7 +268,7 @@ describe('サポートのページ', () => {
 })
 
 describe('文書のページが無いとき・動いたとき', () => {
-  it('欄が空の作品・下書きの作品・知らない slug は 404', async () => {
+  it('欄が空の作品・非公開の作品・知らない slug は 404', async () => {
     await seedItem({ title: '空の作品', slug: 'empty', sortOrder: 10 })
     await seedAppMixer({ slug: 'draft', published: 0, sortOrder: 20 })
     await seedItem({ title: '片方だけ', slug: 'half', support: '本文です。', sortOrder: 30 })
@@ -311,7 +311,7 @@ describe('文書のページが無いとき・動いたとき', () => {
     expect((await get('/works/item/empty/privacy')).status).toBe(404)
   })
 
-  it('下書きの作品の前の slug は、文書のページへも転送しない', async () => {
+  it('非公開の作品の前の slug は、文書のページへも転送しない', async () => {
     const item = await seedAppMixer({ published: 0 })
     await db().insert(schema.itemSlugRedirects).values({ oldSlug: 'old-mixer', itemId: item.id })
     expect((await get('/apps/item/old-mixer/privacy')).status).toBe(404)
@@ -345,7 +345,7 @@ describe('作品のページと sitemap', () => {
   it('sitemap には書いた文書のページだけを載せる', async () => {
     await seedAppMixer({ support: '  \n' })
     await seedItem({ title: '空の作品', slug: 'empty', sortOrder: 20 })
-    await seedAppMixer({ title: '下書き', slug: 'draft', published: 0, sortOrder: 30 })
+    await seedAppMixer({ title: '非公開', slug: 'draft', published: 0, sortOrder: 30 })
     const xml = await okText('/sitemap.xml')
     expect(xml).toContain(`<loc>${SITE.origin}/apps/item/appmixer/privacy</loc>`)
     expect(xml).not.toContain('/apps/item/appmixer/support')
@@ -432,7 +432,7 @@ describe('管理画面の欄', () => {
 })
 
 describe('管理プレビュー', () => {
-  it('保存した作品のプレビューから文書のプレビューへ。下書きでも見える', async () => {
+  it('保存した作品のプレビューから文書のプレビューへ。非公開でも見える', async () => {
     const item = await seedAppMixer({ published: 0 })
     const signed = await signIn()
     const page = await (await signed(`/admin/preview/items/${item.id}`)).text()
