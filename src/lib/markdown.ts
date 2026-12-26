@@ -101,8 +101,7 @@ export function inline(text: string): Inline[] {
 export const DOCUMENT_HINT = `行頭の「## 」「### 」で見出し · 「## 日本語」「## English」で分けると、ページの頭に言語の切り替えが出る · 空行で段落を分ける · ${MARKDOWN_HINT}`
 
 export type DocumentBlock =
-  | { kind: 'heading'; level: 2 | 3; text: string }
-  | { kind: 'part'; blocks: Prose[] }
+  { kind: 'heading'; level: 2 | 3; text: string } | { kind: 'part'; blocks: Prose[] }
 
 const HEADING = /^(#{2,3})\s+(\S.*)$/
 
