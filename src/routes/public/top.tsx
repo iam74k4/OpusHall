@@ -17,6 +17,7 @@ import { SITE } from '../../site'
 import { Empty, SiteSocials } from '../../ui/components'
 import { Layout, type NavItem } from '../../ui/Layout'
 import { renderBlock } from './blocks'
+import { takesMail } from './contact'
 import {
   kindsOf,
   NO_FILTER,
@@ -234,7 +235,9 @@ export async function renderScreen(c: Context<AppEnv>, slug: string | null) {
     featured: current.block.type === 'hero' && counted.band ? await listFeaturedItems(db) : [],
   }
 
-  const rendered = renderBlock(current.block, data, false)
+  const rendered = renderBlock(current.block, data, false, {
+    takesMail: takesMail(c.env, site),
+  })
   // sitePages が並べたページなので、ここで null は返らない
   if (!rendered) return c.notFound()
 

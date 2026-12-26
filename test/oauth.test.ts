@@ -13,7 +13,7 @@ import {
   userForIdentity,
 } from '../src/lib/auth'
 import { base64url } from '../src/lib/oauth'
-import { limitKey } from '../src/routes/admin/auth'
+import { limitKey } from '../src/lib/request-guard'
 import { db, ensureOwner, form, get, okText, resetDb, withCookie } from './helpers'
 
 /*

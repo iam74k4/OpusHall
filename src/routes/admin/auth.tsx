@@ -27,6 +27,7 @@ import {
   type ProviderKey,
   pkcePair,
 } from '../../lib/oauth'
+import { limitKey } from '../../lib/request-guard'
 import { SITE } from '../../site'
 import { AdminBare } from '../../ui/AdminLayout'
 import { Wordmark } from '../../ui/icons'
@@ -186,33 +187,6 @@ async function tooManyStarts(c: Context<AppEnv>): Promise<boolean> {
   if (!limiter || !ip) return false
   const { success } = await limiter.limit({ key: `login-start:${limitKey(ip)}` })
   return !success
-}
-
-/*
-  回数を数える単位。IPv4 はアドレスそのもの、IPv6 は頭の 64 ビット（/64）。
-  IPv6 は回線1本に /64 が丸ごと配られるのが普通で、アドレスごとに数えると、
-  1台が下の 64 ビットを替えるだけで上限が無いのと同じになる。
-
-  同じ /64 は書き方（0 の省略・::・大小）が違っても同じ鍵にする。IPv4 を写した
-  形（::ffff:203.0.113.7）は IPv4 として数える。読めない値はそのままの字で数える
-  （例外にすると、ログインの入口ごと落ちる）
-*/
-export function limitKey(ip: string): string {
-  const address = ip.trim().toLowerCase()
-  if (!address.includes(':')) return address
-  const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1]
-  if (mapped) return mapped
-  const halves = address.split('::')
-  if (halves.length > 2) return address
-  const groups = (part: string | undefined) => (part ? part.split(':') : [])
-  const head = groups(halves[0])
-  const tail = groups(halves[1])
-  const gap = 8 - head.length - tail.length
-  if (halves.length === 1 ? gap !== 0 : gap < 1) return address
-  const full = [...head, ...Array<string>(halves.length === 2 ? gap : 0).fill('0'), ...tail]
-  if (!full.every((group) => /^[0-9a-f]{1,4}$/.test(group))) return address
-  const prefix = full.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16))
-  return `${prefix.join(':')}::/64`
 }
 
 authRoutes.get('/auth/:provider/start', async (c) => {

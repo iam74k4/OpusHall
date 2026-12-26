@@ -52,8 +52,9 @@ import {
   isContactEmail,
   isDiscordName,
   isDiscordUrl,
-  MAIL_DRAFT_MAX,
+  MAIL_TEXT_MAX,
   MAIL_TOPICS,
+  MAIL_TRAP,
   SITE,
   type SiteSettings,
 } from '../site'
@@ -2562,18 +2563,16 @@ export const Availability = ({ site, level }: { site: AvailabilityValues; level:
 }
 
 /*
-  相談の下書き。1通のメールの姿（To・Subject・本文）をそのまま紙に見せ、選んだ種類で件名・書き出しの
-  例・手がかりが替わる。手がかり（.draft__cue）を押すと「いまの手順：」の行が本文に足される。
+  相談のメール。1通のメールの姿（To・From・Subject・本文）をそのまま紙に見せ、Send で持ち主へ届ける
+  （POST /contact。src/routes/public/contact.ts）。選んだ種類で、件名・書き出しの例・手がかりが替わる。
+  手がかり（.draft__cue）を押すと「いまの手順：」の行が本文に足される。
 
-  送る手は3つ——メールのアプリで開く・Gmail で開く・文面を写す。メールのアプリを設定していない
-  パソコンでは mailto: を押しても何も起きないので、1つに頼らない（押しても画面が離れなければ、
-  ほかの手を知らせる .draft__help を出す）。
-
-  組むのは補助（site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden の
-  まま。連絡先の表のメールがいつもの手）。送るのは読む人で、このサイトは何も受け取らない
+  送るのも組むのも補助（site-behavior.ts の CONTACT_INIT）なので、動かないところでは出さない（hidden の
+  まま。連絡先の表のメールがいつもの手）。送れなかったときのために、文面を写す手を添える。
+  MAIL_TRAP は人には見えない欄——埋まっていたら自動の送信とみなして届けない
 */
-const MailDraft = ({ email }: { email: string }) => (
-  <div class="draft" data-draft={email} hidden>
+const MailForm = ({ email }: { email: string }) => (
+  <form class="draft" method="post" action="/contact" data-draft={email} hidden>
     <SideHeading level={2} text="Write an email" />
     <fieldset class="draft__topics">
       <legend class="sr-only">ご相談の種類</legend>
@@ -2594,6 +2593,24 @@ const MailDraft = ({ email }: { email: string }) => (
       <dl class="draft__head">
         <dt lang="en">To</dt>
         <dd>{email}</dd>
+        <dt>
+          <label for="draft-from">
+            <span lang="en">From</span>
+            <span class="sr-only">（返信先のメールアドレス）</span>
+          </label>
+        </dt>
+        <dd>
+          <input
+            class="draft__from"
+            id="draft-from"
+            type="email"
+            name="email"
+            required
+            maxlength={254}
+            autocomplete="email"
+            placeholder="返信先のアドレス"
+          />
+        </dd>
         <dt lang="en">Subject</dt>
         <dd data-draft-subject="" aria-live="polite">
           {MAIL_TOPICS[0].subject}
@@ -2602,13 +2619,15 @@ const MailDraft = ({ email }: { email: string }) => (
       <div class="draft__body">
         <textarea
           class="draft__text"
+          name="message"
           rows={5}
-          maxlength={MAIL_DRAFT_MAX}
+          required
+          maxlength={MAIL_TEXT_MAX}
           aria-label="本文"
           placeholder={MAIL_TOPICS[0].example}
         />
         <div class="draft__count" aria-hidden="true">
-          <span data-draft-count="">0</span> / {MAIL_DRAFT_MAX}
+          <span data-draft-count="">0</span> / {MAIL_TEXT_MAX}
         </div>
       </div>
       {MAIL_TOPICS.map((topic, index) => (
@@ -2630,34 +2649,25 @@ const MailDraft = ({ email }: { email: string }) => (
         </ul>
       ))}
     </div>
+    <div class="draft__trap" aria-hidden="true">
+      <input type="text" name={MAIL_TRAP} tabindex={-1} autocomplete="off" />
+    </div>
     <div class="draft__send">
-      <a class="cta" href={`mailto:${email}`} data-draft-open="" lang="en">
-        Open mail
+      <button class="cta" type="submit" data-draft-send="" lang="en">
+        <span data-send-text="">Send</span>
         <span class="cta__arrow" aria-hidden="true">
           →
         </span>
-      </a>
-      <a
-        class="cta cta--quiet"
-        href="https://mail.google.com/mail/"
-        rel="noreferrer"
-        target="_blank"
-        data-draft-gmail=""
-        lang="en"
-      >
-        Gmail
-        <span class="cta__arrow" aria-hidden="true">
-          ↗
-        </span>
-      </a>
+      </button>
       <button class="draft__copy" type="button" data-copy={email} lang="en" hidden>
         <span data-copy-text="" aria-live="polite">
           Copy text
         </span>
       </button>
+      <p class="draft__note">内容は返信のためだけに使い、このサイトには残しません。</p>
     </div>
-    <div class="draft__help" role="status" data-draft-help="" />
-  </div>
+    <p class="draft__help" role="status" data-draft-help="" />
+  </form>
 )
 
 // 相談の流れ（How it works。サイト設定の contactSteps）。上から順に番号を付けて横に並べる
@@ -2680,11 +2690,14 @@ export const Contact = ({
   lead,
   availability,
   steps,
+  form,
   ...links
 }: ContactLinks & {
   lead: string
   availability: AvailabilityValues
   steps: Pair[]
+  // 送る欄を出すか（src/routes/public/contact.ts の takesMail）。全体ページ（1枚の文書）には置かない
+  form?: boolean
   whole?: boolean
 }) => (
   <Screen id="contact" label="Contact">
@@ -2701,10 +2714,7 @@ export const Contact = ({
         </div>
         <Availability site={availability} level={whole ? 3 : 2} />
       </div>
-      {/* 受付を止めているあいだと、全体ページ（1枚の文書）には置かない */}
-      {!whole && availability.availability !== 'closed' && isContactEmail(links.email) ? (
-        <MailDraft email={links.email} />
-      ) : null}
+      {form ? <MailForm email={links.email} /> : null}
       <Steps pairs={steps} level={whole ? 3 : 2} />
     </div>
   </Screen>

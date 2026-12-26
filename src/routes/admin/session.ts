@@ -3,6 +3,7 @@ import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from '../../env'
 import { accountLabel, getSessionUser, sessionCookie } from '../../lib/auth'
+import { writeIsSameOrigin } from '../../lib/request-guard'
 import { db } from './request'
 
 /*
@@ -10,46 +11,7 @@ import { db } from './request'
   組み合わせる順は src/routes/admin/index.ts。
 */
 
-/*
-  SameSite=Lax だけに頼らず、書き込みは送り元も見る。
-  ログアウトも「書き込み」なので、認証の壁より外側で掛ける（内側だけに置くと、
-  壁の手前にあるものを素通りする）。/admin/auth/* は GET だけなのでここには
-  掛からない——あちらの CSRF は、クッキーと D1 の state が一致することで止める。
-
-  見る順は Origin → Sec-Fetch-Site → Referer。比べるのは scheme・host・port の
-  組（origin）ごと。host だけだと http と https を取り違える。
-
-  - Origin: null は拒む（403）。Referrer-Policy: no-referrer のページや
-    サンドボックスの iframe から来ると null になり、どこから来たか分からない。
-    以前は new URL('null') が例外を投げて 500 になっていた。このサイトのページは
-    Referrer-Policy: strict-origin-when-cross-origin（src/index.tsx）なので、自分の
-    フォームからの POST が null になることは無い——no-referrer に変えると、全部ここで止まる
-  - 3つとも無いときは通す。今のブラウザは POST に Origin も Sec-Fetch-Site も
-    付けるので、どちらも無いのはブラウザ以外（curl など）で、それはそもそも
-    ほかの人のクッキーを持てない。しかも管理画面の POST はどれもセッションの
-    クッキーが要り、そのクッキーは SameSite=Lax で、別のサイトからの POST には
-    付かない。パスワードのログイン（クッキー無しで受ける POST）はもう無いので、
-    「クッキー無しでも効く CSRF」の入口も残っていない
-*/
-function writeIsSameOrigin(request: Request): boolean {
-  const own = new URL(request.url).origin
-  const origin = request.headers.get('origin')
-  if (origin !== null) return origin !== 'null' && origin === own
-
-  const site = request.headers.get('sec-fetch-site')
-  if (site !== null) return site === 'same-origin' || site === 'none'
-
-  const referer = request.headers.get('referer')
-  if (referer !== null) {
-    try {
-      return new URL(referer).origin === own
-    } catch {
-      return false
-    }
-  }
-  return true
-}
-
+/* 書き込みは送り元も見る（src/lib/request-guard.ts の writeIsSameOrigin） */
 export const sameOrigin = createMiddleware<AppEnv>(async (c, next) => {
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !writeIsSameOrigin(c.req.raw)) {
     return c.text('別のサイトからの送信は受け付けません', 403)
