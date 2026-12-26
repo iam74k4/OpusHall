@@ -15,8 +15,12 @@ export const db = (c: { env: { DB: D1Database } }) => drizzle(c.env.DB, { schema
 
 /*
   認証のあとでフォームを先に読む。壊れた multipart の境界などは入力の 400 で返し、
-  サーバー障害の 500 にしない。Hono が formData を要求ごとにキャッシュするので、
-  各保存ルートは同じ内容を再利用できる。
+  サーバー障害の 500 にしない。読んだフォームは Hono の控え（bodyCache）に置くので、
+  各保存ルートの c.req.formData() は同じ内容を再利用できる。
+
+  控えに置くのを Hono に任せない。Hono 5 の c.req.formData() は、本文をまずバイトで丸ごと読み、
+  フォームとは別に要求の終わりまで持ち続ける。23MB の保存で、使うメモリが1回あたり約 50MB
+  増えた（下の MAX_FORM_BYTES の余裕が無くなる）。
 
   管理画面の POST はどれもフォームなので、本文を持つのにフォームでない送信（text/plain など）は
   ここで 400 にする。通すと各ルートの formData() が例外を投げて 500 になり、書いていないのに
@@ -77,7 +81,7 @@ export const readAdminForm = createMiddleware<AppEnv>(async (c, next) => {
     return c.text(TOO_LARGE, 413)
   }
   try {
-    await c.req.formData()
+    c.req.bodyCache.formData = await c.req.raw.formData()
   } catch {
     return c.text(UNREADABLE, 400)
   }

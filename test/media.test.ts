@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
+import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as schema from '../src/db/schema'
+import type { AppEnv } from '../src/env'
 import { sniffImage } from '../src/lib/image'
 import { MEDIA_QUOTA_BYTES } from '../src/lib/media-usage'
-import { MAX_FORM_BYTES } from '../src/routes/admin/request'
+import { MAX_FORM_BYTES, readAdminForm } from '../src/routes/admin/request'
 import { db, form, get, okText, resetDb, seedItem, signIn, touch } from './helpers'
 import {
   androidLocation,
@@ -300,6 +302,17 @@ describe('1枚の上限は種類ごと', () => {
       expect(await sized.text(), type).toContain('フォームを読み取れませんでした')
     }
     expect(await db().select().from(schema.items)).toHaveLength(0)
+  })
+
+  // 本文のバイトまで控えに残すと、上限いっぱいの保存が Worker のメモリに収まらなくなる
+  it('読んだあとに持つのはフォームだけで、送られた本文は持ち続けない', async () => {
+    const app = new Hono<AppEnv>().use(readAdminForm).post('/', async (c) => {
+      const form = await c.req.formData()
+      return c.json({ title: form.get('title'), kept: Object.keys(c.req.bodyCache) })
+    })
+    const body = withFiles({ title: 'Demo' }, [['newShot', mp4File(mp4())]])
+    const response = await app.request('/', { method: 'POST', body })
+    expect(await response.json()).toEqual({ title: 'Demo', kept: ['formData'] })
   })
 })
 
